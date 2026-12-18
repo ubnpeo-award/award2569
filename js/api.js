@@ -1,0 +1,1069 @@
+/**
+ * ============================================================================
+ * API Client เชื่อมต่อ Google Apps Script (CORS-Safe text/plain + Auto-Retry)
+ * พร้อม Built-in Interactive Demo Engine เมื่อยังไม่ได้วาง URL ของ GAS
+ * ============================================================================
+ */
+window.ApiClient = (() => {
+  const STORAGE_KEY = 'UBN_AWARD_2569_DEMO_DB_V1';
+  const TOKEN_KEY = 'UBN_AWARD_2569_AUTH_TOKEN';
+  const USER_KEY = 'UBN_AWARD_2569_AUTH_USER';
+
+  function isDemoMode() {
+    const url = (window.APP_ENV && window.APP_ENV.GAS_URL) ? String(window.APP_ENV.GAS_URL).trim() : '';
+    return !url || url === 'DEMO' || !url.startsWith('http');
+  }
+
+  function getToken() {
+    return localStorage.getItem(TOKEN_KEY) || '';
+  }
+
+  function getStoredUser() {
+    try {
+      const raw = localStorage.getItem(USER_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function setSession(token, user) {
+    if (token && user) {
+      localStorage.setItem(TOKEN_KEY, token);
+      localStorage.setItem(USER_KEY, JSON.stringify(user));
+    } else {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // Live Google Apps Script Transport (Zero-CORS text/plain POST + GET + Retry)
+  // --------------------------------------------------------------------------
+  async function liveCall(action, payload = {}, method = 'POST', retries = 2) {
+    const baseUrl = String(window.APP_ENV.GAS_URL).trim();
+    const token = getToken();
+    const bodyObj = Object.assign({ action }, payload);
+    if (token && !bodyObj.token) bodyObj.token = token;
+
+    let lastErr = null;
+    for (let attempt = 0; attempt <= retries; attempt++) {
+      try {
+        let res;
+        if (method === 'GET') {
+          const qs = new URLSearchParams(bodyObj).toString();
+          res = await fetch(`${baseUrl}?${qs}`, { method: 'GET', redirect: 'follow' });
+        } else {
+          // ใช้ text/plain เพื่อหลีกเลี่ยง CORS Preflight (OPTIONS) ที่ Google Apps Script ไม่รองรับ
+          res = await fetch(baseUrl, {
+            method: 'POST',
+            redirect: 'follow',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify(bodyObj)
+          });
+        }
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        return data;
+      } catch (err) {
+        lastErr = err;
+        if (attempt < retries) {
+          await new Promise(r => setTimeout(r, 800 * (attempt + 1)));
+        }
+      }
+    }
+    return {
+      ok: false,
+      error: `ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ Google Apps Script ได้ (${lastErr ? lastErr.message : 'Network Error'}) กรุณาตรวจสอบอินเทอร์เน็ตหรือลิงก์ Web App`
+    };
+  }
+
+  // --------------------------------------------------------------------------
+  // Interactive Demo Store (สำหรับทดสอบครบทุกขั้นตอนในเครื่องก่อนต่อ GAS จริง)
+  // --------------------------------------------------------------------------
+  function nowStr() {
+    const d = new Date();
+    const p = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  }
+
+  function createSeedDb() {
+    const t = nowStr();
+    return {
+      settings: {
+        applicationOpen: 'TRUE',
+        applicationDeadline: '2026-12-25',
+        announcementPublished: 'FALSE', // ล็อกไว้จนถึงวันที่ 29 ธันวาคม 2569 ตามประกาศฯ
+        announcementUnlockDate: '2026-12-29',
+        announcementDateText: 'วันอังคารที่ 29 ธันวาคม 2569',
+        ceremonyDateText: 'วันเสาร์ที่ 16 มกราคม 2570 ณ โรงแรมสุนีย์แกรนด์ จังหวัดอุบลราชธานี',
+        confirmationOpen: 'FALSE', // ปิดไว้ก่อนตามที่ผู้ใช้กำหนด (Admin กดเปิดได้ทันทีในหน้าตั้งค่า!)
+        plaqueOrderOpen: 'FALSE',  // ปิดโหมดโล่มีค่าใช้จ่ายไว้ก่อน (เกียรติบัตรฟรี)
+        plaqueFeeAmount: '850',
+        plaquePaymentInfo: 'เกียรติบัตรไม่มีค่าใช้จ่าย | หากประสงค์สั่งจองโล่รางวัลเพิ่มเติม (เมื่อเปิดรอบ) จะแจ้งอัตราและเลขบัญชีทางการของ สนง.ศธจ.อุบลราชธานี',
+        evalPassThreshold: '80',
+        evalMode: 'all',
+        evaluationLocked: 'FALSE',
+        telegramEnabled: 'FALSE',
+        telegramBotToken: '',
+        telegramChatId: '',
+        allowDuplicateAcrossAwards: 'FALSE',
+        driveRootFolderId: 'DEMO_DRIVE_FOLDER',
+        driveRootFolderUrl: 'https://drive.google.com',
+        contactPhone: 'สำนักงานศึกษาธิการจังหวัดอุบลราชธานี โทร. 045-244-590',
+        announcementNote: 'การพิจารณาตัดสินของคณะกรรมการให้ถือเป็นที่สุด'
+      },
+      users: [
+        { username: 'admin', password: 'Ubn@2569', role: 'admin', fullName: 'ผู้ดูแลระบบหลัก (ศธจ.อุบลราชธานี)', position: 'ผู้ดูแลระบบ', org: 'สำนักงานศึกษาธิการจังหวัดอุบลราชธานี', assignedAwards: 'ALL', assignedPersonnelTypes: 'ALL', assignedSubjects: 'ALL', active: true },
+        { username: 'staff01', password: 'Staff@2569', role: 'staff', fullName: 'นางสาวกัญญาพัชร วงศ์อุบล', position: 'นักทรัพยากรบุคคลชำนาญการ', org: 'สำนักงานศึกษาธิการจังหวัดอุบลราชธานี', assignedAwards: 'ALL', assignedPersonnelTypes: 'ALL', assignedSubjects: 'ALL', active: true },
+        { username: 'judge01', password: 'Judge@2569', role: 'committee', fullName: 'ดร.สุรชัย วัฒนากุล (กรรมการทุกรางวัล)', position: 'ผู้ทรงคุณวุฒิด้านการศึกษา', org: 'คณะกรรมการคัดเลือก จ.อุบลราชธานี', assignedAwards: 'ALL', assignedPersonnelTypes: 'ALL', assignedSubjects: 'ALL', active: true },
+        { username: 'judge_ps', password: 'Judge@2569', role: 'committee', fullName: 'ผอ.สมศักดิ์ พิทักษ์ศึกษา (กรรมการแนบท้าย 1)', position: 'ผู้อำนวยการเชี่ยวชาญ', org: 'คณะกรรมการแนบท้ายประกาศ 1', assignedAwards: 'PS,RT,KN', assignedPersonnelTypes: 'ALL', assignedSubjects: 'ALL', active: true },
+        { username: 'judge_pc', password: 'Judge@2569', role: 'committee', fullName: 'นางนงนุช ศรีสุวรรณ (กรรมการปูชนียกร/จริยากร)', position: 'ศึกษานิเทศก์เชี่ยวชาญ', org: 'คณะกรรมการแนบท้ายประกาศ 2-3', assignedAwards: 'PC,JR', assignedPersonnelTypes: 'ALL', assignedSubjects: 'ALL', active: true }
+      ],
+      applications: [
+        {
+          appCode: 'UBN69-PS-0001', createdAt: '2026-12-10 09:15:00', updatedAt: '2026-12-16 14:20:00',
+          awardCode: 'PS', awardName: 'รางวัลอุบลคุรุคุณากรเพชรเสมา',
+          personnelType: 'ประเภทครู', subCategory: '(4) วิทยาศาสตร์',
+          agency: 'สพม.อุบลราชธานี อำนาจเจริญ', schoolOrOrg: 'โรงเรียนเบ็ญจะมะมหาราช',
+          prefix: 'นาง', firstName: 'วิไลวรรณ', lastName: 'ศรีสุวรรณ', fullName: 'นางวิไลวรรณ ศรีสุวรรณ',
+          citizenId: '1100800123457', position: 'ครู', academicRank: 'ครูเชี่ยวชาญ',
+          phone: '0812345678', email: 'wilaiwan@example.th',
+          startDate: '2001-05-16', positionStartDate: '2019-10-01',
+          serviceYears: 25, serviceMonths: 7, serviceDays: 9, serviceText: '25 ปี 7 เดือน 9 วัน',
+          neverReceivedPhetSema: 'TRUE', disciplineClean: 'TRUE', viceFreeCertified: 'FALSE',
+          supervisorName: 'นายกิตติพงศ์ ธรรมรักษ์', supervisorPosition: 'ผู้อำนวยการโรงเรียน', supervisorPhone: '045262001',
+          nomineeStatus: 'ปฏิบัติหน้าที่อยู่', nominatorType: '', nominatorName: '', nominatorCitizenId: '', nominatorOrg: '', nominatorPosition: '', nominatorPhone: '',
+          summaryHighlight: 'ผู้พัฒนานวัตกรรมการสอนวิทยาศาสตร์โครงงานฐานวิจัยระดับชาติ นำนักเรียนคว้ารางวัลเหรียญทองระดับนานาชาติต่อเนื่อง 5 ปี',
+          driveFolderId: 'DEMO_F1', driveFolderUrl: '#demo-drive',
+          infographicFileId: 'DEMO_INFO1', infographicUrl: 'assets/banner-bg.jpg',
+          evidenceFileId: 'DEMO_PDF1', evidenceUrl: '#demo-pdf',
+          certFormFileId: '', certFormUrl: '', extraFileId: '', extraUrl: '',
+          status: 'ผ่านการคัดเลือก', staffReviewer: 'นางสาวกัญญาพัชร วงศ์อุบล (staff01)', staffNote: 'เอกสาร ก.พ.7 และอินโฟกราฟิกครบถ้วน ตรงตามประกาศ', staffReviewedAt: '2026-12-12 10:00:00',
+          avgScore: 95.5, evalCount: 2, evalPassCount: 2, evalFailCount: 0, committeeResult: 'ผ่านเกณฑ์',
+          published: 'TRUE', publishedAt: '2026-12-18 09:00:00'
+        },
+        {
+          appCode: 'UBN69-RT-0001', createdAt: '2026-12-11 11:30:00', updatedAt: '2026-12-17 15:10:00',
+          awardCode: 'RT', awardName: 'รางวัลอุบลคุรุคุณากรราชธานี',
+          personnelType: 'ประเภทผู้บริหาร', subCategory: 'ผู้บริหารสถานศึกษา',
+          agency: 'สพป.อุบลราชธานี เขต 1', schoolOrOrg: 'โรงเรียนอนุบาลอุบลราชธานี',
+          prefix: 'นาย', firstName: 'ธนากร', lastName: 'พิทักษ์วงศ์', fullName: 'นายธนากร พิทักษ์วงศ์',
+          citizenId: '1349900234567', position: 'ผู้อำนวยการสถานศึกษา', academicRank: 'ชำนาญการพิเศษ',
+          phone: '0898765432', email: 'thanakorn@example.th',
+          startDate: '2012-06-01', positionStartDate: '2021-10-01',
+          serviceYears: 14, serviceMonths: 6, serviceDays: 24, serviceText: '14 ปี 6 เดือน 24 วัน',
+          neverReceivedPhetSema: 'FALSE', disciplineClean: 'TRUE', viceFreeCertified: 'FALSE',
+          supervisorName: 'ผอ.สพป.อุบลราชธานี เขต 1', supervisorPosition: 'ผู้อำนวยการเขตพื้นที่การศึกษา', supervisorPhone: '045241001',
+          nomineeStatus: 'ปฏิบัติหน้าที่อยู่', nominatorType: '', nominatorName: '', nominatorCitizenId: '', nominatorOrg: '', nominatorPosition: '', nominatorPhone: '',
+          summaryHighlight: 'บริหารสถานศึกษาสู่มาตรฐานสากล ยกระดับผลสัมฤทธิ์ทางการเรียนระดับประถมศึกษาสูงสุดในเขตพื้นที่',
+          driveFolderId: 'DEMO_F2', driveFolderUrl: '#demo-drive',
+          infographicFileId: 'DEMO_INFO2', infographicUrl: 'assets/banner-bg.jpg',
+          evidenceFileId: 'DEMO_PDF2', evidenceUrl: '#demo-pdf',
+          certFormFileId: '', certFormUrl: '', extraFileId: '', extraUrl: '',
+          status: 'ผ่านการคัดเลือก', staffReviewer: 'นางสาวกัญญาพัชร วงศ์อุบล (staff01)', staffNote: 'คุณสมบัติอายุงานครบ 10 ปีขึ้นไป เอกสารครบถ้วน', staffReviewedAt: '2026-12-13 13:15:00',
+          avgScore: 91, evalCount: 1, evalPassCount: 1, evalFailCount: 0, committeeResult: 'ผ่านเกณฑ์',
+          published: 'TRUE', publishedAt: '2026-12-18 09:00:00'
+        },
+        {
+          appCode: 'UBN69-KN-0001', createdAt: '2026-12-14 10:20:00', updatedAt: '2026-12-15 16:40:00',
+          awardCode: 'KN', awardName: 'รางวัลอุบลเสมาคุณูปการ',
+          personnelType: 'ประเภทบุคลากร', subCategory: 'บุคลากรทางการศึกษา (38 ค.(2))',
+          agency: 'สำนักงานศึกษาธิการจังหวัดอุบลราชธานี', schoolOrOrg: 'กลุ่มพัฒนาการศึกษา สนง.ศธจ.อุบลราชธานี',
+          prefix: 'นางสาว', firstName: 'ปิยะพร', lastName: 'แก้วมณี', fullName: 'นางสาวปิยะพร แก้วมณี',
+          citizenId: '1340100345676', position: 'นักวิชาการศึกษา', academicRank: 'ชำนาญการ',
+          phone: '0845556677', email: 'piyaporn@example.th',
+          startDate: '2018-04-02', positionStartDate: '2022-04-02',
+          serviceYears: 8, serviceMonths: 8, serviceDays: 23, serviceText: '8 ปี 8 เดือน 23 วัน',
+          neverReceivedPhetSema: 'FALSE', disciplineClean: 'TRUE', viceFreeCertified: 'FALSE',
+          supervisorName: 'รองศึกษาธิการจังหวัดอุบลราชธานี', supervisorPosition: 'รองศึกษาธิการจังหวัด', supervisorPhone: '045244590',
+          nomineeStatus: 'ปฏิบัติหน้าที่อยู่', nominatorType: '', nominatorName: '', nominatorCitizenId: '', nominatorOrg: '', nominatorPosition: '', nominatorPhone: '',
+          summaryHighlight: 'ขับเคลื่อนโครงการเครือข่ายพัฒนาการศึกษาจังหวัดอุบลราชธานีแบบบูรณาการทุกสังกัด',
+          driveFolderId: 'DEMO_F3', driveFolderUrl: '#demo-drive',
+          infographicFileId: 'DEMO_INFO3', infographicUrl: 'assets/banner-bg.jpg',
+          evidenceFileId: 'DEMO_PDF3', evidenceUrl: '#demo-pdf',
+          certFormFileId: '', certFormUrl: '', extraFileId: '', extraUrl: '',
+          status: 'ผ่านคุณสมบัติ-รอคัดเลือก', staffReviewer: 'นางสาวกัญญาพัชร วงศ์อุบล (staff01)', staffNote: 'เอกสารครบถ้วน ส่งต่อคณะกรรมการพิจารณา', staffReviewedAt: '2026-12-15 16:40:00',
+          avgScore: '', evalCount: 0, evalPassCount: 0, evalFailCount: 0, committeeResult: 'รอพิจารณา',
+          published: 'FALSE', publishedAt: ''
+        },
+        {
+          appCode: 'UBN69-PC-0001', createdAt: '2026-12-15 09:05:00', updatedAt: '2026-12-16 11:00:00',
+          awardCode: 'PC', awardName: 'รางวัลอุบลเสมาปูชนียกร',
+          personnelType: 'ประเภทครู', subCategory: 'ครูผู้สอนในสถานศึกษาสังกัดภาครัฐ',
+          agency: 'สพป.อุบลราชธานี เขต 3', schoolOrOrg: 'โรงเรียนบ้านโขงเจียม (อดีตข้าราชการครู)',
+          prefix: 'นาย', firstName: 'บุญส่ง', lastName: 'สุริยวงศ์', fullName: 'นายบุญส่ง สุริยวงศ์',
+          citizenId: '3340500456781', position: 'ครูผู้สอน (เกษียณอายุราชการ)', academicRank: 'ชำนาญการพิเศษ',
+          phone: '0819991122', email: '',
+          startDate: '1986-05-16', positionStartDate: '',
+          serviceYears: 40, serviceMonths: 7, serviceDays: 9, serviceText: '40 ปี 7 เดือน 9 วัน',
+          neverReceivedPhetSema: 'FALSE', disciplineClean: 'TRUE', viceFreeCertified: 'FALSE',
+          supervisorName: '', supervisorPosition: '', supervisorPhone: '',
+          nomineeStatus: 'เกษียณอายุราชการ', nominatorType: 'ศิษย์เก่า/ผู้มีส่วนเกี่ยวข้อง',
+          nominatorName: 'นายเกรียงไกร ศิษย์รักครู', nominatorCitizenId: '1349900888770',
+          nominatorOrg: 'ชมรมศิษย์เก่าโรงเรียนบ้านโขงเจียม', nominatorPosition: 'ประธานชมรมศิษย์เก่า', nominatorPhone: '0871112233',
+          summaryHighlight: 'อุทิศตนสอนนักเรียนในพื้นที่ห่างไกลแนวชายแดนกว่า 38 ปี หลังเกษียณยังคงมาสอนเสริมและมอบทุนการศึกษาแก่เด็กยากจนต่อเนื่อง',
+          driveFolderId: 'DEMO_F4', driveFolderUrl: '#demo-drive',
+          infographicFileId: 'DEMO_INFO4', infographicUrl: 'assets/banner-bg.jpg',
+          evidenceFileId: 'DEMO_PDF4', evidenceUrl: '#demo-pdf',
+          certFormFileId: 'DEMO_CERT4', certFormUrl: '#demo-cert', extraFileId: '', extraUrl: '',
+          status: 'ผ่านคุณสมบัติ-รอคัดเลือก', staffReviewer: 'นางสาวกัญญาพัชร วงศ์อุบล (staff01)', staffNote: 'แนบแบบรับรองหน้า 14 และสำเนาบัตร ปชช. ผู้เสนอชื่อเรียบร้อย (มิใช่การเสนอชื่อตนเอง)', staffReviewedAt: '2026-12-16 11:00:00',
+          avgScore: '', evalCount: 0, evalPassCount: 0, evalFailCount: 0, committeeResult: 'รอพิจารณา',
+          published: 'FALSE', publishedAt: ''
+        },
+        {
+          appCode: 'UBN69-JR-0001', createdAt: '2026-12-17 14:45:00', updatedAt: '2026-12-17 14:45:00',
+          awardCode: 'JR', awardName: 'รางวัลอุบลเสมาจริยากร',
+          personnelType: 'ประเภทครู', subCategory: '(5) สังคมศึกษา ศาสนา และวัฒนธรรม',
+          agency: 'สำนักงานคณะกรรมการการอาชีวศึกษา', schoolOrOrg: 'วิทยาลัยเทคนิคอุบลราชธานี',
+          prefix: 'นาย', firstName: 'ประเสริฐ', lastName: 'ศีลธรรม', fullName: 'นายประเสริฐ ศีลธรรม',
+          citizenId: '1341500567898', position: 'ครู', academicRank: 'ชำนาญการพิเศษ',
+          phone: '0863334455', email: 'prasert@example.th',
+          startDate: '2010-05-17', positionStartDate: '2018-05-17',
+          serviceYears: 16, serviceMonths: 7, serviceDays: 8, serviceText: '16 ปี 7 เดือน 8 วัน',
+          neverReceivedPhetSema: 'FALSE', disciplineClean: 'TRUE', viceFreeCertified: 'TRUE',
+          supervisorName: 'นายสุพจน์ วิชาการ', supervisorPosition: 'ผู้อำนวยการวิทยาลัยเทคนิคอุบลราชธานี', supervisorPhone: '045240577',
+          nomineeStatus: 'ปฏิบัติหน้าที่อยู่', nominatorType: '', nominatorName: '', nominatorCitizenId: '', nominatorOrg: '', nominatorPosition: '', nominatorPhone: '',
+          summaryHighlight: 'เป็นแบบอย่างการครองตนปลอดบุหรี่ บุหรี่ไฟฟ้า และเครื่องดื่มแอลกอฮอล์ตลอดชีวิต พร้อมก่อตั้งชมรมอาชีวะสีขาวปลอดอบายมุขในสถานศึกษา',
+          driveFolderId: 'DEMO_F5', driveFolderUrl: '#demo-drive',
+          infographicFileId: 'DEMO_INFO5', infographicUrl: 'assets/banner-bg.jpg',
+          evidenceFileId: 'DEMO_PDF5', evidenceUrl: '#demo-pdf',
+          certFormFileId: 'DEMO_CERT5', certFormUrl: '#demo-cert', extraFileId: '', extraUrl: '',
+          status: 'รอเจ้าหน้าที่ตรวจสอบ', staffReviewer: '', staffNote: '', staffReviewedAt: '',
+          avgScore: '', evalCount: 0, evalPassCount: 0, evalFailCount: 0, committeeResult: 'รอพิจารณา',
+          published: 'FALSE', publishedAt: ''
+        }
+      ],
+      evaluations: [
+        {
+          evalId: 'EV-UBN69-PS-0001-judge01', appCode: 'UBN69-PS-0001', awardCode: 'PS',
+          committeeUsername: 'judge01', committeeName: 'ดร.สุรชัย วัฒนากุล (กรรมการทุกรางวัล)',
+          evalMode: 'detailed', scoresJson: '{}', domainScoresJson: '{"d1":24,"d2":24,"d3":23,"d4":25}',
+          totalScore: 96, maxScore: 100, percentage: 96, decision: 'ผ่านเกณฑ์',
+          comment: 'ผลงานเชิงประจักษ์โดดเด่นระดับชาติ ครองตน ครองคน ครองงานครบถ้วน สมควรได้รับรางวัลเพชรเสมา',
+          revisionCount: 0, lastEditReason: '',
+          evaluatedAt: '2026-12-16 10:30:00', updatedAt: '2026-12-16 10:30:00'
+        },
+        {
+          evalId: 'EV-UBN69-PS-0001-judge_ps', appCode: 'UBN69-PS-0001', awardCode: 'PS',
+          committeeUsername: 'judge_ps', committeeName: 'ผอ.สมศักดิ์ พิทักษ์ศึกษา (กรรมการแนบท้าย 1)',
+          evalMode: 'detailed', scoresJson: '{}', domainScoresJson: '{"d1":24,"d2":24,"d3":23,"d4":24}',
+          totalScore: 95, maxScore: 100, percentage: 95, decision: 'ผ่านเกณฑ์',
+          comment: 'เอกสารหลักฐานชัดเจน เป็นแบบอย่างที่ดีของวงการศึกษาอุบลราชธานี',
+          revisionCount: 0, lastEditReason: '',
+          evaluatedAt: '2026-12-16 14:20:00', updatedAt: '2026-12-16 14:20:00'
+        },
+        {
+          evalId: 'EV-UBN69-RT-0001-judge01', appCode: 'UBN69-RT-0001', awardCode: 'RT',
+          committeeUsername: 'judge01', committeeName: 'ดร.สุรชัย วัฒนากุล (กรรมการทุกรางวัล)',
+          evalMode: 'detailed', scoresJson: '{}', domainScoresJson: '{"d1":23,"d2":23,"d3":22,"d4":23}',
+          totalScore: 91, maxScore: 100, percentage: 91, decision: 'ผ่านเกณฑ์',
+          comment: 'มีภาวะผู้นำทางวิชาการและการบริหารสถานศึกษาที่เห็นผลชัดเจน',
+          revisionCount: 0, lastEditReason: '',
+          evaluatedAt: '2026-12-17 15:10:00', updatedAt: '2026-12-17 15:10:00'
+        }
+      ],
+      evaluationHistory: [],
+      confirmations: [],
+      surveys: [
+        { surveyId: 'SRV-0001', respondentRole: 'ผู้สมัครรับรางวัล', awardCode: 'PS', q1_ease: 5, q2_speed: 5, q3_clarity: 5, q4_design: 5, q5_overall: 5, avgRating: 5, suggestion: 'ระบบใช้งานง่าย คำนวณอายุงานให้ชัดเจน ไม่ต้องส่งเอกสารกระดาษ', submittedAt: '2026-12-15 11:20:00' },
+        { surveyId: 'SRV-0002', respondentRole: 'กรรมการคัดเลือก', awardCode: 'ALL', q1_ease: 5, q2_speed: 4, q3_clarity: 5, q4_design: 5, q5_overall: 5, avgRating: 4.8, suggestion: 'เปิดดูอินโฟกราฟิกประกอบการให้คะแนนสะดวกมากครับ', submittedAt: '2026-12-16 15:00:00' }
+      ],
+      pastPhetSema: (window.AWARD_DATA && window.AWARD_DATA.PAST_PHET_SEMA_2568)
+        ? window.AWARD_DATA.PAST_PHET_SEMA_2568.map(x => Object.assign({}, x))
+        : [],
+      auditLogs: [
+        { logId: 'LOG-1', timestamp: t, actorUsername: 'SYSTEM', actorRole: 'admin', action: 'INIT_DEMO', targetCode: '-', detail: 'เริ่มต้นฐานข้อมูลตัวอย่างสำหรับทดสอบระบบครบวงจร' }
+      ]
+    };
+  }
+
+  function loadDb() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (!Array.isArray(parsed.pastPhetSema) || !parsed.pastPhetSema.length) {
+          parsed.pastPhetSema = (window.AWARD_DATA?.PAST_PHET_SEMA_2568 || []).map(x => Object.assign({}, x));
+          saveDb(parsed);
+        }
+        if (!Array.isArray(parsed.evaluationHistory)) {
+          parsed.evaluationHistory = [];
+          saveDb(parsed);
+        }
+        return parsed;
+      }
+    } catch (e) {}
+    const seeded = createSeedDb();
+    saveDb(seeded);
+    return seeded;
+  }
+
+  function saveDb(db) {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+  }
+
+  function resetDemoDb() {
+    const seeded = createSeedDb();
+    saveDb(seeded);
+    return seeded;
+  }
+
+  function addLog(db, actor, role, action, target, detail) {
+    db.auditLogs.push({
+      logId: 'LOG-' + Date.now(),
+      timestamp: nowStr(),
+      actorUsername: actor,
+      actorRole: role,
+      action,
+      targetCode: target,
+      detail
+    });
+  }
+
+  function splitScope(s) {
+    const str = String(s || 'ALL').trim();
+    if (!str || str.toUpperCase() === 'ALL') return ['ALL'];
+    return str.split(',').map(x => x.trim()).filter(Boolean);
+  }
+
+  function sanitizeUser(u) {
+    const { password, ...safe } = u;
+    return safe;
+  }
+
+  function getDemoAuthUser(db, token) {
+    if (!token || !token.startsWith('DEMO_')) return null;
+    const uname = token.replace('DEMO_', '');
+    const u = db.users.find(x => x.username === uname && x.active);
+    return u ? sanitizeUser(u) : null;
+  }
+
+  async function demoCall(action, data = {}) {
+    await new Promise(r => setTimeout(r, 120));
+    const db = loadDb();
+    const token = data.token || getToken();
+    const user = getDemoAuthUser(db, token);
+
+    if (action === 'health') {
+      return {
+        ok: true,
+        mode: 'DEMO',
+        driveConnected: true,
+        applicationOpen: db.settings.applicationOpen === 'TRUE',
+        announcementPublished: db.settings.announcementPublished === 'TRUE',
+        confirmationOpen: db.settings.confirmationOpen === 'TRUE'
+      };
+    }
+
+    if (action === 'getPublicBootstrap') {
+      const active = db.applications.filter(a => a.status !== 'ยกเลิก');
+      const byAward = { PS: 0, RT: 0, KN: 0, PC: 0, JR: 0 };
+      const byStatus = { total: active.length, pendingStaff: 0, verified: 0, passed: 0, published: 0 };
+      active.forEach(a => {
+        if (byAward[a.awardCode] !== undefined) byAward[a.awardCode]++;
+        if (a.status === 'รอเจ้าหน้าที่ตรวจสอบ') byStatus.pendingStaff++;
+        if (a.status === 'ผ่านคุณสมบัติ-รอคัดเลือก') byStatus.verified++;
+        if (a.status === 'ผ่านการคัดเลือก') byStatus.passed++;
+        if (a.published === 'TRUE') byStatus.published++;
+      });
+      const avgSat = db.surveys.length
+        ? Number((db.surveys.reduce((s, x) => s + Number(x.avgRating || 0), 0) / db.surveys.length).toFixed(2))
+        : 0;
+      const deadlinePassed = window.Utils.isApplicationDeadlinePassed();
+      const dateUnlocked = window.Utils.isAnnouncementDateReached();
+      return {
+        ok: true,
+        settings: {
+          applicationOpen: db.settings.applicationOpen === 'TRUE' && !deadlinePassed,
+          deadlinePassed,
+          applicationDeadline: db.settings.applicationDeadline,
+          announcementPublished: db.settings.announcementPublished === 'TRUE' && dateUnlocked,
+          announcementDateUnlocked: dateUnlocked,
+          announcementDateText: db.settings.announcementDateText,
+          ceremonyDateText: db.settings.ceremonyDateText,
+          confirmationOpen: db.settings.confirmationOpen === 'TRUE',
+          plaqueOrderOpen: db.settings.plaqueOrderOpen === 'TRUE',
+          plaqueFeeAmount: Number(db.settings.plaqueFeeAmount || 0),
+          plaquePaymentInfo: db.settings.plaquePaymentInfo,
+          contactPhone: db.settings.contactPhone,
+          announcementNote: db.settings.announcementNote
+        },
+        stats: { totalApplications: active.length, byAward, byStatus, surveyCount: db.surveys.length, avgSatisfaction: avgSat }
+      };
+    }
+
+    if (action === 'getAnnouncements') {
+      const dateUnlocked = window.Utils.isAnnouncementDateReached();
+      const isPub = db.settings.announcementPublished === 'TRUE' && dateUnlocked;
+      const confSet = new Set(db.confirmations.map(c => c.appCode));
+      const winners = isPub
+        ? db.applications.filter(a => a.published === 'TRUE' && a.status === 'ผ่านการคัดเลือก').map(a => {
+            const info = window.AWARD_DATA.getAwardByCode(a.awardCode);
+            return {
+              appCode: a.appCode, awardCode: a.awardCode, awardName: a.awardName,
+              personnelType: a.personnelType, subCategory: a.subCategory,
+              fullName: a.fullName, position: a.position, academicRank: a.academicRank,
+              schoolOrOrg: a.schoolOrOrg, agency: a.agency,
+              signer: info.signer, mustAttendSelf: info.mustAttendSelf,
+              publishedAt: a.publishedAt, confirmed: confSet.has(a.appCode)
+            };
+          })
+        : [];
+      return {
+        ok: true,
+        announcementPublished: isPub,
+        announcementDateUnlocked: dateUnlocked,
+        announcementDateText: db.settings.announcementDateText,
+        ceremonyDateText: db.settings.ceremonyDateText,
+        confirmationOpen: db.settings.confirmationOpen === 'TRUE',
+        announcementNote: db.settings.announcementNote,
+        winners
+      };
+    }
+
+    if (action === 'checkStatus') {
+      const q = String(data.query || '').trim();
+      const digits = q.replace(/\D/g, '');
+      const found = db.applications.find(a =>
+        a.status !== 'ยกเลิก' && (a.appCode.toUpperCase() === q.toUpperCase() || (digits.length === 13 && a.citizenId === digits))
+      );
+      if (!found) return { ok: false, error: 'ไม่พบข้อมูลใบสมัครจากรหัสหรือเลขประจำตัวประชาชนที่ระบุ' };
+      const isPub = db.settings.announcementPublished === 'TRUE' && window.Utils.isAnnouncementDateReached() && found.published === 'TRUE';
+      let publicStatus = found.status;
+      if (!isPub && (found.status === 'ผ่านการคัดเลือก' || found.status === 'ไม่ผ่านการคัดเลือก')) {
+        publicStatus = 'อยู่ระหว่างการพิจารณาของคณะกรรมการ';
+      }
+      const conf = db.confirmations.find(c => c.appCode === found.appCode);
+      return {
+        ok: true,
+        application: {
+          appCode: found.appCode, awardCode: found.awardCode, awardName: found.awardName,
+          personnelType: found.personnelType, subCategory: found.subCategory,
+          fullName: found.fullName, position: found.position, schoolOrOrg: found.schoolOrOrg,
+          agency: found.agency, serviceText: found.serviceText, createdAt: found.createdAt,
+          status: publicStatus,
+          staffNote: (found.status === 'ขอเอกสารเพิ่มเติม' || found.status === 'ไม่ผ่านคุณสมบัติ') ? found.staffNote : '',
+          hasInfographic: !!found.infographicFileId, hasEvidence: !!found.evidenceFileId, hasCertForm: !!found.certFormFileId,
+          isWinnerPublished: isPub && found.status === 'ผ่านการคัดเลือก',
+          confirmationOpen: db.settings.confirmationOpen === 'TRUE',
+          confirmed: !!conf,
+          confirmationSummary: conf || null
+        }
+      };
+    }
+
+    if (action === 'precheckEligibility') {
+      if (window.Utils.isApplicationDeadlinePassed()) {
+        return { ok: false, closed: true, error: 'ปิดรับการยื่นใบสมัครแล้ว (สิ้นสุดเวลา 24.00 น. ของวันศุกร์ที่ 25 ธันวาคม 2569)' };
+      }
+      if (db.settings.applicationOpen !== 'TRUE') {
+        return { ok: false, closed: true, error: 'ขณะนี้ปิดรับการยื่นใบสมัคร/เสนอชื่อแล้ว' };
+      }
+      const awardCode = String(data.awardCode || 'PS').toUpperCase();
+      const award = window.AWARD_DATA.getAwardByCode(awardCode);
+      const cid = String(data.citizenId || '').replace(/\D/g, '');
+      const fn = String(data.firstName || '').trim();
+      const ln = String(data.lastName || '').trim();
+      const active = db.applications.filter(a => a.status !== 'ยกเลิก');
+
+      const reasons = [];
+      let existingApp = null;
+      if (cid && db.settings.allowDuplicateAcrossAwards !== 'TRUE') {
+        existingApp = active.find(a => a.citizenId === cid) || null;
+        if (existingApp) {
+          reasons.push(`เลขประจำตัวประชาชนนี้ได้ยื่นสมัคร/ถูกเสนอชื่อไว้แล้วในรหัส ${existingApp.appCode} (${existingApp.awardName}) ตามกติกา 1 ท่านสามารถยื่นได้ 1 รางวัลเท่านั้น`);
+        }
+      }
+
+      const pastHit = window.AWARD_DATA.findPastPhetSemaWinner(fn, ln, db.pastPhetSema);
+      if (awardCode === 'PS' && pastHit) {
+        reasons.push(`พบรายชื่อในฐานข้อมูลผู้เคยได้รับรางวัล “อุบลคุรุคุณากรเพชรเสมา ประจำปี ${pastHit.year || '2568'}” (ลำดับที่ ${pastHit.no}: ${pastHit.prefix}${pastHit.firstName} ${pastHit.lastName} — ${pastHit.org}) ตามแนบท้ายประกาศ 1 ข้อ 3.3 ผู้ได้รับรางวัลเพชรเสมาจะได้รับเพียงครั้งเดียว จึงไม่สามารถยื่นขอรางวัลเพชรเสมาซ้ำได้`);
+      }
+
+      let tenure = null;
+      if (data.startDate) {
+        tenure = window.Utils.calcServiceDuration(data.startDate, db.settings.applicationDeadline);
+        if (tenure && tenure.invalid) {
+          reasons.push(tenure.message);
+        } else if (tenure && award.minYears > 0 && tenure.years < award.minYears) {
+          reasons.push(`อายุการทำงานของท่านคือ ${tenure.text} (นับจากวันบรรจุถึง 25 ธ.ค. 2569) ยังไม่ครบเกณฑ์ขั้นต่ำ ${award.minYears} ปี ของ${award.name}`);
+        }
+      } else if (awardCode === 'PS' || awardCode === 'RT') {
+        reasons.push(`กรุณาระบุวันที่บรรจุเพื่อตรวจสอบอายุงานขั้นต่ำ ${award.minYears} ปี`);
+      }
+
+      // คำนวณรางวัลอื่นที่มีสิทธิ์สมัครได้ทันที
+      const years = (tenure && !tenure.invalid) ? tenure.years : 0;
+      const eligibleAlternatives = [];
+      if (!existingApp) {
+        if (!pastHit && years >= 20 && awardCode !== 'PS') eligibleAlternatives.push('PS');
+        if (years >= 10 && awardCode !== 'RT') eligibleAlternatives.push('RT');
+        if (awardCode !== 'KN') eligibleAlternatives.push('KN');
+        if (awardCode !== 'JR') eligibleAlternatives.push('JR');
+        if (awardCode !== 'PC') eligibleAlternatives.push('PC');
+      }
+
+      return {
+        ok: true,
+        eligible: reasons.length === 0,
+        reasons,
+        pastPhetSemaHit: pastHit || null,
+        existingApp: existingApp ? { appCode: existingApp.appCode, awardName: existingApp.awardName } : null,
+        tenure,
+        eligibleAlternatives
+      };
+    }
+
+    if (action === 'createApplication') {
+      if (window.Utils.isApplicationDeadlinePassed()) {
+        return { ok: false, error: 'ปิดรับการยื่นใบสมัครแล้ว (สิ้นสุดเวลา 24.00 น. ของวันศุกร์ที่ 25 ธันวาคม 2569)' };
+      }
+      if (db.settings.applicationOpen !== 'TRUE') return { ok: false, error: 'ขณะนี้ปิดรับการยื่นใบสมัครแล้ว' };
+      const award = window.AWARD_DATA.getAwardByCode(data.awardCode);
+      const cid = String(data.citizenId || '').replace(/\D/g, '');
+      if (!window.Utils.isValidThaiId(cid)) return { ok: false, error: 'เลขประจำตัวประชาชน 13 หลักไม่ถูกต้อง' };
+
+      if (award.code === 'PS') {
+        const pastHit = window.AWARD_DATA.findPastPhetSemaWinner(data.firstName, data.lastName, db.pastPhetSema);
+        if (pastHit) {
+          return { ok: false, error: `ไม่สามารถยื่นรางวัลเพชรเสมาซ้ำได้ เนื่องจากพบรายชื่อผู้เคยได้รับรางวัลอุบลคุรุคุณากรเพชรเสมา ปี 2568 (${pastHit.prefix}${pastHit.firstName} ${pastHit.lastName} — ${pastHit.org}) กรุณาเลือกยื่นรางวัลอื่นที่มีสิทธิ์แทน` };
+        }
+      }
+
+      const duration = data.startDate ? window.Utils.calcServiceDuration(data.startDate, db.settings.applicationDeadline) : { years: 0, months: 0, days: 0, text: '-' };
+      if (duration && duration.invalid) return { ok: false, error: duration.message };
+      if (award.code === 'PS' && duration.years < 20) return { ok: false, error: `รางวัลเพชรเสมาต้องมีอายุงาน 20 ปีขึ้นไป (นับถึง 25 ธ.ค. 2569) ของท่านคือ ${duration.text}` };
+      if (award.code === 'PS' && !data.neverReceivedPhetSema) return { ok: false, error: 'รางวัลเพชรเสมาต้องไม่เคยได้รับมาก่อน' };
+      if (award.code === 'RT' && duration.years < 10) return { ok: false, error: `รางวัลราชธานีต้องมีอายุงาน 10 ปีขึ้นไป (นับถึง 25 ธ.ค. 2569) ของท่านคือ ${duration.text}` };
+
+      const active = db.applications.filter(a => a.status !== 'ยกเลิก');
+      if (db.settings.allowDuplicateAcrossAwards !== 'TRUE') {
+        const dup = active.find(a => a.citizenId === cid);
+        if (dup) return { ok: false, error: `เลขประจำตัวประชาชนนี้สมัครไว้แล้วในรหัส ${dup.appCode} (${dup.awardName}) — 1 ท่านสมัคร/ถูกเสนอชื่อได้ 1 รางวัลเท่านั้น` };
+      }
+
+      if (award.code === 'PC') {
+        const nCid = String(data.nominatorCitizenId || '').replace(/\D/g, '');
+        if (nCid && nCid === cid) return { ok: false, error: 'ตามแนบท้ายประกาศ 2 ข้อ 3.3 ห้ามเสนอชื่อตนเอง' };
+        if (data.nominatorType === 'สถานศึกษา/หน่วยงาน' && data.nominatorOrg) {
+          const dupOrg = active.find(a => a.awardCode === 'PC' && a.nominatorType === 'สถานศึกษา/หน่วยงาน' && a.nominatorOrg.trim() === data.nominatorOrg.trim());
+          if (dupOrg) return { ok: false, error: `สถานศึกษา/หน่วยงานนี้เสนอชื่อไปแล้ว (${dupOrg.appCode}) ตามประกาศฯ เสนอได้แห่งละไม่เกิน 1 คน` };
+        }
+        if (data.nominatorType === 'ศิษย์เก่า/ผู้มีส่วนเกี่ยวข้อง' && nCid) {
+          const dupNom = active.find(a => a.awardCode === 'PC' && a.nominatorCitizenId === nCid);
+          if (dupNom) return { ok: false, error: `ผู้เสนอชื่อนี้เสนอชื่อไปแล้ว (${dupNom.appCode}) ตามประกาศฯ เสนอได้คนละไม่เกิน 1 คน` };
+        }
+      }
+
+      const seq = db.applications.filter(a => a.awardCode === award.code).length + 1;
+      const appCode = `UBN69-${award.code}-${String(seq).padStart(4, '0')}`;
+      const uploadToken = 'DEMO_UP_' + Date.now();
+      const fullName = `${data.prefix}${data.firstName} ${data.lastName}`.trim();
+      const now = nowStr();
+
+      db.applications.push({
+        appCode, createdAt: now, updatedAt: now,
+        awardCode: award.code, awardName: award.name,
+        personnelType: data.personnelType || '', subCategory: data.subCategory || '',
+        agency: data.agency || '', schoolOrOrg: data.schoolOrOrg || '',
+        prefix: data.prefix, firstName: data.firstName, lastName: data.lastName, fullName,
+        citizenId: cid, position: data.position || '', academicRank: data.academicRank || '',
+        phone: data.phone || '', email: data.email || '',
+        startDate: data.startDate || '', positionStartDate: data.positionStartDate || '',
+        serviceYears: duration.years, serviceMonths: duration.months, serviceDays: duration.days, serviceText: duration.text,
+        neverReceivedPhetSema: data.neverReceivedPhetSema ? 'TRUE' : 'FALSE',
+        disciplineClean: 'TRUE', viceFreeCertified: data.viceFreeCertified ? 'TRUE' : 'FALSE',
+        supervisorName: data.supervisorName || '', supervisorPosition: data.supervisorPosition || '', supervisorPhone: data.supervisorPhone || '',
+        nomineeStatus: data.nomineeStatus || 'ปฏิบัติหน้าที่อยู่',
+        nominatorType: data.nominatorType || '', nominatorName: data.nominatorName || '',
+        nominatorCitizenId: String(data.nominatorCitizenId || '').replace(/\D/g, ''),
+        nominatorOrg: data.nominatorOrg || '', nominatorPosition: data.nominatorPosition || '', nominatorPhone: data.nominatorPhone || '',
+        summaryHighlight: data.summaryHighlight || '',
+        driveFolderId: 'DEMO_DIR_' + appCode, driveFolderUrl: '#demo-drive',
+        infographicFileId: '', infographicUrl: '', evidenceFileId: '', evidenceUrl: '',
+        certFormFileId: '', certFormUrl: '', extraFileId: '', extraUrl: '',
+        uploadToken, status: 'กำลังอัปโหลดเอกสาร',
+        staffReviewer: '', staffNote: '', staffReviewedAt: '',
+        avgScore: '', evalCount: 0, evalPassCount: 0, evalFailCount: 0, committeeResult: 'รอพิจารณา',
+        published: 'FALSE', publishedAt: ''
+      });
+      addLog(db, appCode, 'applicant', 'CREATE_APPLICATION', appCode, `${award.name} - ${fullName}`);
+      saveDb(db);
+      return { ok: true, appCode, uploadToken, serviceText: duration.text };
+    }
+
+    if (action === 'uploadDocument') {
+      const app = db.applications.find(a => a.appCode === data.appCode);
+      if (!app) return { ok: false, error: 'ไม่พบใบสมัคร' };
+      const map = {
+        photo: ['photoFileId', 'photoUrl'],
+        infographic: ['infographicFileId', 'infographicUrl'],
+        evidence: ['evidenceFileId', 'evidenceUrl'],
+        certForm: ['certFormFileId', 'certFormUrl'],
+        extra: ['extraFileId', 'extraUrl']
+      };
+      const cols = map[data.docType];
+      if (!cols) return { ok: false, error: 'ประเภทไฟล์ไม่ถูกต้อง' };
+      app[cols[0]] = 'DEMO_FILE_' + Date.now();
+      if (data.docType === 'photo' && data.base64Data) {
+        app[cols[1]] = `data:${data.mimeType || 'image/jpeg'};base64,${data.base64Data}`;
+      } else {
+        app[cols[1]] = data.mimeType && data.mimeType.startsWith('image/') ? 'assets/banner-bg.jpg' : '#demo-pdf';
+      }
+      app.updatedAt = nowStr();
+      saveDb(db);
+      return { ok: true, appCode: app.appCode, docType: data.docType, fileName: data.fileName };
+    }
+
+    if (action === 'finalizeApplication') {
+      const app = db.applications.find(a => a.appCode === data.appCode);
+      if (!app) return { ok: false, error: 'ไม่พบใบสมัคร' };
+      app.status = 'รอเจ้าหน้าที่ตรวจสอบ';
+      app.updatedAt = nowStr();
+      addLog(db, app.appCode, 'applicant', 'FINALIZE_APPLICATION', app.appCode, 'ส่งใบสมัครและอัปโหลดไฟล์ครบถ้วน');
+      saveDb(db);
+      return { ok: true, appCode: app.appCode, awardName: app.awardName, fullName: app.fullName, serviceText: app.serviceText, createdAt: app.createdAt, status: app.status };
+    }
+
+    if (action === 'verifyWinnerForConfirmation') {
+      if (!window.Utils.isAnnouncementDateReached()) {
+        return { ok: false, closed: true, error: 'หน้าประกาศผลและระบบตอบรับการเข้ารับรางวัลถูกล็อกไว้จนถึงวันอังคารที่ 29 ธันวาคม 2569' };
+      }
+      if (db.settings.confirmationOpen !== 'TRUE') {
+        return { ok: false, closed: true, error: 'ขณะนี้ยังไม่เปิดระบบตอบรับการเข้ารับรางวัล (จะเปิดหลังประกาศผลวันที่ 29 ธ.ค. 2569 — สามารถทดลองเปิดสวิตช์ได้ในหน้าแอดมิน)' };
+      }
+      const code = String(data.appCode || '').trim().toUpperCase();
+      const cid = String(data.citizenId || '').replace(/\D/g, '');
+      const found = db.applications.find(a => a.appCode === code && a.citizenId === cid);
+      if (!found) return { ok: false, error: 'ไม่พบข้อมูลที่ตรงกับรหัสใบสมัครและเลขประจำตัวประชาชน 13 หลัก' };
+      if (db.settings.announcementPublished !== 'TRUE' || found.published !== 'TRUE' || found.status !== 'ผ่านการคัดเลือก') {
+        return { ok: false, error: 'ท่านยังไม่มีรายชื่อในประกาศผลผู้ผ่านการคัดเลือก จึงยังไม่สามารถตอบรับการเข้ารับรางวัลได้' };
+      }
+      const info = window.AWARD_DATA.getAwardByCode(found.awardCode);
+      return {
+        ok: true,
+        winner: {
+          appCode: found.appCode, awardCode: found.awardCode, awardName: found.awardName,
+          fullName: found.fullName, position: found.position, academicRank: found.academicRank,
+          schoolOrOrg: found.schoolOrOrg, agency: found.agency, phone: found.phone,
+          nominatorName: found.nominatorName || '', nominatorPhone: found.nominatorPhone || '',
+          signer: info.signer, mustAttendSelf: info.mustAttendSelf, attendanceRule: info.attendanceRule
+        },
+        plaqueConfig: {
+          plaqueOrderOpen: db.settings.plaqueOrderOpen === 'TRUE',
+          plaqueFeeAmount: Number(db.settings.plaqueFeeAmount || 0),
+          plaquePaymentInfo: db.settings.plaquePaymentInfo
+        },
+        existingConfirmation: db.confirmations.find(c => c.appCode === code) || null
+      };
+    }
+
+    if (action === 'submitConfirmation') {
+      const verify = await demoCall('verifyWinnerForConfirmation', data);
+      if (!verify.ok) return verify;
+      if (verify.winner.attendanceRule === 'self_only' && (data.attendanceType === 'มอบผู้แทนรับ' || data.attendanceType === 'ผู้เสนอชื่อมารับแทน')) {
+        return { ok: false, error: `ตามข้อกำหนดผู้จัดงาน ผู้ได้รับ${verify.winner.awardName} จะต้องเข้ารับรางวัลด้วยตนเอง` };
+      }
+      if (verify.winner.attendanceRule === 'self_or_nominator' && data.attendanceType === 'มอบผู้แทนรับ') {
+        return { ok: false, error: 'ตามข้อกำหนดรางวัลอุบลเสมาปูชนียกร สามารถมารับด้วยตนเอง หรือให้ผู้เสนอชื่อมารับแทนเท่านั้น' };
+      }
+      const plaqueOpen = db.settings.plaqueOrderOpen === 'TRUE';
+      const wantPlaque = (plaqueOpen && data.wantPlaque === 'ประสงค์สั่งจองโล่รางวัลเพิ่มเติม') ? 'ประสงค์สั่งจองโล่รางวัลเพิ่มเติม' : 'ไม่รับโล่เพิ่มเติม';
+      const now = nowStr();
+      const rec = {
+        confirmId: 'CNF-' + verify.winner.appCode,
+        appCode: verify.winner.appCode,
+        citizenId: String(data.citizenId).replace(/\D/g, ''),
+        awardCode: verify.winner.awardCode,
+        awardName: verify.winner.awardName,
+        confirmedFullName: data.confirmedFullName || verify.winner.fullName,
+        confirmedPosition: data.confirmedPosition || verify.winner.position,
+        confirmedOrg: data.confirmedOrg || verify.winner.schoolOrOrg,
+        phone: data.phone || verify.winner.phone,
+        attendanceType: data.attendanceType,
+        proxyName: data.proxyName || '',
+        proxyPhone: data.proxyPhone || '',
+        wantCertificate: 'รับเกียรติบัตร (ฟรี ไม่มีค่าใช้จ่าย)',
+        wantPlaque,
+        payerType: wantPlaque === 'ประสงค์สั่งจองโล่รางวัลเพิ่มเติม' ? (data.payerType || 'ผู้ได้รับรางวัล') : 'ไม่มีค่าใช้จ่าย (เกียรติบัตรฟรี)',
+        plaqueAmount: wantPlaque === 'ประสงค์สั่งจองโล่รางวัลเพิ่มเติม' ? Number(db.settings.plaqueFeeAmount || 0) : 0,
+        slipUrl: '', note: data.note || '', confirmedAt: now, updatedAt: now
+      };
+      const idx = db.confirmations.findIndex(c => c.appCode === rec.appCode);
+      if (idx > -1) db.confirmations[idx] = rec; else db.confirmations.push(rec);
+      addLog(db, rec.appCode, 'winner', 'SUBMIT_CONFIRMATION', rec.appCode, `${rec.attendanceType} | ${rec.wantPlaque}`);
+      saveDb(db);
+      return { ok: true, confirmation: rec };
+    }
+
+    if (action === 'uploadConfirmationSlip') {
+      const c = db.confirmations.find(x => x.appCode === String(data.appCode || '').toUpperCase());
+      if (c) { c.slipUrl = '#demo-slip'; saveDb(db); }
+      return { ok: true, slipUrl: '#demo-slip' };
+    }
+
+    if (action === 'submitSatisfaction') {
+      const avg = Number(((+data.q1_ease + +data.q2_speed + +data.q3_clarity + +data.q4_design + +data.q5_overall) / 5).toFixed(2));
+      const row = {
+        surveyId: 'SRV-' + String(db.surveys.length + 1).padStart(4, '0'),
+        respondentRole: data.respondentRole || 'ผู้ใช้งานทั่วไป',
+        awardCode: data.awardCode || 'ALL',
+        q1_ease: +data.q1_ease, q2_speed: +data.q2_speed, q3_clarity: +data.q3_clarity, q4_design: +data.q4_design, q5_overall: +data.q5_overall,
+        avgRating: avg, suggestion: data.suggestion || '', submittedAt: nowStr()
+      };
+      db.surveys.push(row);
+      saveDb(db);
+      return { ok: true, surveyId: row.surveyId, avgRating: avg };
+    }
+
+    if (action === 'login') {
+      const uname = String(data.username || '').trim().toLowerCase();
+      const found = db.users.find(u => u.username.toLowerCase() === uname && u.password === data.password && u.active);
+      if (!found) return { ok: false, error: 'ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง' };
+      const safe = sanitizeUser(found);
+      addLog(db, safe.username, safe.role, 'LOGIN', '-', 'เข้าสู่ระบบ (โหมดทดลอง)');
+      saveDb(db);
+      return { ok: true, token: 'DEMO_' + safe.username, user: safe };
+    }
+
+    if (action === 'me') {
+      if (!user) return { ok: false, error: 'ยังไม่ได้เข้าสู่ระบบ' };
+      return { ok: true, user };
+    }
+
+    if (!user) return { ok: false, error: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' };
+
+    if (action === 'getPortalData') {
+      let apps = db.applications.slice();
+      if (user.role === 'committee') {
+        const aw = splitScope(user.assignedAwards);
+        const pt = splitScope(user.assignedPersonnelTypes);
+        const sb = splitScope(user.assignedSubjects);
+        apps = apps.filter(a => {
+          const okSt = ['ผ่านคุณสมบัติ-รอคัดเลือก', 'ผ่านการคัดเลือก', 'ไม่ผ่านการคัดเลือก'].includes(a.status);
+          if (!okSt) return false;
+          if (!aw.includes('ALL') && !aw.includes(a.awardCode)) return false;
+          if (!pt.includes('ALL') && a.personnelType && !pt.includes(a.personnelType)) return false;
+          if (!sb.includes('ALL') && a.personnelType === 'ประเภทครู' && a.subCategory && !sb.includes(a.subCategory)) return false;
+          return true;
+        });
+      }
+      const enriched = apps.map(a => {
+        const evs = db.evaluations.filter(e => e.appCode === a.appCode);
+        const myEv = evs.find(e => e.committeeUsername === user.username) || null;
+        const hists = (db.evaluationHistory || []).filter(h => h.appCode === a.appCode);
+        return Object.assign({}, a, {
+          myEvaluation: myEv,
+          evaluations: (user.role === 'admin' || user.role === 'staff') ? evs : (myEv ? [myEv] : []),
+          evaluationHistory: (user.role === 'admin' || user.role === 'staff') ? hists : hists.filter(h => h.committeeUsername === user.username),
+          confirmation: db.confirmations.find(c => c.appCode === a.appCode) || null
+        });
+      });
+      const res = {
+        ok: true, user, settings: db.settings, applications: enriched,
+        confirmations: (user.role === 'admin' || user.role === 'staff') ? db.confirmations : []
+      };
+      if (user.role === 'admin') {
+        res.users = db.users.map(sanitizeUser);
+        res.surveys = db.surveys;
+        res.pastPhetSema = db.pastPhetSema || [];
+      }
+      return res;
+    }
+
+    if (action === 'adminAddPastPhetSema') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      const fn = String(data.firstName || '').trim();
+      const ln = String(data.lastName || '').trim();
+      if (!fn || !ln) return { ok: false, error: 'กรุณากรอกชื่อและนามสกุล' };
+      db.pastPhetSema.push({
+        no: db.pastPhetSema.length + 1,
+        prefix: String(data.prefix || '').trim(),
+        firstName: fn,
+        lastName: ln,
+        position: String(data.position || '').trim(),
+        org: String(data.org || '').trim(),
+        agency: String(data.agency || '').trim(),
+        year: String(data.year || '2568').trim()
+      });
+      addLog(db, user.username, user.role, 'ADD_PAST_PHETSEMA', `${fn} ${ln}`, `เพิ่มรายชื่อผู้เคยรับเพชรเสมา ปี ${data.year || '2568'}`);
+      saveDb(db);
+      return { ok: true, pastPhetSema: db.pastPhetSema };
+    }
+
+    if (action === 'staffReviewApplication') {
+      if (!['admin', 'staff'].includes(user.role)) return { ok: false, error: 'ไม่มีสิทธิ์' };
+      const app = db.applications.find(a => a.appCode === data.appCode);
+      if (!app) return { ok: false, error: 'ไม่พบใบสมัคร' };
+      app.status = data.decision;
+      app.staffReviewer = `${user.fullName} (${user.username})`;
+      app.staffNote = data.note || '';
+      app.staffReviewedAt = nowStr();
+      app.updatedAt = nowStr();
+      addLog(db, user.username, user.role, 'STAFF_REVIEW', app.appCode, `${data.decision} ${data.note || ''}`);
+      saveDb(db);
+      return { ok: true, appCode: app.appCode, status: app.status };
+    }
+
+    if (action === 'pollNotifications') {
+      if (!['admin', 'staff'].includes(user.role)) return { ok: false, error: 'ไม่มีสิทธิ์' };
+      const apps = db.applications.filter(a => a.status !== 'ยกเลิก' && a.status !== 'กำลังอัปโหลดเอกสาร');
+      const pendingCount = apps.filter(a => a.status === 'รอเจ้าหน้าที่ตรวจสอบ').length;
+      const recent = apps.slice(-15).reverse().map(a => ({
+        appCode: a.appCode, awardName: a.awardName, fullName: a.fullName,
+        schoolOrOrg: a.schoolOrOrg, agency: a.agency, status: a.status, createdAt: a.createdAt
+      }));
+      return { ok: true, totalCount: apps.length, pendingCount, latestAppCode: recent[0]?.appCode || '', recent, serverTime: nowStr() };
+    }
+
+    if (action === 'adminTestTelegram') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      if (!data.telegramBotToken || !data.telegramChatId) return { ok: false, error: 'กรุณากรอก Bot Token และ Chat ID ก่อนทดสอบ' };
+      return { ok: true, message: '(โหมด Demo) รูปแบบ Bot Token และ Chat ID พร้อมใช้งานแล้ว — เมื่อเชื่อม Google Apps Script จริง ข้อความจะถูกส่งเข้ากลุ่ม Telegram ทันทีค่ะ' };
+    }
+
+    if (action === 'saveEvaluation') {
+      if (!['committee', 'admin'].includes(user.role)) return { ok: false, error: 'ไม่มีสิทธิ์' };
+      if (db.settings.evaluationLocked === 'TRUE' && user.role !== 'admin') {
+        return { ok: false, error: 'แอดมินได้ปิดและล็อกรอบการให้คะแนนแล้ว ไม่สามารถบันทึกหรือแก้ไขคะแนนย้อนหลังได้' };
+      }
+      const app = db.applications.find(a => a.appCode === data.appCode);
+      if (!app) return { ok: false, error: 'ไม่พบใบสมัคร' };
+      const now = nowStr();
+      const maxScore = Number(data.maxScore || 100);
+      const totalScore = Number(data.totalScore || 0);
+      const pct = maxScore > 0 ? Number(((totalScore / maxScore) * 100).toFixed(2)) : 0;
+
+      const idx = db.evaluations.findIndex(e => e.appCode === app.appCode && e.committeeUsername === user.username);
+      const existing = idx > -1 ? db.evaluations[idx] : null;
+      const editReason = String(data.editReason || '').trim();
+      if (existing && !editReason) {
+        return { ok: false, error: 'กรุณาระบุ "เหตุผลการแก้ไขคะแนน" ทุกครั้ง เพื่อความโปร่งใสและตรวจสอบย้อนหลังได้' };
+      }
+
+      const revCount = existing ? (Number(existing.revisionCount || 0) + 1) : 0;
+      const ev = {
+        evalId: `EV-${app.appCode}-${user.username}`,
+        appCode: app.appCode, awardCode: app.awardCode,
+        committeeUsername: user.username, committeeName: user.fullName,
+        evalMode: data.evalMode || 'detailed',
+        scoresJson: JSON.stringify(data.scores || {}),
+        domainScoresJson: JSON.stringify(data.domainScores || {}),
+        totalScore, maxScore, percentage: pct,
+        decision: data.decision, comment: data.comment || '',
+        revisionCount: revCount,
+        lastEditReason: existing ? editReason : '',
+        evaluatedAt: existing ? existing.evaluatedAt : now,
+        updatedAt: now
+      };
+
+      if (existing) {
+        db.evaluations[idx] = ev;
+        db.evaluationHistory = db.evaluationHistory || [];
+        db.evaluationHistory.push({
+          historyId: 'EH-' + Date.now(),
+          evalId: ev.evalId, appCode: app.appCode,
+          committeeUsername: user.username, committeeName: user.fullName,
+          revisionNo: revCount,
+          oldTotalScore: existing.totalScore, newTotalScore: totalScore,
+          oldDecision: existing.decision, newDecision: data.decision,
+          editReason, editedAt: now
+        });
+      } else {
+        db.evaluations.push(ev);
+      }
+
+      const appEvs = db.evaluations.filter(e => e.appCode === app.appCode);
+      const threshold = Number(db.settings.evalPassThreshold || 80);
+      const scored = appEvs.filter(e => e.evalMode !== 'passfail');
+      const passCount = appEvs.filter(e => e.decision === 'ผ่านเกณฑ์').length;
+      const failCount = appEvs.length - passCount;
+      const avgScore = scored.length ? Number((scored.reduce((s, x) => s + Number(x.percentage), 0) / scored.length).toFixed(2)) : '';
+      const passed = scored.length ? (avgScore >= threshold && passCount >= failCount) : (passCount >= failCount && passCount > 0);
+
+      app.avgScore = avgScore;
+      app.evalCount = appEvs.length;
+      app.evalPassCount = passCount;
+      app.evalFailCount = failCount;
+      app.committeeResult = passed ? 'ผ่านเกณฑ์' : 'ไม่ผ่านเกณฑ์';
+      app.status = passed ? 'ผ่านการคัดเลือก' : 'ไม่ผ่านการคัดเลือก';
+      app.updatedAt = now;
+      addLog(db, user.username, user.role, existing ? 'REVISE_EVALUATION' : 'SAVE_EVALUATION', app.appCode,
+        (existing ? `แก้ไขครั้งที่ ${revCount} (${existing.totalScore}->${totalScore}) เหตุผล: ${editReason} | ` : '') + `${totalScore}/${maxScore} | ${data.decision}`);
+      saveDb(db);
+      return { ok: true, evaluation: ev, summary: { avgScore, evalCount: appEvs.length, committeeResult: app.committeeResult, status: app.status } };
+    }
+
+    if (action === 'bulkSaveEvaluations') {
+      if (!['committee', 'admin'].includes(user.role)) return { ok: false, error: 'ไม่มีสิทธิ์' };
+      if (db.settings.evaluationLocked === 'TRUE' && user.role !== 'admin') {
+        return { ok: false, error: 'แอดมินได้ปิดและล็อกรอบการให้คะแนนแล้ว' };
+      }
+      const items = Array.isArray(data.evaluations) ? data.evaluations : [];
+      const threshold = Number(db.settings.evalPassThreshold || 80);
+      const aw = splitScope(user.assignedAwards);
+      const pt = splitScope(user.assignedPersonnelTypes);
+      const now = nowStr();
+      let importedCount = 0;
+      const skippedCodes = [];
+      const errorRows = [];
+
+      items.forEach((item, idx) => {
+        const code = String(item.appCode || '').trim().toUpperCase();
+        const app = db.applications.find(a => a.appCode === code);
+        if (!app) { errorRows.push({ row: idx + 1, appCode: code, reason: 'ไม่พบรหัสใบสมัครในระบบ' }); return; }
+        if (db.evaluations.some(e => e.appCode === code && e.committeeUsername === user.username)) {
+          skippedCodes.push(code);
+          return;
+        }
+        if (user.role === 'committee') {
+          if (!aw.includes('ALL') && !aw.includes(app.awardCode)) { errorRows.push({ row: idx + 1, appCode: code, reason: 'นอกขอบเขตรางวัลที่ได้รับมอบหมาย' }); return; }
+          if (!pt.includes('ALL') && app.personnelType && !pt.includes(app.personnelType)) { errorRows.push({ row: idx + 1, appCode: code, reason: 'นอกขอบเขตประเภทบุคลากร' }); return; }
+        }
+        const maxScore = Number(item.maxScore || 100);
+        const totalScore = Number(item.totalScore || 0);
+        if (isNaN(totalScore) || totalScore < 0 || totalScore > maxScore) {
+          errorRows.push({ row: idx + 1, appCode: code, reason: `คะแนนไม่ถูกต้อง (${totalScore}/${maxScore})` });
+          return;
+        }
+        const pct = Number(((totalScore / maxScore) * 100).toFixed(2));
+        const decision = (item.decision === 'ผ่านเกณฑ์' || item.decision === 'ไม่ผ่านเกณฑ์') ? item.decision : (pct >= threshold ? 'ผ่านเกณฑ์' : 'ไม่ผ่านเกณฑ์');
+        db.evaluations.push({
+          evalId: `EV-${code}-${user.username}`, appCode: code, awardCode: app.awardCode,
+          committeeUsername: user.username, committeeName: user.fullName,
+          evalMode: item.evalMode || 'domain',
+          scoresJson: JSON.stringify(item.scores || {}),
+          domainScoresJson: JSON.stringify(item.domainScores || {}),
+          totalScore, maxScore, percentage: pct, decision,
+          comment: String(item.comment || '').trim(),
+          revisionCount: 0, lastEditReason: '', evaluatedAt: now, updatedAt: now
+        });
+        importedCount++;
+
+        const appEvs = db.evaluations.filter(e => e.appCode === code);
+        const scored = appEvs.filter(e => e.evalMode !== 'passfail');
+        const passCount = appEvs.filter(e => e.decision === 'ผ่านเกณฑ์').length;
+        const failCount = appEvs.length - passCount;
+        const avgScore = scored.length ? Number((scored.reduce((s, x) => s + Number(x.percentage), 0) / scored.length).toFixed(2)) : '';
+        const passed = scored.length ? (avgScore >= threshold && passCount >= failCount) : (passCount >= failCount && passCount > 0);
+        app.avgScore = avgScore; app.evalCount = appEvs.length; app.evalPassCount = passCount; app.evalFailCount = failCount;
+        app.committeeResult = passed ? 'ผ่านเกณฑ์' : 'ไม่ผ่านเกณฑ์';
+        app.status = passed ? 'ผ่านการคัดเลือก' : 'ไม่ผ่านการคัดเลือก';
+        app.updatedAt = now;
+      });
+
+      if (importedCount > 0) {
+        addLog(db, user.username, user.role, 'BULK_SAVE_EVALUATIONS', 'BATCH', `นำเข้าคะแนนชุดใหญ่ ${importedCount} รายการ (ข้ามซ้ำ ${skippedCodes.length})`);
+        saveDb(db);
+      }
+      return { ok: true, importedCount, skippedCount: skippedCodes.length, skippedCodes, errorRows };
+    }
+
+    if (action === 'adminTogglePublish') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      const app = db.applications.find(a => a.appCode === data.appCode);
+      if (!app) return { ok: false, error: 'ไม่พบใบสมัคร' };
+      if (data.publish && app.status !== 'ผ่านการคัดเลือก') return { ok: false, error: 'อนุมัติขึ้นประกาศผลได้เฉพาะผู้ที่ผ่านการคัดเลือกเท่านั้น' };
+      app.published = data.publish ? 'TRUE' : 'FALSE';
+      app.publishedAt = data.publish ? nowStr() : '';
+      addLog(db, user.username, user.role, data.publish ? 'PUBLISH_WINNER' : 'UNPUBLISH_WINNER', app.appCode, app.fullName);
+      saveDb(db);
+      return { ok: true };
+    }
+
+    if (action === 'adminBulkPublishPassed') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      let cnt = 0;
+      const now = nowStr();
+      db.applications.forEach(a => {
+        if (a.status === 'ผ่านการคัดเลือก' && (data.awardCode === 'ALL' || a.awardCode === data.awardCode) && a.published !== 'TRUE') {
+          a.published = 'TRUE';
+          a.publishedAt = now;
+          cnt++;
+        }
+      });
+      addLog(db, user.username, user.role, 'BULK_PUBLISH_WINNERS', data.awardCode || 'ALL', `อนุมัติ ${cnt} รายการ`);
+      saveDb(db);
+      return { ok: true, publishedCount: cnt };
+    }
+
+    if (action === 'adminUpdateSettings') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      Object.assign(db.settings, data.settings || {});
+      addLog(db, user.username, user.role, 'UPDATE_SETTINGS', 'SETTINGS', JSON.stringify(data.settings));
+      saveDb(db);
+      return { ok: true, settings: db.settings };
+    }
+
+    if (action === 'adminSaveUser') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      const uname = String(data.username || '').trim().toLowerCase();
+      const idx = db.users.findIndex(u => u.username === uname);
+      if (idx > -1) {
+        const u = db.users[idx];
+        u.role = data.role;
+        u.fullName = data.fullName;
+        u.position = data.position || '';
+        u.org = data.org || '';
+        u.assignedAwards = data.assignedAwards || 'ALL';
+        u.assignedPersonnelTypes = data.assignedPersonnelTypes || 'ALL';
+        u.assignedSubjects = data.assignedSubjects || 'ALL';
+        u.active = data.active !== false;
+        if (data.password && data.password.length >= 6) u.password = data.password;
+      } else {
+        if (!data.password || data.password.length < 6) return { ok: false, error: 'รหัสผ่านต้องมีอย่างน้อย 6 ตัวอักษร' };
+        db.users.push({
+          username: uname, password: data.password, role: data.role,
+          fullName: data.fullName, position: data.position || '', org: data.org || '',
+          assignedAwards: data.assignedAwards || 'ALL',
+          assignedPersonnelTypes: data.assignedPersonnelTypes || 'ALL',
+          assignedSubjects: data.assignedSubjects || 'ALL', active: true
+        });
+      }
+      addLog(db, user.username, user.role, 'SAVE_USER', uname, data.fullName);
+      saveDb(db);
+      return { ok: true, users: db.users.map(sanitizeUser) };
+    }
+
+    if (action === 'adminDeleteUser') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      if (data.username === 'admin' || data.username === user.username) return { ok: false, error: 'ไม่สามารถลบบัญชีนี้ได้' };
+      db.users = db.users.filter(u => u.username !== data.username);
+      saveDb(db);
+      return { ok: true, users: db.users.map(sanitizeUser) };
+    }
+
+    if (action === 'adminUpdateApplicationStatus') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      const app = db.applications.find(a => a.appCode === data.appCode);
+      if (!app) return { ok: false, error: 'ไม่พบใบสมัคร' };
+      app.status = data.status;
+      if (data.note) app.staffNote = data.note;
+      if (app.status !== 'ผ่านการคัดเลือก') { app.published = 'FALSE'; app.publishedAt = ''; }
+      saveDb(db);
+      return { ok: true };
+    }
+
+    if (action === 'adminGetAuditLogs') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      return { ok: true, logs: db.auditLogs.slice().reverse() };
+    }
+
+    return { ok: false, error: 'Unknown action: ' + action };
+  }
+
+  async function call(action, payload = {}, method = 'POST') {
+    if (isDemoMode()) return demoCall(action, payload);
+    return liveCall(action, payload, method);
+  }
+
+  return {
+    isDemoMode,
+    getToken,
+    getStoredUser,
+    setSession,
+    resetDemoDb,
+    call
+  };
+})();

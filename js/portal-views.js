@@ -1,0 +1,2180 @@
+/**
+ * ระบบหลังบ้านครบวงจร รองรับผู้สมัคร 2,000+ ราย:
+ * - เจ้าหน้าที่ (Staff): ตรวจเอกสาร (แบ่งหน้า), ดูการ์ดสรุปคะแนน, ติดตามยอดตอบรับ
+ * - คณะกรรมการ (Committee):
+ *     1) ดาวน์โหลด/อัปโหลด Excel (.xlsx) & CSV เฉพาะรายใหม่ที่ยังไม่ประเมิน (Batch 200 ราย/รอบ ไม่ทับคะแนนเดิม)
+ *     2) โหมดคีย์คะแนนออนไลน์แบบไว (คีย์หลายคนต่อเนื่องในหน้าเดียว + ปุ่มประเมินละเอียด 20 ข้อ)
+ *     3) แก้ไขคะแนนผ่านหน้าเว็บแบบบังคับระบุเหตุผล + เก็บประวัติเก่า->ใหม่ (EvaluationHistory) + ล็อกรอบโดย Admin
+ * - ผู้ดูแลระบบ (Admin): มุมมองการ์ดดีเทล (พร้อมรูปผู้สมัครและชื่อกรรมการทุกคน) + มุมมองตาราง, อนุมัติประกาศผล,
+ *     จัดการทำเนียบเพชรเสมา 2568 (48 ราย), จัดการผู้ใช้, ตั้งค่าสวิตช์ล็อกรอบ & Telegram Bot แจ้งเตือนเรียลไทม์
+ */
+window.PortalViews = (() => {
+  const U = window.Utils;
+  const D = window.AWARD_DATA;
+  const esc = U.escapeHtml;
+
+  let portalState = {
+    activeTab: 'overview',
+    overviewViewMode: 'cards', // 'cards' | 'table'
+    committeeSubMode: 'excel', // 'excel' | 'quick' | 'done'
+    data: null,
+    filters: { search: '', award: 'ALL', status: 'ALL', agency: 'ALL' },
+    pages: { overview: 1, staff: 1, cmQuick: 1, cmDone: 1, conf: 1, pastps: 1 },
+    excelPreview: null
+  };
+
+  function roleLabel(role) {
+    if (role === 'admin') return 'ผู้ดูแลระบบ (Admin)';
+    if (role === 'staff') return 'เจ้าหน้าที่ตรวจสอบเอกสาร';
+    if (role === 'committee') return 'คณะกรรมการคัดเลือก';
+    return role;
+  }
+
+  function paginate(list, page, pageSize) {
+    const totalPages = Math.max(1, Math.ceil(list.length / pageSize));
+    const safePage = Math.min(Math.max(1, page || 1), totalPages);
+    const start = (safePage - 1) * pageSize;
+    return {
+      slice: list.slice(start, start + pageSize),
+      page: safePage,
+      totalPages,
+      total: list.length,
+      start: list.length ? start + 1 : 0,
+      end: Math.min(start + pageSize, list.length)
+    };
+  }
+
+  function renderPaginationBar(pg, keyPrefix) {
+    if (pg.total <= 0) return '';
+    return `
+      <div class="pagination-bar">
+        <span class="tabular">แสดงรายการที่ <strong>${pg.start}–${pg.end}</strong> จากทั้งหมด <strong>${pg.total.toLocaleString()}</strong> รายการ (หน้า ${pg.page} / ${pg.totalPages})</span>
+        <div class="pagination-btns">
+          <button type="button" class="btn btn-secondary btn-sm" data-pg="${keyPrefix}|1" ${pg.page <= 1 ? 'disabled' : ''}>หน้าแรก</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-pg="${keyPrefix}|${pg.page - 1}" ${pg.page <= 1 ? 'disabled' : ''}>ก่อนหน้า</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-pg="${keyPrefix}|${pg.page + 1}" ${pg.page >= pg.totalPages ? 'disabled' : ''}>ถัดไป</button>
+          <button type="button" class="btn btn-secondary btn-sm" data-pg="${keyPrefix}|${pg.totalPages}" ${pg.page >= pg.totalPages ? 'disabled' : ''}>หน้าสุดท้าย</button>
+        </div>
+      </div>
+    `;
+  }
+
+  function getPhotoSrc(app) {
+    return (app && app.photoUrl) ? app.photoUrl : U.avatarPlaceholder(app?.fullName);
+  }
+
+  function formatDomainSummary(ev) {
+    try {
+      const ds = typeof ev.domainScoresJson === 'string' ? JSON.parse(ev.domainScoresJson || '{}') : (ev.domainScoresJson || {});
+      const keys = Object.keys(ds);
+      if (!keys.length) return '';
+      if (keys.includes('d3') || keys.includes('d4')) {
+        return `5.1: ${ds.d1 ?? '-'} | 5.2: ${ds.d2 ?? '-'} | 5.3: ${ds.d3 ?? '-'} | 5.4: ${ds.d4 ?? '-'}`;
+      }
+      return `ด้านที่ 1: ${ds.d1 ?? '-'} | ด้านที่ 2: ${ds.d2 ?? '-'}`;
+    } catch (e) {
+      return '';
+    }
+  }
+
+  // ==========================================================================
+  // 1. หน้าเข้าสู่ระบบ (LOGIN)
+  // ==========================================================================
+  function renderLogin(root) {
+    const isDemo = window.ApiClient.isDemoMode();
+    root.innerHTML = `
+      <div class="page-band">
+        <div class="container">
+          <h1>เข้าสู่ระบบเจ้าหน้าที่ คณะกรรมการ และผู้ดูแลระบบ</h1>
+          <p>สำหรับบุคลากรที่ได้รับการแต่งตั้งเพื่อตรวจสอบเอกสาร ประเมินคัดเลือกผลงาน ประกาศผล และบริหารจัดการระบบ</p>
+        </div>
+      </div>
+      <section class="page-section">
+        <div class="container">
+          <div class="panel" style="max-width:520px; margin:0 auto;">
+            <div class="panel-head">
+              <h2>${U.icon('lock', 20)} ลงชื่อเข้าใช้งานระบบหลังบ้าน</h2>
+            </div>
+
+            <form id="portalLoginForm" style="display:flex; flex-direction:column; gap:16px;">
+              <div class="field">
+                <label for="loginUser">ชื่อผู้ใช้ (Username) <span class="req">*</span></label>
+                <input type="text" id="loginUser" autocomplete="username" placeholder="กรอกชื่อผู้ใช้" required>
+              </div>
+              <div class="field">
+                <label for="loginPass">รหัสผ่าน (Password) <span class="req">*</span></label>
+                <input type="password" id="loginPass" autocomplete="current-password" placeholder="กรอกรหัสผ่าน" required>
+              </div>
+              <button type="submit" class="btn btn-primary" id="btnLoginSubmit">${U.icon('shield', 18)} เข้าสู่ระบบ</button>
+            </form>
+
+            ${isDemo ? `
+              <div style="margin-top:24px; padding-top:18px; border-top:1px solid var(--border-hairline);">
+                <div style="font-size:0.86rem; font-weight:700; color:var(--purple-900); margin-bottom:10px;">
+                  บัญชีทดลองใช้งานในเครื่อง (คลิกเพื่อกรอกและทดสอบสิทธิ์แต่ละบทบาททันที):
+                </div>
+                <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+                  <button type="button" class="btn btn-secondary btn-sm" data-quick-login="admin|Ubn@2569">แอดมิน (admin)</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-quick-login="staff01|Staff@2569">เจ้าหน้าที่ (staff01)</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-quick-login="judge01|Judge@2569">กรรมการ ทุกรางวัล (judge01)</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-quick-login="judge_ps|Judge@2569">กรรมการ แนบท้าย 1 (judge_ps)</button>
+                </div>
+              </div>
+            ` : ''}
+          </div>
+        </div>
+      </section>
+    `;
+
+    root.querySelectorAll('[data-quick-login]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const [u, p] = btn.getAttribute('data-quick-login').split('|');
+        root.querySelector('#loginUser').value = u;
+        root.querySelector('#loginPass').value = p;
+        root.querySelector('#portalLoginForm').requestSubmit();
+      });
+    });
+
+    root.querySelector('#portalLoginForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const btn = root.querySelector('#btnLoginSubmit');
+      btn.disabled = true;
+      btn.textContent = 'กำลังตรวจสอบสิทธิ์...';
+
+      const res = await window.ApiClient.call('login', {
+        username: root.querySelector('#loginUser').value.trim(),
+        password: root.querySelector('#loginPass').value
+      });
+
+      if (!res.ok) {
+        window.App.toast(res.error || 'เข้าสู่ระบบไม่สำเร็จ', 'err');
+        btn.disabled = false;
+        btn.innerHTML = `${U.icon('shield', 18)} เข้าสู่ระบบ`;
+        return;
+      }
+
+      window.ApiClient.setSession(res.token, res.user);
+      window.App.updateNavAuth();
+      window.App.toast(`ยินดีต้อนรับ ${res.user.fullName}`, 'ok');
+      portalState.activeTab = res.user.role === 'committee' ? 'committee' : (res.user.role === 'staff' ? 'staff' : 'overview');
+      renderPortal(root);
+    });
+  }
+
+  // ==========================================================================
+  // 2. หน้าพอร์ทัลหลักหลังล็อกอิน (PORTAL SHELL)
+  // ==========================================================================
+  async function renderPortal(root) {
+    const storedUser = window.ApiClient.getStoredUser();
+    const token = window.ApiClient.getToken();
+    if (!storedUser || !token) {
+      renderLogin(root);
+      return;
+    }
+
+    root.innerHTML = `
+      <div class="page-band"><div class="container"><h1>ระบบบริหารจัดการและคัดเลือกรางวัล ประจำปี 2569</h1><p>กำลังโหลดข้อมูลสิทธิ์ ${esc(roleLabel(storedUser.role))}...</p></div></div>
+      <section class="page-section"><div class="container"><div class="loading-shell"><div class="spinner"></div><p>กำลังดึงข้อมูลจากฐานข้อมูล Google Sheet...</p></div></div></section>
+    `;
+
+    const res = await window.ApiClient.call('getPortalData', {});
+    if (!res.ok) {
+      window.ApiClient.setSession(null, null);
+      window.App.updateNavAuth();
+      window.App.toast(res.error || 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่', 'err');
+      renderLogin(root);
+      return;
+    }
+
+    portalState.data = res;
+    const user = res.user;
+    const tabs = getTabsForRole(user.role);
+    if (!tabs.some(t => t.id === portalState.activeTab)) {
+      portalState.activeTab = tabs[0].id;
+    }
+
+    renderPortalWorkspace(root, tabs);
+  }
+
+  function getTabsForRole(role) {
+    if (role === 'admin') {
+      return [
+        { id: 'overview', label: 'การ์ดสรุปคะแนน & ประกาศผล', icon: 'award' },
+        { id: 'staff', label: 'ตรวจคุณสมบัติ (เจ้าหน้าที่)', icon: 'clipboard' },
+        { id: 'committee', label: 'ประเมินคะแนน (กรรมการ)', icon: 'checkCircle' },
+        { id: 'confirmations', label: 'ยอดตอบรับรับรางวัล', icon: 'calendar' },
+        { id: 'pastps', label: 'ทำเนียบเพชรเสมา 2568 (48)', icon: 'shield' },
+        { id: 'users', label: 'จัดการผู้ใช้งาน', icon: 'users' },
+        { id: 'settings', label: 'ตั้งค่าระบบ & แจ้งเตือน', icon: 'settings' },
+        { id: 'surveys', label: 'ผลความพึงพอใจ & ประวัติ', icon: 'star' }
+      ];
+    }
+    if (role === 'staff') {
+      return [
+        { id: 'staff', label: 'ตรวจคุณสมบัติและเอกสาร', icon: 'clipboard' },
+        { id: 'confirmations', label: 'ติดตามยอดตอบรับรางวัล', icon: 'calendar' }
+      ];
+    }
+    return [
+      { id: 'committee', label: 'ประเมินคัดเลือกผลงาน (Excel / ออนไลน์)', icon: 'checkCircle' }
+    ];
+  }
+
+  function renderPortalWorkspace(root, tabs) {
+    const { user, applications, settings, confirmations } = portalState.data;
+    const activeApps = applications.filter(a => a.status !== 'ยกเลิก');
+    const pendingStaff = activeApps.filter(a => a.status === 'รอเจ้าหน้าที่ตรวจสอบ').length;
+    const readyEval = activeApps.filter(a => a.status === 'ผ่านคุณสมบัติ-รอคัดเลือก').length;
+    const passedCount = activeApps.filter(a => a.status === 'ผ่านการคัดเลือก').length;
+    const publishedCount = activeApps.filter(a => String(a.published).toUpperCase() === 'TRUE').length;
+
+    root.innerHTML = `
+      <div class="page-band">
+        <div class="container" style="display:flex; justify-content:space-between; align-items:center; gap:16px; flex-wrap:wrap;">
+          <div>
+            <h1>${esc(roleLabel(user.role))}</h1>
+            <p>${esc(user.fullName)} (${esc(user.username)}) • ${esc(user.org || 'สำนักงานศึกษาธิการจังหวัดอุบลราชธานี')}
+              ${user.role === 'committee' ? ` • ขอบเขตรางวัล: <strong>${esc(user.assignedAwards)}</strong>` : ''}
+            </p>
+          </div>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-ghost-light btn-sm" id="btnRefreshPortal">${U.icon('refresh', 15)} รีเฟรชข้อมูล</button>
+            <button type="button" class="btn btn-gold btn-sm" id="btnLogoutPortal">${U.icon('logout', 15)} ออกจากระบบ</button>
+          </div>
+        </div>
+      </div>
+
+      <section class="page-section">
+        <div class="container">
+          <div class="summary-strip">
+            <div class="summary-cell">
+              <span class="s-label">${user.role === 'committee' ? 'ผลงานในความรับผิดชอบ' : 'ใบสมัครทั้งหมด'}</span>
+              <span class="s-val tabular">${activeApps.length.toLocaleString()}</span>
+              <span class="s-sub">รองรับไม่จำกัดจำนวน</span>
+            </div>
+            <div class="summary-cell">
+              <span class="s-label">รอเจ้าหน้าที่ตรวจ</span>
+              <span class="s-val tabular">${pendingStaff.toLocaleString()}</span>
+              <span class="s-sub">ตรวจคุณสมบัติเบื้องต้น</span>
+            </div>
+            <div class="summary-cell">
+              <span class="s-label">รอ/กำลังคัดเลือก</span>
+              <span class="s-val tabular">${readyEval.toLocaleString()}</span>
+              <span class="s-sub">ผ่านคุณสมบัติแล้ว</span>
+            </div>
+            <div class="summary-cell">
+              <span class="s-label">ผ่านการคัดเลือก</span>
+              <span class="s-val tabular">${passedCount.toLocaleString()}</span>
+              <span class="s-sub">ขึ้นประกาศแล้ว ${publishedCount.toLocaleString()} คน</span>
+            </div>
+            <div class="summary-cell">
+              <span class="s-label">สถานะรอบประเมิน</span>
+              <span class="s-val" style="font-size:1.05rem; padding-top:4px;">${settings.evaluationLocked === 'TRUE' ? 'ล็อกคะแนนแล้ว' : 'เปิดให้คะแนน'}</span>
+              <span class="s-sub">ตอบรับแล้ว ${(confirmations || []).length} คน</span>
+            </div>
+          </div>
+
+          <div class="portal-tabs" role="tablist">
+            ${tabs.map(t => `
+              <button type="button" class="portal-tab ${portalState.activeTab === t.id ? 'active' : ''}" data-ptab="${t.id}">
+                ${U.icon(t.icon, 16)} ${esc(t.label)}
+              </button>
+            `).join('')}
+          </div>
+
+          <div id="portalTabContent"></div>
+        </div>
+      </section>
+    `;
+
+    root.querySelector('#btnRefreshPortal')?.addEventListener('click', () => renderPortal(root));
+    root.querySelector('#btnLogoutPortal')?.addEventListener('click', () => {
+      window.ApiClient.setSession(null, null);
+      window.App.updateNavAuth();
+      window.App.toast('ออกจากระบบแล้ว', 'info');
+      renderLogin(root);
+    });
+
+    root.querySelectorAll('[data-ptab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        portalState.activeTab = btn.getAttribute('data-ptab');
+        renderPortalWorkspace(root, tabs);
+      });
+    });
+
+    const host = root.querySelector('#portalTabContent');
+    if (portalState.activeTab === 'overview') renderAdminOverviewTab(host, root);
+    else if (portalState.activeTab === 'staff') renderStaffReviewTab(host, root);
+    else if (portalState.activeTab === 'committee') renderCommitteeTab(host, root);
+    else if (portalState.activeTab === 'confirmations') renderConfirmationsTab(host);
+    else if (portalState.activeTab === 'pastps') renderPastPhetSemaTab(host, root);
+    else if (portalState.activeTab === 'users') renderUsersTab(host, root);
+    else if (portalState.activeTab === 'settings') renderSettingsTab(host, root);
+    else if (portalState.activeTab === 'surveys') renderSurveysAndLogsTab(host);
+  }
+
+  // ==========================================================================
+  // 3. ADMIN TAB: การ์ดดีเทลสรุปคะแนนรายบุคคล & ประกาศผล (รองรับ 2,000 ราย)
+  // ==========================================================================
+  function renderAdminOverviewTab(host, root) {
+    const { applications, settings } = portalState.data;
+    const isPub = settings.announcementPublished === 'TRUE';
+    const sorted = applications.slice().sort((a, b) => (Number(b.avgScore || -1) - Number(a.avgScore || -1)));
+
+    host.innerHTML = `
+      <div class="panel">
+        <div class="panel-head">
+          <h2>${U.icon('award', 20)} สรุปผลคะแนนรายบุคคล (พร้อมรูปและชื่อกรรมการ) และประกาศผลรางวัล</h2>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm ${portalState.overviewViewMode === 'cards' ? 'btn-primary' : 'btn-secondary'}" id="btnViewCards">${U.icon('grid', 15)} มุมมองการ์ดดีเทล</button>
+            <button type="button" class="btn btn-sm ${portalState.overviewViewMode === 'table' ? 'btn-primary' : 'btn-secondary'}" id="btnViewTable">${U.icon('table', 15)} มุมมองตาราง</button>
+            <button type="button" class="btn btn-gold btn-sm" id="btnBulkPublish">${U.icon('checkCircle', 15)} อนุมัติผู้ผ่านคัดเลือกทั้งหมด</button>
+            <button type="button" class="btn ${isPub ? 'btn-danger' : 'btn-success'} btn-sm" id="btnTogglePublicAnn">
+              ${isPub ? 'ปิดหน้าประกาศผล' : 'เปิดเผยแพร่ประกาศผล'}
+            </button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnExportAllApps">${U.icon('download', 15)} Export CSV</button>
+          </div>
+        </div>
+
+        <div class="notice ${isPub ? 'ok' : 'warn'}">
+          ${U.icon(isPub ? 'checkCircle' : 'alertCircle', 18)}
+          <div>
+            <strong>สถานะหน้าประกาศผลสาธารณะ:</strong> ${isPub ? (U.isAnnouncementDateReached() ? 'กำลังเปิดเผยแพร่รายชื่อที่อนุมัติแล้วบนหน้าเว็บไซต์' : 'เปิดสวิตช์เตรียมไว้แล้ว (หน้าเว็บสาธารณะจะปลดล็อกอัตโนมัติในวันอังคารที่ 29 ธันวาคม 2569)') : 'ยังไม่เปิดเผยแพร่สาธารณะ (ล็อกหน้าประกาศผลไว้จนถึงวันอังคารที่ 29 ธันวาคม 2569)'} •
+            <strong>จำนวนผู้ได้รับรางวัล:</strong> ไม่จำกัดจำนวน (เกณฑ์ผ่านคะแนนเฉลี่ยขั้นต่ำ ${esc(settings.evalPassThreshold || '80')}%)
+          </div>
+        </div>
+
+        <div class="filter-bar">
+          <input type="search" id="ovSearch" value="${esc(portalState.filters.search)}" placeholder="ค้นหารหัสใบสมัคร, ชื่อ-สกุล, สถานศึกษา, ชื่อกรรมการ...">
+          <select id="ovAward">
+            <option value="ALL">ทุกประเภทรางวัล (5 ประเภท)</option>
+            ${D.AWARDS.map(a => `<option value="${a.code}" ${portalState.filters.award === a.code ? 'selected' : ''}>${esc(a.shortName)}</option>`).join('')}
+          </select>
+          <select id="ovStatus">
+            <option value="ALL">ทุกสถานะ</option>
+            <option value="ผ่านการคัดเลือก" ${portalState.filters.status === 'ผ่านการคัดเลือก' ? 'selected' : ''}>ผ่านการคัดเลือก</option>
+            <option value="ไม่ผ่านการคัดเลือก" ${portalState.filters.status === 'ไม่ผ่านการคัดเลือก' ? 'selected' : ''}>ไม่ผ่านการคัดเลือก</option>
+            <option value="ผ่านคุณสมบัติ-รอคัดเลือก" ${portalState.filters.status === 'ผ่านคุณสมบัติ-รอคัดเลือก' ? 'selected' : ''}>ผ่านคุณสมบัติ-รอคัดเลือก</option>
+            <option value="รอเจ้าหน้าที่ตรวจสอบ" ${portalState.filters.status === 'รอเจ้าหน้าที่ตรวจสอบ' ? 'selected' : ''}>รอเจ้าหน้าที่ตรวจ</option>
+          </select>
+        </div>
+
+        <div id="ovContentArea"></div>
+      </div>
+    `;
+
+    const paint = () => {
+      const q = host.querySelector('#ovSearch').value.trim().toLowerCase();
+      const aw = host.querySelector('#ovAward').value;
+      const st = host.querySelector('#ovStatus').value;
+      portalState.filters = { ...portalState.filters, search: q, award: aw, status: st };
+
+      const filtered = sorted.filter(a => {
+        if (aw !== 'ALL' && a.awardCode !== aw) return false;
+        if (st !== 'ALL' && a.status !== st) return false;
+        if (q) {
+          const judgeNames = (a.evaluations || []).map(e => e.committeeName).join(' ');
+          if (!`${a.appCode} ${a.fullName} ${a.schoolOrOrg} ${a.agency} ${judgeNames}`.toLowerCase().includes(q)) return false;
+        }
+        return true;
+      });
+
+      const pageSize = portalState.overviewViewMode === 'cards' ? 12 : 50;
+      const pg = paginate(filtered, portalState.pages.overview, pageSize);
+      portalState.pages.overview = pg.page;
+      const area = host.querySelector('#ovContentArea');
+
+      if (!pg.slice.length) {
+        area.innerHTML = '<div style="text-align:center; padding:36px; color:var(--ink-muted);">ไม่พบรายการที่ตรงกับเงื่อนไขการค้นหา</div>';
+        return;
+      }
+
+      if (portalState.overviewViewMode === 'cards') {
+        area.innerHTML = `
+          <div class="detail-card-grid">
+            ${pg.slice.map(a => {
+              const meta = D.STATUS_META[a.status] || { cls: 'badge-muted', label: a.status };
+              const pub = String(a.published).toUpperCase() === 'TRUE';
+              const evs = a.evaluations || [];
+              return `
+                <article class="score-detail-card">
+                  <div class="sdc-top">
+                    <img src="${esc(getPhotoSrc(a))}" alt="รูปผู้สมัคร ${esc(a.fullName)}" class="sdc-avatar" onerror="this.src='${U.avatarPlaceholder(a.fullName)}'">
+                    <div style="flex:1; min-width:0;">
+                      <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:4px;">
+                        <span class="code-chip">${esc(a.appCode)}</span>
+                        <span class="badge ${meta.cls}">${esc(meta.label)}</span>
+                        ${pub ? '<span class="badge badge-gold">ขึ้นประกาศแล้ว</span>' : ''}
+                      </div>
+                      <h3 style="margin:2px 0; font-size:1.05rem; color:var(--purple-950);">${esc(a.fullName)}</h3>
+                      <div style="font-size:0.84rem; font-weight:600; color:var(--purple-800);">${esc(a.awardName)}</div>
+                      <div style="font-size:0.81rem; color:var(--ink-muted);">${esc(a.position)} • ${esc(a.schoolOrOrg)}</div>
+                      <div style="font-size:0.79rem; color:var(--ink-muted);">${esc(a.agency)} • อายุงาน ${esc(a.serviceText || '-')}</div>
+                    </div>
+                    <div class="sdc-score-pill">
+                      <span class="sc-num">${a.evalCount > 0 ? (a.avgScore !== '' ? a.avgScore : 'ผ่าน') : '-'}</span>
+                      <span class="sc-lbl">${a.evalCount > 0 ? `เฉลี่ย (${a.evalCount} ท่าน)` : 'รอประเมิน'}</span>
+                    </div>
+                  </div>
+
+                  <div class="judge-score-list">
+                    <div style="font-size:0.8rem; font-weight:700; color:var(--purple-900);">รายชื่อกรรมการผู้ให้คะแนน (${evs.length} ท่าน):</div>
+                    ${evs.length ? evs.map(ev => `
+                      <div class="judge-score-row">
+                        <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                          <strong>${esc(ev.committeeName)}</strong>
+                          <span>
+                            <strong class="tabular">${ev.evalMode === 'passfail' ? 'ผ่าน/ไม่ผ่าน' : `${ev.totalScore}/${ev.maxScore}`}</strong>
+                            <span class="badge ${ev.decision === 'ผ่านเกณฑ์' ? 'badge-green' : 'badge-red'}" style="margin-left:4px;">${esc(ev.decision)}</span>
+                            ${Number(ev.revisionCount || 0) > 0 ? `<span class="badge badge-amber" style="margin-left:4px;">แก้ไข ${ev.revisionCount} ครั้ง</span>` : ''}
+                          </span>
+                        </div>
+                        ${formatDomainSummary(ev) ? `<div class="tabular" style="font-size:0.78rem; color:var(--ink-muted); margin-top:2px;">${esc(formatDomainSummary(ev))}</div>` : ''}
+                      </div>
+                    `).join('') : '<div style="font-size:0.83rem; color:var(--ink-muted);">ยังไม่มีกรรมการบันทึกคะแนน</div>'}
+                  </div>
+
+                  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:auto; padding-top:8px; border-top:1px solid var(--border-hairline);">
+                    <button type="button" class="btn btn-primary btn-sm" data-open-card="${a.appCode}">${U.icon('eye', 14)} เปิดการ์ดดีเทล / ประวัติแก้ไข</button>
+                    <div>
+                      ${pub
+                        ? `<button type="button" class="btn btn-success btn-sm" data-pub="${a.appCode}|false">ขึ้นประกาศแล้ว ✓</button>`
+                        : (a.status === 'ผ่านการคัดเลือก'
+                            ? `<button type="button" class="btn btn-gold btn-sm" data-pub="${a.appCode}|true">อนุมัติขึ้นประกาศ</button>`
+                            : '')}
+                    </div>
+                  </div>
+                </article>
+              `;
+            }).join('')}
+          </div>
+          ${renderPaginationBar(pg, 'overview')}
+        `;
+      } else {
+        area.innerHTML = `
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>รหัสใบสมัคร</th>
+                  <th>ผู้สมัคร / หน่วยงาน</th>
+                  <th>รางวัล / ประเภท</th>
+                  <th>คะแนนเฉลี่ย &amp; กรรมการผู้ประเมิน</th>
+                  <th>สถานะ</th>
+                  <th>ประกาศผล</th>
+                  <th>การ์ดดีเทล</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${pg.slice.map(a => {
+                  const meta = D.STATUS_META[a.status] || { cls: 'badge-muted', label: a.status };
+                  const pub = String(a.published).toUpperCase() === 'TRUE';
+                  const evs = a.evaluations || [];
+                  return `
+                    <tr>
+                      <td><span class="code-chip">${esc(a.appCode)}</span></td>
+                      <td>
+                        <div style="display:flex; align-items:center; gap:10px;">
+                          <img src="${esc(getPhotoSrc(a))}" alt="" style="width:36px; height:44px; object-fit:cover; border-radius:6px; border:1px solid var(--gold-400);" onerror="this.src='${U.avatarPlaceholder(a.fullName)}'">
+                          <div>
+                            <strong>${esc(a.fullName)}</strong>
+                            <div style="font-size:0.8rem; color:var(--ink-muted);">${esc(a.schoolOrOrg)}</div>
+                          </div>
+                        </div>
+                      </td>
+                      <td><strong>${esc(D.getAwardByCode(a.awardCode).shortName)}</strong><div style="font-size:0.79rem; color:var(--ink-muted);">${esc(a.personnelType || '')}</div></td>
+                      <td class="tabular">
+                        ${evs.length
+                          ? `<strong>${a.avgScore !== '' ? a.avgScore + '%' : a.committeeResult}</strong> (${evs.length} ท่าน)
+                             <div style="font-size:0.78rem; color:var(--ink-muted);">${evs.map(e => esc(e.committeeName)).join(', ')}</div>`
+                          : '<span style="color:var(--ink-muted);">ยังไม่ประเมิน</span>'}
+                      </td>
+                      <td><span class="badge ${meta.cls}">${esc(meta.label)}</span></td>
+                      <td>
+                        ${pub
+                          ? `<button type="button" class="btn btn-success btn-sm" data-pub="${a.appCode}|false">ขึ้นประกาศแล้ว ✓</button>`
+                          : (a.status === 'ผ่านการคัดเลือก'
+                              ? `<button type="button" class="btn btn-secondary btn-sm" data-pub="${a.appCode}|true">อนุมัติขึ้นประกาศ</button>`
+                              : '-')}
+                      </td>
+                      <td><button type="button" class="btn btn-primary btn-sm" data-open-card="${a.appCode}">เปิดการ์ด</button></td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+          ${renderPaginationBar(pg, 'overview')}
+        `;
+      }
+
+      area.querySelectorAll('[data-pg]').forEach(b => {
+        b.addEventListener('click', () => {
+          portalState.pages.overview = Number(b.getAttribute('data-pg').split('|')[1]);
+          paint();
+        });
+      });
+
+      area.querySelectorAll('[data-pub]').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const [code, flag] = btn.getAttribute('data-pub').split('|');
+          btn.disabled = true;
+          const r = await window.ApiClient.call('adminTogglePublish', { appCode: code, publish: flag === 'true' });
+          if (r.ok) {
+            window.App.toast(flag === 'true' ? `อนุมัติ ${code} ขึ้นประกาศผลแล้ว` : `นำ ${code} ออกจากประกาศผลแล้ว`, 'ok');
+            await window.App.refreshBootstrap();
+            renderPortal(root);
+          } else {
+            window.App.toast(r.error, 'err');
+            btn.disabled = false;
+          }
+        });
+      });
+
+      area.querySelectorAll('[data-open-card]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const app = applications.find(x => x.appCode === btn.getAttribute('data-open-card'));
+          if (app) openScoreDetailCardModal(app, root, portalState.data.user.role === 'admin');
+        });
+      });
+    };
+
+    paint();
+    host.querySelector('#ovSearch').addEventListener('input', () => { portalState.pages.overview = 1; paint(); });
+    host.querySelector('#ovAward').addEventListener('change', () => { portalState.pages.overview = 1; paint(); });
+    host.querySelector('#ovStatus').addEventListener('change', () => { portalState.pages.overview = 1; paint(); });
+
+    host.querySelector('#btnViewCards')?.addEventListener('click', () => {
+      portalState.overviewViewMode = 'cards';
+      portalState.pages.overview = 1;
+      renderAdminOverviewTab(host, root);
+    });
+    host.querySelector('#btnViewTable')?.addEventListener('click', () => {
+      portalState.overviewViewMode = 'table';
+      portalState.pages.overview = 1;
+      renderAdminOverviewTab(host, root);
+    });
+
+    host.querySelector('#btnBulkPublish')?.addEventListener('click', async () => {
+      if (!confirm('ยืนยันอนุมัติผู้ที่มีสถานะ "ผ่านการคัดเลือก" ทุกรายการขึ้นสู่ประกาศผลใช่หรือไม่?')) return;
+      const r = await window.ApiClient.call('adminBulkPublishPassed', { awardCode: 'ALL' });
+      if (r.ok) {
+        window.App.toast(`อนุมัติขึ้นประกาศผลเพิ่มเติมจำนวน ${r.publishedCount} รายการ`, 'ok');
+        await window.App.refreshBootstrap();
+        renderPortal(root);
+      } else {
+        window.App.toast(r.error, 'err');
+      }
+    });
+
+    host.querySelector('#btnTogglePublicAnn')?.addEventListener('click', async () => {
+      const nextVal = isPub ? 'FALSE' : 'TRUE';
+      const r = await window.ApiClient.call('adminUpdateSettings', { settings: { announcementPublished: nextVal } });
+      if (r.ok) {
+        window.App.toast(nextVal === 'TRUE' ? 'เปิดเผยแพร่ประกาศผลหน้าเว็บไซต์แล้ว' : 'ปิดการเผยแพร่ประกาศผลแล้ว', 'ok');
+        await window.App.refreshBootstrap();
+        renderPortal(root);
+      }
+    });
+
+    host.querySelector('#btnExportAllApps')?.addEventListener('click', () => {
+      const headers = ['รหัสใบสมัคร', 'รางวัล', 'ประเภทบุคลากร', 'กลุ่มสาระ/ตำแหน่งย่อย', 'ชื่อ-สกุล', 'ตำแหน่ง', 'สถานศึกษา', 'หน่วยงานต้นสังกัด', 'วันบรรจุ', 'อายุงานถึง 25 ธ.ค.69', 'คะแนนเฉลี่ย', 'จำนวนกรรมการ', 'รายชื่อกรรมการผู้ประเมิน', 'สถานะ', 'ประกาศผล'];
+      const rows = sorted.map(a => [
+        a.appCode, a.awardName, a.personnelType, a.subCategory, a.fullName, a.position, a.schoolOrOrg, a.agency,
+        a.startDate, a.serviceText, a.avgScore, a.evalCount,
+        (a.evaluations || []).map(e => `${e.committeeName}(${e.totalScore})`).join('; '),
+        a.status, a.published
+      ]);
+      U.exportToCsv('สรุปผลคะแนนรางวัลบุคลากรดีเด่น_2569.csv', headers, rows);
+    });
+  }
+
+  // ==========================================================================
+  // การ์ดดีเทลสรุปคะแนนรายบุคคลฉบับเต็ม (มีรูปผู้สมัคร + รายชื่อกรรมการ + ประวัติแก้ไข + พิมพ์ A4)
+  // ==========================================================================
+  function openScoreDetailCardModal(app, root, allowAdminOverride = false) {
+    const evals = app.evaluations || [];
+    const hist = app.evaluationHistory || [];
+    const meta = D.STATUS_META[app.status] || { cls: 'badge-muted', label: app.status };
+
+    const html = `
+      <div class="modal-header">
+        <h3>การ์ดสรุปคะแนนรายบุคคล: ${esc(app.appCode)} — ${esc(app.fullName)}</h3>
+        <button type="button" class="modal-close" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex; gap:20px; align-items:flex-start; flex-wrap:wrap; padding:18px; background:var(--purple-50); border:1.5px solid var(--gold-400); border-radius:var(--radius-md); margin-bottom:20px;">
+          <img src="${esc(getPhotoSrc(app))}" alt="รูปถ่าย ${esc(app.fullName)}" class="sdc-avatar-lg" onerror="this.src='${U.avatarPlaceholder(app.fullName)}'">
+          <div style="flex:1; min-width:240px;">
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:6px;">
+              <span class="code-chip">${esc(app.appCode)}</span>
+              <span class="badge ${meta.cls}">${esc(meta.label)}</span>
+              ${String(app.published).toUpperCase() === 'TRUE' ? '<span class="badge badge-gold">ประกาศผลแล้ว</span>' : ''}
+            </div>
+            <h2 style="margin:2px 0 4px; color:var(--purple-950); font-size:1.35rem;">${esc(app.fullName)}</h2>
+            <div style="font-weight:700; color:var(--purple-800); margin-bottom:6px;">${esc(app.awardName)}</div>
+            <div style="font-size:0.9rem; color:var(--ink-secondary); line-height:1.6;">
+              <strong>ตำแหน่ง:</strong> ${esc(app.position)} ${esc(app.academicRank || '')}<br>
+              <strong>สถานศึกษา/หน่วยงาน:</strong> ${esc(app.schoolOrOrg)}<br>
+              <strong>สังกัด:</strong> ${esc(app.agency)}<br>
+              <strong>ประเภท/กลุ่มสาระฯ:</strong> ${esc(app.personnelType || '-')} ${app.subCategory ? `(${esc(app.subCategory)})` : ''}<br>
+              <strong>อายุงานถึง 25 ธ.ค. 2569:</strong> <span class="tabular">${esc(app.serviceText || '-')}</span> (บรรจุ ${U.formatThaiDate(app.startDate)})
+            </div>
+          </div>
+          <div class="sdc-score-pill" style="min-width:136px; padding:16px 18px;">
+            <span class="sc-lbl" style="margin-bottom:4px;">คะแนนเฉลี่ยรวม</span>
+            <span class="sc-num" style="font-size:2rem;">${app.evalCount > 0 ? (app.avgScore !== '' ? app.avgScore : 'ผ่าน') : '-'}</span>
+            <span class="sc-lbl">${app.evalCount > 0 ? `ประเมินแล้ว ${app.evalCount} ท่าน` : 'ยังไม่มีผลประเมิน'}</span>
+            ${app.evalCount > 0 ? `<span class="sc-lbl" style="color:var(--gold-400); margin-top:4px;">ผ่าน ${app.evalPassCount} / ไม่ผ่าน ${app.evalFailCount}</span>` : ''}
+          </div>
+        </div>
+
+        <div style="margin-bottom:18px;">
+          <strong style="color:var(--purple-950);">สรุปผลงานเชิงประจักษ์:</strong>
+          <p style="margin:4px 0 12px; color:var(--ink-secondary); font-size:0.92rem;">${esc(app.summaryHighlight || '-')}</p>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            ${app.infographicUrl ? `<a href="${esc(app.infographicUrl)}" target="_blank" rel="noopener" class="btn btn-gold btn-sm">${U.icon('externalLink', 14)} เปิด Infographic 1 หน้า</a>` : ''}
+            ${app.evidenceUrl ? `<a href="${esc(app.evidenceUrl)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${U.icon('externalLink', 14)} เปิด PDF หลักฐาน</a>` : ''}
+            ${app.certFormUrl ? `<a href="${esc(app.certFormUrl)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${U.icon('externalLink', 14)} เปิดแบบรับรอง</a>` : ''}
+            ${app.driveFolderUrl ? `<a href="${esc(app.driveFolderUrl)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${U.icon('externalLink', 14)} โฟลเดอร์ Drive</a>` : ''}
+          </div>
+        </div>
+
+        <h4 style="margin:0 0 10px; color:var(--purple-950); display:flex; align-items:center; gap:6px;">
+          ${U.icon('users', 17)} รายละเอียดคะแนนแยกตามรายชื่อคณะกรรมการ (${evals.length} ท่าน)
+        </h4>
+        <div class="table-wrap" style="margin-bottom:18px;">
+          <table class="data-table">
+            <thead><tr><th>ชื่อ–สกุล คณะกรรมการ</th><th>คะแนนรายด้าน</th><th>คะแนนรวม</th><th>มติ</th><th>ความเห็น / สถานะแก้ไข</th></tr></thead>
+            <tbody>
+              ${evals.length ? evals.map(ev => `
+                <tr>
+                  <td>
+                    <strong>${esc(ev.committeeName)}</strong>
+                    <div style="font-size:0.77rem; color:var(--ink-muted);">${U.formatThaiDateTime(ev.updatedAt || ev.evaluatedAt)}</div>
+                  </td>
+                  <td class="tabular" style="font-size:0.82rem;">${esc(formatDomainSummary(ev) || '-')}</td>
+                  <td class="tabular"><strong>${ev.evalMode === 'passfail' ? '-' : `${ev.totalScore} / ${ev.maxScore} (${ev.percentage}%)`}</strong></td>
+                  <td><span class="badge ${ev.decision === 'ผ่านเกณฑ์' ? 'badge-green' : 'badge-red'}">${esc(ev.decision)}</span></td>
+                  <td style="font-size:0.83rem;">
+                    <div>${esc(ev.comment || '-')}</div>
+                    ${Number(ev.revisionCount || 0) > 0 ? `<div style="margin-top:4px;"><span class="badge badge-amber">แก้ไขแล้ว ${ev.revisionCount} ครั้ง</span> <span style="color:var(--ink-muted);">เหตุผลล่าสุด: ${esc(ev.lastEditReason || '-')}</span></div>` : ''}
+                  </td>
+                </tr>
+              `).join('') : '<tr><td colspan="5" style="text-align:center; padding:18px; color:var(--ink-muted);">ยังไม่มีผลการประเมินจากคณะกรรมการ</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+
+        ${hist.length ? `
+          <h4 style="margin:0 0 10px; color:var(--warn-ink); display:flex; align-items:center; gap:6px;">
+            ${U.icon('history', 17)} ประวัติการแก้ไขคะแนนย้อนหลัง (${hist.length} ครั้ง — ตรวจสอบได้ 100%)
+          </h4>
+          <div class="table-wrap" style="margin-bottom:18px;">
+            <table class="data-table">
+              <thead><tr><th>ครั้งที่</th><th>กรรมการผู้แก้ไข</th><th>คะแนนเดิม → ใหม่</th><th>มติเดิม → ใหม่</th><th>เหตุผลการแก้ไข</th><th>วัน-เวลา</th></tr></thead>
+              <tbody>
+                ${hist.map(h => `
+                  <tr>
+                    <td class="tabular">ครั้งที่ ${esc(h.revisionNo)}</td>
+                    <td><strong>${esc(h.committeeName)}</strong></td>
+                    <td class="tabular">${esc(h.oldTotalScore)} → <strong>${esc(h.newTotalScore)}</strong></td>
+                    <td>${esc(h.oldDecision)} → <strong>${esc(h.newDecision)}</strong></td>
+                    <td>${esc(h.editReason)}</td>
+                    <td class="tabular" style="font-size:0.8rem;">${U.formatThaiDateTime(h.editedAt)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : ''}
+
+        ${allowAdminOverride ? `
+          <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding-top:14px; border-top:1px solid var(--border-hairline);">
+            <label style="font-weight:700; font-size:0.88rem;">ปรับสถานะโดยแอดมิน:</label>
+            <select id="adminOverrideStatus" style="font-family:var(--font-main); padding:7px 12px; border-radius:6px; border:1px solid var(--border-strong);">
+              ${['รอเจ้าหน้าที่ตรวจสอบ', 'ผ่านคุณสมบัติ-รอคัดเลือก', 'ขอเอกสารเพิ่มเติม', 'ไม่ผ่านคุณสมบัติ', 'ผ่านการคัดเลือก', 'ไม่ผ่านการคัดเลือก', 'ยกเลิก'].map(st => `
+                <option value="${st}" ${app.status === st ? 'selected' : ''}>${st}</option>
+              `).join('')}
+            </select>
+            <button type="button" class="btn btn-primary btn-sm" id="btnAdminOverride">บันทึกสถานะ</button>
+          </div>
+        ` : ''}
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-gold" id="btnPrintScoreCard">${U.icon('printer', 16)} พิมพ์การ์ดสรุปคะแนน (A4)</button>
+        <button type="button" class="btn btn-secondary" onclick="window.App.closeModal()">ปิด</button>
+      </div>
+    `;
+
+    window.App.openModal(html);
+
+    document.querySelector('#btnPrintScoreCard')?.addEventListener('click', () => printScoreDetailCard(app));
+    document.querySelector('#btnAdminOverride')?.addEventListener('click', async () => {
+      const r = await window.ApiClient.call('adminUpdateApplicationStatus', {
+        appCode: app.appCode,
+        status: document.querySelector('#adminOverrideStatus').value
+      });
+      if (r.ok) {
+        window.App.closeModal();
+        window.App.toast('ปรับสถานะใบสมัครเรียบร้อยแล้ว', 'ok');
+        renderPortal(root);
+      } else {
+        window.App.toast(r.error, 'err');
+      }
+    });
+  }
+
+  function printScoreDetailCard(app) {
+    const evals = app.evaluations || [];
+    const hist = app.evaluationHistory || [];
+    const win = window.open('', '_blank', 'width=900,height=1050');
+    if (!win) { alert('กรุณาอนุญาต Pop-up เพื่อพิมพ์การ์ดสรุปคะแนน'); return; }
+    win.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><title>การ์ดสรุปคะแนน ${esc(app.appCode)}</title>
+      <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+      <style>
+        @page { size: A4; margin: 16mm; }
+        body { font-family: 'Sarabun', sans-serif; font-size: 14pt; color: #111; padding: 20px; background: #f4f2ee; }
+        .card { background: #fff; max-width: 210mm; margin: 0 auto; padding: 18mm; border: 1.5px solid #4C1D95; }
+        .head { display: flex; gap: 18px; align-items: flex-start; border-bottom: 2px solid #D4AF37; padding-bottom: 14px; margin-bottom: 14px; }
+        .photo { width: 105px; height: 132px; object-fit: cover; border: 1.5px solid #D4AF37; border-radius: 6px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 13pt; }
+        th, td { border: 1px solid #bbb; padding: 6px 8px; text-align: left; }
+        th { background: #f3effb; }
+        .toolbar { text-align: center; margin-bottom: 14px; }
+        button { background: #4C1D95; color: #fff; border: none; padding: 8px 24px; border-radius: 6px; font-family: inherit; font-size: 14pt; cursor: pointer; }
+        @media print { body { background: #fff; padding: 0; } .toolbar { display: none; } .card { border: none; padding: 0; } }
+      </style></head><body>
+      <div class="toolbar"><button onclick="window.print()">พิมพ์การ์ดสรุปผลคะแนน (A4)</button></div>
+      <div class="card">
+        <div style="text-align:center; font-weight:700; font-size:16pt; color:#2D1063;">แบบสรุปผลการพิจารณาคัดเลือกรางวัลบุคลากรดีเด่น ประจำปี 2569</div>
+        <div style="text-align:center; font-size:13pt; margin-bottom:14px;">สำนักงานเลขาธิการคุรุสภา ร่วมกับ สำนักงานศึกษาธิการจังหวัดอุบลราชธานี และจังหวัดอุบลราชธานี</div>
+        <div class="head">
+          <img class="photo" src="${esc(getPhotoSrc(app))}">
+          <div style="flex:1;">
+            <div><strong>รหัสใบสมัคร:</strong> ${esc(app.appCode)} &nbsp; | &nbsp; <strong>ผลคัดเลือก:</strong> ${esc(app.status)}</div>
+            <div style="font-size:16pt; font-weight:700; margin:4px 0;">${esc(app.fullName)}</div>
+            <div><strong>ประเภทรางวัล:</strong> ${esc(app.awardName)}</div>
+            <div><strong>ตำแหน่ง/สถานศึกษา:</strong> ${esc(app.position)} • ${esc(app.schoolOrOrg)} (${esc(app.agency)})</div>
+            <div><strong>อายุงานถึง 25 ธ.ค. 2569:</strong> ${esc(app.serviceText || '-')}</div>
+          </div>
+          <div style="text-align:center; border:2px solid #4C1D95; padding:10px 14px; border-radius:8px;">
+            <div style="font-size:12pt;">คะแนนเฉลี่ย</div>
+            <div style="font-size:22pt; font-weight:700; color:#4C1D95;">${app.avgScore !== '' ? app.avgScore : '-'}</div>
+            <div style="font-size:11pt;">(${app.evalCount || 0} กรรมการ)</div>
+          </div>
+        </div>
+        <strong>รายละเอียดคะแนนแยกตามกรรมการผู้ประเมิน</strong>
+        <table><thead><tr><th>ชื่อ-สกุล กรรมการ</th><th>คะแนนรายด้าน</th><th>รวม</th><th>มติ</th><th>ความเห็น</th></tr></thead><tbody>
+          ${evals.map(ev => `<tr><td>${esc(ev.committeeName)}</td><td>${esc(formatDomainSummary(ev) || '-')}</td><td>${ev.totalScore}/${ev.maxScore}</td><td>${esc(ev.decision)}</td><td>${esc(ev.comment || '-')}</td></tr>`).join('')}
+        </tbody></table>
+        ${hist.length ? `<div style="margin-top:14px;"><strong>ประวัติการแก้ไขคะแนน</strong><table><thead><tr><th>ครั้งที่</th><th>กรรมการ</th><th>เดิม → ใหม่</th><th>เหตุผล</th><th>เวลา</th></tr></thead><tbody>${hist.map(h => `<tr><td>${h.revisionNo}</td><td>${esc(h.committeeName)}</td><td>${h.oldTotalScore} → ${h.newTotalScore}</td><td>${esc(h.editReason)}</td><td>${esc(h.editedAt)}</td></tr>`).join('')}</tbody></table></div>` : ''}
+      </div></body></html>`);
+    win.document.close();
+  }
+
+  // ==========================================================================
+  // 4. STAFF TAB: ตรวจสอบคุณสมบัติและเอกสารเบื้องต้น (แบ่งหน้า 50 ราย/หน้า)
+  // ==========================================================================
+  function renderStaffReviewTab(host, root) {
+    const { applications } = portalState.data;
+    host.innerHTML = `
+      <div class="panel">
+        <div class="panel-head">
+          <h2>${U.icon('clipboard', 20)} ตรวจสอบคุณสมบัติและเอกสารเบื้องต้น (เจ้าหน้าที่)</h2>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnExportStaffCsv">${U.icon('download', 15)} Export CSV</button>
+        </div>
+        <div class="filter-bar">
+          <input type="search" id="stSearch" placeholder="ค้นหารหัสใบสมัคร, ชื่อ-สกุล, สถานศึกษา...">
+          <select id="stAward">
+            <option value="ALL">ทุกประเภทรางวัล</option>
+            ${D.AWARDS.map(a => `<option value="${a.code}">${esc(a.shortName)}</option>`).join('')}
+          </select>
+          <select id="stStatus">
+            <option value="ALL">ทุกสถานะ</option>
+            <option value="รอเจ้าหน้าที่ตรวจสอบ">รอเจ้าหน้าที่ตรวจสอบ</option>
+            <option value="ขอเอกสารเพิ่มเติม">ขอเอกสารเพิ่มเติม</option>
+            <option value="ผ่านคุณสมบัติ-รอคัดเลือก">ผ่านคุณสมบัติ-รอคัดเลือก</option>
+            <option value="ไม่ผ่านคุณสมบัติ">ไม่ผ่านคุณสมบัติ</option>
+          </select>
+        </div>
+        <div id="staffTableHost"></div>
+      </div>
+    `;
+
+    const paint = () => {
+      const q = host.querySelector('#stSearch').value.trim().toLowerCase();
+      const aw = host.querySelector('#stAward').value;
+      const st = host.querySelector('#stStatus').value;
+
+      const list = applications.filter(a => {
+        if (a.status === 'ยกเลิก') return false;
+        if (aw !== 'ALL' && a.awardCode !== aw) return false;
+        if (st !== 'ALL' && a.status !== st) return false;
+        if (q && !`${a.appCode} ${a.fullName} ${a.schoolOrOrg} ${a.agency}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const pg = paginate(list, portalState.pages.staff, 50);
+      portalState.pages.staff = pg.page;
+      const wrap = host.querySelector('#staffTableHost');
+
+      if (!pg.slice.length) {
+        wrap.innerHTML = '<div style="text-align:center; padding:28px; color:var(--ink-muted);">ไม่พบใบสมัครตามเงื่อนไข</div>';
+        return;
+      }
+
+      wrap.innerHTML = `
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>รหัสใบสมัคร</th>
+                <th>ผู้สมัคร / สังกัด</th>
+                <th>รางวัล</th>
+                <th>อายุงาน (ถึง 25 ธ.ค.69)</th>
+                <th>ไฟล์เอกสารใน Drive</th>
+                <th>สถานะ</th>
+                <th>จัดการ</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${pg.slice.map(a => {
+                const meta = D.STATUS_META[a.status] || { cls: 'badge-muted', label: a.status };
+                return `
+                  <tr>
+                    <td><span class="code-chip">${esc(a.appCode)}</span></td>
+                    <td>
+                      <div style="display:flex; align-items:center; gap:10px;">
+                        <img src="${esc(getPhotoSrc(a))}" alt="" style="width:36px; height:44px; object-fit:cover; border-radius:6px; border:1px solid var(--gold-400);" onerror="this.src='${U.avatarPlaceholder(a.fullName)}'">
+                        <div>
+                          <strong>${esc(a.fullName)}</strong>
+                          <div style="font-size:0.8rem; color:var(--ink-muted);">${esc(a.position)} • ${esc(a.schoolOrOrg)}</div>
+                          <div style="font-size:0.78rem; color:var(--ink-muted);">${esc(a.agency)}</div>
+                        </div>
+                      </div>
+                    </td>
+                    <td><strong>${esc(D.getAwardByCode(a.awardCode).shortName)}</strong></td>
+                    <td class="tabular" style="font-size:0.84rem;">${esc(a.serviceText || '-')}</td>
+                    <td>
+                      <div style="display:flex; flex-direction:column; gap:3px; font-size:0.81rem;">
+                        ${a.infographicUrl ? `<a href="${esc(a.infographicUrl)}" target="_blank" rel="noopener">Infographic 1 หน้า ↗</a>` : '<span style="color:var(--err-ink);">ขาด Infographic</span>'}
+                        ${a.evidenceUrl ? `<a href="${esc(a.evidenceUrl)}" target="_blank" rel="noopener">PDF หลักฐาน ↗</a>` : ''}
+                        ${a.certFormUrl ? `<a href="${esc(a.certFormUrl)}" target="_blank" rel="noopener">แบบรับรอง ↗</a>` : ''}
+                      </div>
+                    </td>
+                    <td>
+                      <span class="badge ${meta.cls}">${esc(meta.label)}</span>
+                      ${a.staffNote ? `<div style="font-size:0.78rem; color:var(--ink-muted); margin-top:4px; max-width:170px;">${esc(a.staffNote)}</div>` : ''}
+                    </td>
+                    <td>
+                      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-primary btn-sm" data-staff-open="${a.appCode}">ตรวจสอบ</button>
+                        <button type="button" class="btn btn-secondary btn-sm" data-staff-card="${a.appCode}">การ์ด</button>
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+        ${renderPaginationBar(pg, 'staff')}
+      `;
+
+      wrap.querySelectorAll('[data-pg]').forEach(b => {
+        b.addEventListener('click', () => {
+          portalState.pages.staff = Number(b.getAttribute('data-pg').split('|')[1]);
+          paint();
+        });
+      });
+      wrap.querySelectorAll('[data-staff-open]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const app = applications.find(x => x.appCode === btn.getAttribute('data-staff-open'));
+          if (app) openStaffReviewModal(app, root);
+        });
+      });
+      wrap.querySelectorAll('[data-staff-card]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const app = applications.find(x => x.appCode === btn.getAttribute('data-staff-card'));
+          if (app) openScoreDetailCardModal(app, root, false);
+        });
+      });
+    };
+
+    paint();
+    host.querySelector('#stSearch').addEventListener('input', () => { portalState.pages.staff = 1; paint(); });
+    host.querySelector('#stAward').addEventListener('change', () => { portalState.pages.staff = 1; paint(); });
+    host.querySelector('#stStatus').addEventListener('change', () => { portalState.pages.staff = 1; paint(); });
+
+    host.querySelector('#btnExportStaffCsv')?.addEventListener('click', () => {
+      const headers = ['รหัสใบสมัคร', 'รางวัล', 'ชื่อ-สกุล', 'เบอร์โทร', 'สถานศึกษา', 'สังกัด', 'อายุงาน', 'สถานะ', 'ผู้ตรวจ', 'หมายเหตุ'];
+      const rows = applications.map(a => [a.appCode, a.awardName, a.fullName, a.phone, a.schoolOrOrg, a.agency, a.serviceText, a.status, a.staffReviewer, a.staffNote]);
+      U.exportToCsv('รายงานตรวจคุณสมบัติเจ้าหน้าที่_2569.csv', headers, rows);
+    });
+  }
+
+  function openStaffReviewModal(app, root) {
+    const html = `
+      <div class="modal-header">
+        <h3>ตรวจสอบคุณสมบัติและเอกสาร: ${esc(app.appCode)} — ${esc(app.fullName)}</h3>
+        <button type="button" class="modal-close" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex; gap:16px; align-items:flex-start; margin-bottom:16px; flex-wrap:wrap;">
+          <img src="${esc(getPhotoSrc(app))}" alt="" class="sdc-avatar" onerror="this.src='${U.avatarPlaceholder(app.fullName)}'">
+          <div style="flex:1; min-width:240px;">
+            <strong style="color:var(--purple-950); font-size:1.1rem;">${esc(app.fullName)}</strong><br>
+            <span style="color:var(--purple-800); font-weight:600;">${esc(app.awardName)}</span> • ${esc(app.personnelType || '')} ${app.subCategory ? `(${esc(app.subCategory)})` : ''}<br>
+            <span style="font-size:0.88rem; color:var(--ink-secondary);">${esc(app.position)} ${esc(app.academicRank || '')} • ${esc(app.schoolOrOrg)} (${esc(app.agency)})</span><br>
+            <span style="font-size:0.86rem;">อายุงานถึง 25 ธ.ค.69: <strong class="tabular">${esc(app.serviceText || '-')}</strong> • โทร. ${esc(app.phone || '-')}</span>
+          </div>
+        </div>
+
+        <div class="table-wrap" style="margin-bottom:16px;">
+          <table class="data-table">
+            <tbody>
+              <tr><th style="width:32%;">เลขบัตร ปชช.</th><td class="tabular">${U.formatCitizenId(app.citizenId)}</td></tr>
+              ${app.awardCode === 'PC' ? `<tr><th>ข้อมูลผู้เสนอชื่อ (ปูชนียกร)</th><td>${esc(app.nominatorType)}: <strong>${esc(app.nominatorName)}</strong> (${esc(app.nominatorOrg)}) โทร. ${esc(app.nominatorPhone)} • สถานภาพ: ${esc(app.nomineeStatus)}</td></tr>` : ''}
+              ${app.awardCode === 'JR' ? `<tr><th>ผู้บังคับบัญชาผู้รับรอง (จริยากร)</th><td>${esc(app.supervisorName)} (${esc(app.supervisorPosition)}) โทร. ${esc(app.supervisorPhone)}</td></tr>` : ''}
+              <tr><th>สรุปความโดดเด่น</th><td>${esc(app.summaryHighlight || '-')}</td></tr>
+              <tr><th>เอกสารใน Google Drive</th><td>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  ${app.infographicUrl ? `<a href="${esc(app.infographicUrl)}" target="_blank" rel="noopener" class="btn btn-gold btn-sm">${U.icon('externalLink', 14)} Infographic 1 หน้า</a>` : ''}
+                  ${app.evidenceUrl ? `<a href="${esc(app.evidenceUrl)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${U.icon('externalLink', 14)} PDF หลักฐาน</a>` : ''}
+                  ${app.certFormUrl ? `<a href="${esc(app.certFormUrl)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${U.icon('externalLink', 14)} แบบรับรอง</a>` : ''}
+                  ${app.driveFolderUrl ? `<a href="${esc(app.driveFolderUrl)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${U.icon('externalLink', 14)} โฟลเดอร์ Drive</a>` : ''}
+                </div>
+              </td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <form id="staffDecisionForm" style="display:flex; flex-direction:column; gap:14px;">
+          <div class="field">
+            <label for="stDecision">ผลการตรวจสอบคุณสมบัติและเอกสาร <span class="req">*</span></label>
+            <select id="stDecision" required>
+              <option value="ผ่านคุณสมบัติ-รอคัดเลือก" ${app.status === 'ผ่านคุณสมบัติ-รอคัดเลือก' ? 'selected' : ''}>ผ่านคุณสมบัติและเอกสารครบถ้วน — ส่งต่อคณะกรรมการคัดเลือก</option>
+              <option value="ขอเอกสารเพิ่มเติม" ${app.status === 'ขอเอกสารเพิ่มเติม' ? 'selected' : ''}>ขอเอกสารเพิ่มเติม / แจ้งผู้สมัครแก้ไข</option>
+              <option value="ไม่ผ่านคุณสมบัติ" ${app.status === 'ไม่ผ่านคุณสมบัติ' ? 'selected' : ''}>ไม่ผ่านคุณสมบัติตามประกาศ</option>
+              <option value="รอเจ้าหน้าที่ตรวจสอบ" ${app.status === 'รอเจ้าหน้าที่ตรวจสอบ' ? 'selected' : ''}>คงสถานะรอตรวจสอบ</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="stNote">หมายเหตุเจ้าหน้าที่</label>
+            <textarea id="stNote" rows="2" placeholder="ระบุผลการตรวจเอกสาร...">${esc(app.staffNote || '')}</textarea>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="window.App.closeModal()">ยกเลิก</button>
+        <button type="button" class="btn btn-primary" id="btnSaveStaffDecision">${U.icon('checkCircle', 16)} บันทึกผลการตรวจสอบ</button>
+      </div>
+    `;
+
+    window.App.openModal(html);
+    document.querySelector('#btnSaveStaffDecision')?.addEventListener('click', async () => {
+      const btn = document.querySelector('#btnSaveStaffDecision');
+      btn.disabled = true;
+      const r = await window.ApiClient.call('staffReviewApplication', {
+        appCode: app.appCode,
+        decision: document.querySelector('#stDecision').value,
+        note: document.querySelector('#stNote').value.trim()
+      });
+      if (r.ok) {
+        window.App.closeModal();
+        window.App.toast(`บันทึกผลตรวจ ${app.appCode} เรียบร้อยแล้ว`, 'ok');
+        renderPortal(root);
+      } else {
+        window.App.toast(r.error, 'err');
+        btn.disabled = false;
+      }
+    });
+  }
+
+  // ==========================================================================
+  // 5. COMMITTEE TAB: ประเมินผล 3 ช่องทาง (Excel/CSV เฉพาะรายใหม่ + ตารางคีย์ไว + แก้ไขคะแนนพร้อมเหตุผล)
+  // ==========================================================================
+  function renderCommitteeTab(host, root) {
+    const { applications, settings, user } = portalState.data;
+    const isLocked = settings.evaluationLocked === 'TRUE' && user.role !== 'admin';
+    const threshold = Number(settings.evalPassThreshold || 80);
+
+    const evaluable = applications.filter(a =>
+      ['ผ่านคุณสมบัติ-รอคัดเลือก', 'ผ่านการคัดเลือก', 'ไม่ผ่านการคัดเลือก'].includes(a.status)
+    );
+    const pendingMine = evaluable.filter(a => !a.myEvaluation);
+    const doneMine = evaluable.filter(a => !!a.myEvaluation);
+
+    host.innerHTML = `
+      <div class="panel">
+        <div class="panel-head">
+          <h2>${U.icon('checkCircle', 20)} ศูนย์ประเมินคัดเลือกผลงานของคณะกรรมการ (รอประเมินใหม่ ${pendingMine.length} ราย • ประเมินแล้ว ${doneMine.length} ราย)</h2>
+          <span class="badge badge-purple">เกณฑ์ผ่านขั้นต่ำ: ${threshold}%</span>
+        </div>
+
+        ${isLocked ? `
+          <div class="notice err">
+            ${U.icon('lock', 20)}
+            <div><strong>แอดมินได้ปิดและล็อกรอบการให้คะแนนแล้ว</strong> — ท่านสามารถตรวจสอบรายละเอียดคะแนนและประวัติได้เท่านั้น ไม่สามารถนำเข้าหรือแก้ไขคะแนนย้อนหลังได้</div>
+          </div>
+        ` : ''}
+
+        <div class="submode-bar" role="tablist">
+          <button type="button" class="btn btn-sm ${portalState.committeeSubMode === 'excel' ? 'btn-primary' : 'btn-secondary'}" data-cm-sub="excel">
+            ${U.icon('download', 15)} 1. ดาวน์โหลด/อัปโหลด Excel &amp; CSV (เฉพาะรายใหม่ ${pendingMine.length} ราย)
+          </button>
+          <button type="button" class="btn btn-sm ${portalState.committeeSubMode === 'quick' ? 'btn-primary' : 'btn-secondary'}" data-cm-sub="quick">
+            ${U.icon('table', 15)} 2. คีย์คะแนนออนไลน์แบบไว (ตารางคีย์หลายคน • ${pendingMine.length} ราย)
+          </button>
+          <button type="button" class="btn btn-sm ${portalState.committeeSubMode === 'done' ? 'btn-primary' : 'btn-secondary'}" data-cm-sub="done">
+            ${U.icon('edit', 15)} 3. รายชื่อที่ประเมินแล้ว &amp; แก้ไขคะแนน (${doneMine.length} ราย)
+          </button>
+        </div>
+
+        <div id="cmSubContent"></div>
+      </div>
+    `;
+
+    host.querySelectorAll('[data-cm-sub]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        portalState.committeeSubMode = btn.getAttribute('data-cm-sub');
+        renderCommitteeTab(host, root);
+      });
+    });
+
+    const subHost = host.querySelector('#cmSubContent');
+    if (portalState.committeeSubMode === 'excel') {
+      renderCommitteeExcelSubMode(subHost, root, evaluable, pendingMine, doneMine, settings, user, isLocked);
+    } else if (portalState.committeeSubMode === 'quick') {
+      renderCommitteeQuickGridSubMode(subHost, root, pendingMine, settings, isLocked);
+    } else {
+      renderCommitteeDoneSubMode(subHost, root, doneMine, settings, isLocked);
+    }
+  }
+
+  // --- Sub-mode 1: ดาวน์โหลด Excel/CSV เฉพาะรายใหม่ & อัปโหลดนำเข้าแบบ Batch ---
+  function renderCommitteeExcelSubMode(subHost, root, evaluable, pendingMine, doneMine, settings, user, isLocked) {
+    const threshold = Number(settings.evalPassThreshold || 80);
+    const myDoneCodes = new Set(doneMine.map(a => String(a.appCode).toUpperCase()));
+
+    subHost.innerHTML = `
+      <div class="form-grid" style="margin-bottom:20px;">
+        <div style="padding:20px; border:1px solid var(--border-hairline); border-radius:var(--radius-md); background:var(--purple-50);">
+          <h3 style="margin:0 0 8px; color:var(--purple-950); display:flex; align-items:center; gap:8px;">
+            ${U.icon('download', 18)} ขั้นที่ 1: ดาวน์โหลดรายชื่อผู้สมัครรายใหม่ไปคีย์คะแนน
+          </h3>
+          <p style="margin:0 0 14px; font-size:0.89rem; color:var(--ink-secondary);">
+            ระบบจะดึงออกให้ <strong>เฉพาะผู้สมัครรายใหม่ที่ท่านยังไม่เคยบันทึกคะแนน</strong> จำนวน <strong class="tabular" style="color:var(--purple-900);">${pendingMine.length.toLocaleString()} ราย</strong>
+            (มีสูตรรวมคะแนนอัตโนมัติในไฟล์ Excel และลิงก์เปิดดู Infographic/PDF ครบทุกราย)
+          </p>
+          <div style="display:flex; gap:10px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-gold" id="btnDlExcelNew" ${!pendingMine.length ? 'disabled' : ''}>
+              ${U.icon('download', 17)} ดาวน์โหลด Excel (.xlsx) เฉพาะรายใหม่ (${pendingMine.length})
+            </button>
+            <button type="button" class="btn btn-secondary" id="btnDlCsvNew" ${!pendingMine.length ? 'disabled' : ''}>
+              ${U.icon('download', 16)} ดาวน์โหลด CSV
+            </button>
+          </div>
+        </div>
+
+        <div style="padding:20px; border:1.5px dashed var(--border-strong); border-radius:var(--radius-md); background:var(--bg-ground);">
+          <h3 style="margin:0 0 8px; color:var(--purple-950); display:flex; align-items:center; gap:8px;">
+            ${U.icon('upload', 18)} ขั้นที่ 2: อัปโหลดไฟล์ Excel (.xlsx) หรือ CSV ที่คีย์คะแนนแล้ว
+          </h3>
+          <p style="margin:0 0 14px; font-size:0.89rem; color:var(--ink-secondary);">
+            รองรับการนำเข้าทีละหลายร้อยถึง 2,000 รายการ ระบบจะแสดงตารางตรวจสอบความถูกต้องก่อนบันทึก และ<strong>ไม่เขียนทับคะแนนเดิมที่ท่านเคยบันทึกไว้แล้ว</strong>
+          </p>
+          <input type="file" id="excelScoreFileInput" accept=".xlsx,.xls,.csv" ${isLocked ? 'disabled' : ''} style="font-family:var(--font-main);">
+        </div>
+      </div>
+
+      <div id="excelPreviewHost"></div>
+    `;
+
+    subHost.querySelector('#btnDlExcelNew')?.addEventListener('click', () => {
+      window.ExcelHelper.downloadPendingTemplate(pendingMine, user, 'xlsx', threshold);
+    });
+    subHost.querySelector('#btnDlCsvNew')?.addEventListener('click', () => {
+      window.ExcelHelper.downloadPendingTemplate(pendingMine, user, 'csv', threshold);
+    });
+
+    const previewHost = subHost.querySelector('#excelPreviewHost');
+    subHost.querySelector('#excelScoreFileInput')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      previewHost.innerHTML = '<div class="loading-shell" style="padding:24px 0;"><div class="spinner"></div><p>กำลังอ่านและตรวจสอบความถูกต้องของไฟล์คะแนน...</p></div>';
+      try {
+        const parsed = await window.ExcelHelper.parseUploadedScoreFile(file, evaluable, myDoneCodes, threshold);
+        portalState.excelPreview = parsed;
+        renderExcelPreview(previewHost, parsed, root);
+      } catch (err) {
+        previewHost.innerHTML = `<div class="notice err">${U.icon('alertCircle', 18)}<div>${esc(err.message)}</div></div>`;
+      }
+    });
+  }
+
+  function renderExcelPreview(host, parsed, root) {
+    host.innerHTML = `
+      <div class="panel" style="background:#FFFFFF; border-color:var(--purple-600);">
+        <div class="panel-head">
+          <h3>ผลการตรวจสอบไฟล์คะแนนก่อนนำเข้าฐานข้อมูล</h3>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <span class="badge badge-green">พร้อมนำเข้าใหม่: ${parsed.ready.length} ราย</span>
+            ${parsed.skippedExisting.length ? `<span class="badge badge-amber">ข้าม (เคยประเมินแล้ว ไม่ทับคะแนนเดิม): ${parsed.skippedExisting.length} ราย</span>` : ''}
+            ${parsed.blankCount ? `<span class="badge badge-muted">เว้นว่าง (ยังไม่กรอก): ${parsed.blankCount} ราย</span>` : ''}
+            ${parsed.errors.length ? `<span class="badge badge-red">พบข้อผิดพลาด: ${parsed.errors.length} ราย</span>` : ''}
+          </div>
+        </div>
+
+        ${parsed.errors.length ? `
+          <div class="notice err" style="flex-direction:column; gap:6px;">
+            <strong>รายการที่พบข้อผิดพลาด (จะไม่ถูกนำเข้า — กรุณาแก้ไขในไฟล์หากต้องการนำเข้า):</strong>
+            <ul style="margin:0; padding-left:18px; font-size:0.84rem;">
+              ${parsed.errors.slice(0, 15).map(er => `<li>แถว ${er.rowNo} (${esc(er.appCode)}): ${esc(er.reason)}</li>`).join('')}
+            </ul>
+          </div>
+        ` : ''}
+
+        ${parsed.ready.length ? `
+          <div class="table-wrap" style="max-height:300px; overflow-y:auto; margin-bottom:16px;">
+            <table class="data-table">
+              <thead><tr><th>รหัสใบสมัคร</th><th>ชื่อ–สกุล</th><th>รางวัล</th><th>คะแนนรวม</th><th>มติ</th><th>ความเห็น</th></tr></thead>
+              <tbody>
+                ${parsed.ready.slice(0, 100).map(r => `
+                  <tr>
+                    <td><span class="code-chip">${esc(r.appCode)}</span></td>
+                    <td>${esc(r.fullName)}</td>
+                    <td style="font-size:0.82rem;">${esc(r.awardName)}</td>
+                    <td class="tabular"><strong>${r.totalScore} / ${r.maxScore}</strong></td>
+                    <td><span class="badge ${r.decision === 'ผ่านเกณฑ์' ? 'badge-green' : 'badge-red'}">${esc(r.decision)}</span></td>
+                    <td style="font-size:0.82rem;">${esc(r.comment || '-')}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+          ${parsed.ready.length > 100 ? `<p style="font-size:0.82rem; color:var(--ink-muted); margin-top:-8px;">แสดงตัวอย่าง 100 รายแรกจากทั้งหมด ${parsed.ready.length} รายที่พร้อมนำเข้า</p>` : ''}
+
+          <div id="batchUploadProg" class="upload-progress hidden" style="margin-bottom:14px;">
+            <strong id="batchProgText">กำลังนำเข้าคะแนน...</strong>
+            <div class="progress-track"><div class="progress-fill" id="batchProgBar"></div></div>
+          </div>
+
+          <div style="display:flex; justify-content:flex-end; gap:10px;">
+            <button type="button" class="btn btn-secondary" id="btnCancelExcel">ยกเลิก</button>
+            <button type="button" class="btn btn-primary" id="btnConfirmExcelImport">${U.icon('upload', 16)} ยืนยันนำเข้าคะแนนทั้งหมด (${parsed.ready.length} ราย)</button>
+          </div>
+        ` : `
+          <div class="notice warn">${U.icon('alertCircle', 18)}<div>ไม่พบรายการใหม่ที่พร้อมนำเข้า (อาจเว้นว่างไว้ หรือเคยประเมินครบทุกรายแล้ว หากต้องการแก้ไขคะแนนเดิมให้ไปที่แท็บ "3. รายชื่อที่ประเมินแล้ว &amp; แก้ไขคะแนน")</div></div>
+        `}
+      </div>
+    `;
+
+    host.querySelector('#btnCancelExcel')?.addEventListener('click', () => { host.innerHTML = ''; });
+    host.querySelector('#btnConfirmExcelImport')?.addEventListener('click', async () => {
+      const btn = host.querySelector('#btnConfirmExcelImport');
+      btn.disabled = true;
+      const prog = host.querySelector('#batchUploadProg');
+      const progBar = host.querySelector('#batchProgBar');
+      const progTxt = host.querySelector('#batchProgText');
+      prog.classList.remove('hidden');
+
+      // แบ่งส่งรอบละ 200 รายการเพื่อความเสถียร 100% แม้มี 2,000 ราย!
+      const chunkSize = 200;
+      let totalImported = 0;
+      let totalSkipped = 0;
+      const all = parsed.ready;
+
+      for (let i = 0; i < all.length; i += chunkSize) {
+        const chunk = all.slice(i, i + chunkSize);
+        const pct = Math.min(95, Math.round(((i + chunk.length) / all.length) * 100));
+        progBar.style.width = `${pct}%`;
+        progTxt.textContent = `กำลังบันทึกชุดที่ ${Math.floor(i / chunkSize) + 1} (${i + 1}–${Math.min(i + chunk.length, all.length)} จาก ${all.length} ราย)...`;
+        const r = await window.ApiClient.call('bulkSaveEvaluations', { evaluations: chunk });
+        if (!r.ok) {
+          window.App.toast(r.error || 'นำเข้าคะแนนไม่สำเร็จ', 'err');
+          btn.disabled = false;
+          return;
+        }
+        totalImported += Number(r.importedCount || 0);
+        totalSkipped += Number(r.skippedCount || 0);
+      }
+
+      progBar.style.width = '100%';
+      window.App.toast(`นำเข้าคะแนนสำเร็จ ${totalImported} ราย${totalSkipped ? ` (ข้ามที่เคยประเมินแล้ว ${totalSkipped} ราย)` : ''}`, 'ok');
+      renderPortal(root);
+    });
+  }
+
+  // --- Sub-mode 2: คีย์คะแนนออนไลน์แบบไว (ตารางคีย์หลายคนต่อเนื่องบนหน้าเว็บ) ---
+  function renderCommitteeQuickGridSubMode(subHost, root, pendingMine, settings, isLocked) {
+    const threshold = Number(settings.evalPassThreshold || 80);
+
+    subHost.innerHTML = `
+      <div class="notice info">
+        ${U.icon('table', 18)}
+        <div><strong>โหมดคีย์คะแนนออนไลน์แบบไว:</strong> กรอกคะแนนรายด้านลงในตารางได้ต่อเนื่องหลายคน (แสดงเฉพาะผู้สมัครรายใหม่ที่ยังไม่เคยประเมิน) จากนั้นกดปุ่ม <strong>"บันทึกคะแนนที่กรอกทั้งหมดในหน้านี้"</strong> ครั้งเดียว หรือกดปุ่ม "ละเอียด 20 ข้อ" หากต้องการให้คะแนนครบทุกตัวชี้วัดย่อย</div>
+      </div>
+      <div class="filter-bar">
+        <input type="search" id="qkSearch" placeholder="ค้นหารหัสใบสมัคร, ชื่อ-สกุล, สถานศึกษา...">
+        <select id="qkAward">
+          <option value="ALL">ทุกประเภทรางวัลที่รอประเมิน</option>
+          ${D.AWARDS.map(a => `<option value="${a.code}">${esc(a.shortName)}</option>`).join('')}
+        </select>
+      </div>
+      <div id="qkTableHost"></div>
+    `;
+
+    const paint = () => {
+      const q = subHost.querySelector('#qkSearch').value.trim().toLowerCase();
+      const aw = subHost.querySelector('#qkAward').value;
+      const list = pendingMine.filter(a => {
+        if (aw !== 'ALL' && a.awardCode !== aw) return false;
+        if (q && !`${a.appCode} ${a.fullName} ${a.schoolOrOrg} ${a.agency}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const pg = paginate(list, portalState.pages.cmQuick, 25);
+      portalState.pages.cmQuick = pg.page;
+      const wrap = subHost.querySelector('#qkTableHost');
+
+      if (!pg.slice.length) {
+        wrap.innerHTML = '<div style="text-align:center; padding:32px; color:var(--ink-muted);">ไม่มีรายการรอประเมินใหม่ตามเงื่อนไขที่เลือก</div>';
+        return;
+      }
+
+      wrap.innerHTML = `
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>รหัส / ผู้สมัคร</th>
+                <th>เอกสาร</th>
+                <th>ด้านที่ 1<br><span style="font-weight:400; font-size:0.75rem;">(25 หรือ 50)</span></th>
+                <th>ด้านที่ 2<br><span style="font-weight:400; font-size:0.75rem;">(25 หรือ 50)</span></th>
+                <th>ด้านที่ 3<br><span style="font-weight:400; font-size:0.75rem;">(แนบท้าย 1: 25)</span></th>
+                <th>ด้านที่ 4<br><span style="font-weight:400; font-size:0.75rem;">(แนบท้าย 1: 25)</span></th>
+                <th>รวม / มติ</th>
+                <th>ความเห็นสั้น</th>
+                <th>ละเอียด</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${pg.slice.map(a => {
+                const annex = D.getAwardByCode(a.awardCode).annex;
+                const dMax = annex === 1 ? 25 : 50;
+                return `
+                  <tr data-qk-row="${a.appCode}" data-annex="${annex}">
+                    <td>
+                      <span class="code-chip">${esc(a.appCode)}</span>
+                      <div style="font-weight:700; margin-top:3px;">${esc(a.fullName)}</div>
+                      <div style="font-size:0.78rem; color:var(--ink-muted);">${esc(D.getAwardByCode(a.awardCode).shortName)} • ${esc(a.schoolOrOrg)}</div>
+                    </td>
+                    <td style="font-size:0.8rem; white-space:nowrap;">
+                      ${a.infographicUrl ? `<div><a href="${esc(a.infographicUrl)}" target="_blank" rel="noopener">Infographic ↗</a></div>` : ''}
+                      ${a.evidenceUrl ? `<div><a href="${esc(a.evidenceUrl)}" target="_blank" rel="noopener">PDF หลักฐาน ↗</a></div>` : ''}
+                      ${a.certFormUrl ? `<div><a href="${esc(a.certFormUrl)}" target="_blank" rel="noopener">แบบรับรอง ↗</a></div>` : ''}
+                    </td>
+                    <td><input type="number" class="inline-score-input" min="0" max="${dMax}" step="0.5" placeholder="0-${dMax}" data-qk-d="d1" ${isLocked ? 'disabled' : ''}></td>
+                    <td><input type="number" class="inline-score-input" min="0" max="${dMax}" step="0.5" placeholder="0-${dMax}" data-qk-d="d2" ${isLocked ? 'disabled' : ''}></td>
+                    <td>${annex === 1 ? `<input type="number" class="inline-score-input" min="0" max="25" step="0.5" placeholder="0-25" data-qk-d="d3" ${isLocked ? 'disabled' : ''}>` : '<span style="color:var(--ink-muted);">-</span>'}</td>
+                    <td>${annex === 1 ? `<input type="number" class="inline-score-input" min="0" max="25" step="0.5" placeholder="0-25" data-qk-d="d4" ${isLocked ? 'disabled' : ''}>` : '<span style="color:var(--ink-muted);">-</span>'}</td>
+                    <td class="tabular" data-qk-sum><span style="color:var(--ink-muted);">รอกรอก</span></td>
+                    <td><input type="text" class="inline-comment-input" placeholder="ความเห็น..." data-qk-comment ${isLocked ? 'disabled' : ''}></td>
+                    <td><button type="button" class="btn btn-secondary btn-sm" data-eval-detail="${a.appCode}" ${isLocked ? 'disabled' : ''}>20 ข้อ</button></td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-top:14px; flex-wrap:wrap;">
+          <span id="qkReadyCount" style="font-size:0.9rem; font-weight:700; color:var(--purple-900);">กรอกคะแนนสมบูรณ์แล้ว 0 รายการในหน้านี้</span>
+          <button type="button" class="btn btn-gold" id="btnSaveQuickBatch" ${isLocked ? 'disabled' : ''}>${U.icon('checkCircle', 17)} บันทึกคะแนนที่กรอกทั้งหมดในหน้านี้</button>
+        </div>
+
+        ${renderPaginationBar(pg, 'cmQuick')}
+      `;
+
+      const collectRows = () => {
+        const ready = [];
+        wrap.querySelectorAll('tr[data-qk-row]').forEach(tr => {
+          const code = tr.getAttribute('data-qk-row');
+          const annex = Number(tr.getAttribute('data-annex'));
+          const dMax = annex === 1 ? 25 : 50;
+          const getNum = (k) => {
+            const el = tr.querySelector(`[data-qk-d="${k}"]`);
+            if (!el || el.value === '') return null;
+            let v = Number(el.value);
+            if (v > dMax) { v = dMax; el.value = v; }
+            if (v < 0) { v = 0; el.value = 0; }
+            return v;
+          };
+          const d1 = getNum('d1'), d2 = getNum('d2');
+          const d3 = annex === 1 ? getNum('d3') : 0;
+          const d4 = annex === 1 ? getNum('d4') : 0;
+          const sumCell = tr.querySelector('[data-qk-sum]');
+          const complete = annex === 1 ? (d1 !== null && d2 !== null && d3 !== null && d4 !== null) : (d1 !== null && d2 !== null);
+
+          if (!complete) {
+            sumCell.innerHTML = '<span style="color:var(--ink-muted);">รอกรอก</span>';
+            return;
+          }
+          const total = Number(((d1 + d2 + (annex === 1 ? (d3 + d4) : 0))).toFixed(2));
+          const dec = total >= threshold ? 'ผ่านเกณฑ์' : 'ไม่ผ่านเกณฑ์';
+          sumCell.innerHTML = `<strong>${total}</strong> <span class="badge ${dec === 'ผ่านเกณฑ์' ? 'badge-green' : 'badge-red'}">${dec}</span>`;
+          ready.push({
+            appCode: code,
+            evalMode: 'domain',
+            domainScores: annex === 1 ? { d1, d2, d3, d4 } : { d1, d2 },
+            scores: {},
+            totalScore: total,
+            maxScore: 100,
+            decision: dec,
+            comment: (tr.querySelector('[data-qk-comment]')?.value || '').trim()
+          });
+        });
+        const cntEl = wrap.querySelector('#qkReadyCount');
+        if (cntEl) cntEl.textContent = `กรอกคะแนนสมบูรณ์แล้ว ${ready.length} รายการในหน้านี้`;
+        return ready;
+      };
+
+      wrap.querySelectorAll('.inline-score-input').forEach(inp => inp.addEventListener('input', collectRows));
+
+      wrap.querySelector('#btnSaveQuickBatch')?.addEventListener('click', async () => {
+        const ready = collectRows();
+        if (!ready.length) {
+          window.App.toast('กรุณากรอกคะแนนให้ครบทุกด้านอย่างน้อย 1 รายการก่อนกดบันทึก', 'err');
+          return;
+        }
+        const btn = wrap.querySelector('#btnSaveQuickBatch');
+        btn.disabled = true;
+        btn.textContent = `กำลังบันทึก ${ready.length} รายการ...`;
+        const r = await window.ApiClient.call('bulkSaveEvaluations', { evaluations: ready });
+        if (r.ok) {
+          window.App.toast(`บันทึกคะแนนแบบไวสำเร็จ ${r.importedCount} รายการ`, 'ok');
+          renderPortal(root);
+        } else {
+          window.App.toast(r.error, 'err');
+          btn.disabled = false;
+          btn.innerHTML = `${U.icon('checkCircle', 17)} บันทึกคะแนนที่กรอกทั้งหมดในหน้านี้`;
+        }
+      });
+
+      wrap.querySelectorAll('[data-eval-detail]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const app = pendingMine.find(x => x.appCode === btn.getAttribute('data-eval-detail'));
+          if (app) openEvaluationModal(app, settings, root, false);
+        });
+      });
+
+      wrap.querySelectorAll('[data-pg]').forEach(b => {
+        b.addEventListener('click', () => {
+          portalState.pages.cmQuick = Number(b.getAttribute('data-pg').split('|')[1]);
+          paint();
+        });
+      });
+    };
+
+    paint();
+    subHost.querySelector('#qkSearch').addEventListener('input', () => { portalState.pages.cmQuick = 1; paint(); });
+    subHost.querySelector('#qkAward').addEventListener('change', () => { portalState.pages.cmQuick = 1; paint(); });
+  }
+
+  // --- Sub-mode 3: รายชื่อที่ประเมินแล้ว & ขอแก้ไขคะแนน (บังคับเหตุผล + เก็บประวัติเก่า->ใหม่) ---
+  function renderCommitteeDoneSubMode(subHost, root, doneMine, settings, isLocked) {
+    subHost.innerHTML = `
+      <div class="notice gold">
+        ${U.icon('history', 18)}
+        <div><strong>มาตรฐานการแก้ไขคะแนนที่ตรวจสอบได้:</strong> หากท่านต้องการแก้ไขคะแนนเดิม สามารถกดปุ่ม "แก้ไขคะแนน" ได้เฉพาะช่วงที่แอดมินยังไม่ล็อกรอบ โดยระบบจะบังคับระบุ <strong>เหตุผลการแก้ไขคะแนน</strong> และเก็บประวัติคะแนนเก่า→ใหม่ไว้ตรวจสอบย้อนหลังทุกครั้ง</div>
+      </div>
+      <div class="filter-bar">
+        <input type="search" id="dnSearch" placeholder="ค้นหารหัสใบสมัคร, ชื่อ-สกุล, สถานศึกษา...">
+        <select id="dnAward">
+          <option value="ALL">ทุกประเภทรางวัล</option>
+          ${D.AWARDS.map(a => `<option value="${a.code}">${esc(a.shortName)}</option>`).join('')}
+        </select>
+      </div>
+      <div id="dnTableHost"></div>
+    `;
+
+    const paint = () => {
+      const q = subHost.querySelector('#dnSearch').value.trim().toLowerCase();
+      const aw = subHost.querySelector('#dnAward').value;
+      const list = doneMine.filter(a => {
+        if (aw !== 'ALL' && a.awardCode !== aw) return false;
+        if (q && !`${a.appCode} ${a.fullName} ${a.schoolOrOrg}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const pg = paginate(list, portalState.pages.cmDone, 50);
+      portalState.pages.cmDone = pg.page;
+      const wrap = subHost.querySelector('#dnTableHost');
+
+      if (!pg.slice.length) {
+        wrap.innerHTML = '<div style="text-align:center; padding:32px; color:var(--ink-muted);">ยังไม่มีรายการที่ท่านประเมินแล้ว</div>';
+        return;
+      }
+
+      wrap.innerHTML = `
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>รหัสใบสมัคร</th><th>ผู้สมัคร / รางวัล</th><th>คะแนนของท่าน</th><th>มติ</th><th>ประวัติแก้ไข</th><th>จัดการ</th></tr></thead>
+            <tbody>
+              ${pg.slice.map(a => {
+                const my = a.myEvaluation;
+                return `
+                  <tr>
+                    <td><span class="code-chip">${esc(a.appCode)}</span></td>
+                    <td>
+                      <strong>${esc(a.fullName)}</strong>
+                      <div style="font-size:0.8rem; color:var(--ink-muted);">${esc(D.getAwardByCode(a.awardCode).shortName)} • ${esc(a.schoolOrOrg)}</div>
+                    </td>
+                    <td class="tabular">
+                      <strong>${my.evalMode === 'passfail' ? 'ผ่าน/ไม่ผ่าน' : `${my.totalScore} / ${my.maxScore}`}</strong>
+                      <div style="font-size:0.78rem; color:var(--ink-muted);">${esc(formatDomainSummary(my))}</div>
+                    </td>
+                    <td><span class="badge ${my.decision === 'ผ่านเกณฑ์' ? 'badge-green' : 'badge-red'}">${esc(my.decision)}</span></td>
+                    <td>
+                      ${Number(my.revisionCount || 0) > 0
+                        ? `<span class="badge badge-amber">แก้ไขแล้ว ${my.revisionCount} ครั้ง</span><div style="font-size:0.78rem; color:var(--ink-muted); margin-top:2px;">${esc(my.lastEditReason || '')}</div>`
+                        : '<span class="badge badge-muted">ต้นฉบับ</span>'}
+                    </td>
+                    <td>
+                      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-secondary btn-sm" data-dn-card="${a.appCode}">การ์ดสรุป</button>
+                        <button type="button" class="btn btn-primary btn-sm" data-dn-edit="${a.appCode}" ${isLocked ? 'disabled' : ''}>${U.icon('edit', 14)} แก้ไขคะแนน</button>
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+        ${renderPaginationBar(pg, 'cmDone')}
+      `;
+
+      wrap.querySelectorAll('[data-pg]').forEach(b => {
+        b.addEventListener('click', () => {
+          portalState.pages.cmDone = Number(b.getAttribute('data-pg').split('|')[1]);
+          paint();
+        });
+      });
+      wrap.querySelectorAll('[data-dn-card]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const app = doneMine.find(x => x.appCode === btn.getAttribute('data-dn-card'));
+          if (app) openScoreDetailCardModal(app, root, false);
+        });
+      });
+      wrap.querySelectorAll('[data-dn-edit]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const app = doneMine.find(x => x.appCode === btn.getAttribute('data-dn-edit'));
+          if (app) openEvaluationModal(app, settings, root, true);
+        });
+      });
+    };
+
+    paint();
+    subHost.querySelector('#dnSearch').addEventListener('input', () => { portalState.pages.cmDone = 1; paint(); });
+    subHost.querySelector('#dnAward').addEventListener('change', () => { portalState.pages.cmDone = 1; paint(); });
+  }
+
+  // Modal ประเมินละเอียด / แก้ไขคะแนนพร้อมเหตุผลบังคับ
+  function openEvaluationModal(app, settings, root, isEditMode = false) {
+    const rubric = D.getRubricByAwardCode(app.awardCode);
+    const threshold = Number(settings.evalPassThreshold || 80);
+    const adminMode = settings.evalMode || 'all';
+    const my = app.myEvaluation;
+    const isRevision = !!my;
+
+    let currentMode = (adminMode === 'all') ? (my?.evalMode || 'detailed') : adminMode;
+    let savedScores = {};
+    let savedDomains = {};
+    try { savedScores = my?.scoresJson ? JSON.parse(my.scoresJson) : {}; } catch (e) {}
+    try { savedDomains = my?.domainScoresJson ? JSON.parse(my.domainScoresJson) : {}; } catch (e) {}
+
+    const renderModalBody = () => {
+      const modeSwitcher = adminMode === 'all' ? `
+        <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px;">
+          <button type="button" class="btn btn-sm ${currentMode === 'detailed' ? 'btn-primary' : 'btn-secondary'}" data-emode="detailed">1. ให้คะแนนละเอียดตามตัวชี้วัด (${rubric.domains.reduce((s, d) => s + d.items.length, 0)} ข้อ)</button>
+          <button type="button" class="btn btn-sm ${currentMode === 'domain' ? 'btn-primary' : 'btn-secondary'}" data-emode="domain">2. ให้คะแนนรวมเป็นรายด้าน (${rubric.domains.length} ด้าน)</button>
+          <button type="button" class="btn btn-sm ${currentMode === 'passfail' ? 'btn-primary' : 'btn-secondary'}" data-emode="passfail">3. พิจารณา ผ่าน/ไม่ผ่าน พร้อมเหตุผล</button>
+        </div>
+      ` : '';
+
+      let rubricHtml = '';
+      if (currentMode === 'detailed') {
+        rubricHtml = rubric.domains.map(dom => `
+          <div class="rubric-domain">
+            <div class="rubric-domain-head">
+              <span>${esc(dom.code)} ${esc(dom.name)}</span>
+              <span class="tabular" id="domSum_${dom.id}">0 / ${dom.maxScore} คะแนน</span>
+            </div>
+            ${dom.items.map(it => {
+              const val = savedScores[it.id] !== undefined ? savedScores[it.id] : it.max;
+              return `
+                <div class="rubric-item">
+                  <span>${esc(it.label)} <span style="color:var(--ink-muted); font-size:0.82rem;">(เต็ม ${it.max})</span></span>
+                  <input type="number" min="0" max="${it.max}" step="0.5" value="${val}" data-item-id="${it.id}" data-dom-id="${dom.id}" data-max="${it.max}">
+                </div>
+              `;
+            }).join('')}
+          </div>
+        `).join('');
+      } else if (currentMode === 'domain') {
+        rubricHtml = rubric.domains.map(dom => {
+          const val = savedDomains[dom.id] !== undefined ? savedDomains[dom.id] : dom.maxScore;
+          return `
+            <div class="rubric-domain">
+              <div class="rubric-item" style="background:var(--purple-50);">
+                <div>
+                  <strong>${esc(dom.code)} ${esc(dom.name)}</strong>
+                  <div style="font-size:0.81rem; color:var(--ink-muted);">${dom.items.map(i => i.label).join(' • ')}</div>
+                </div>
+                <div>
+                  <input type="number" min="0" max="${dom.maxScore}" step="0.5" value="${val}" data-domain-input="${dom.id}" data-max="${dom.maxScore}">
+                  <div style="text-align:center; font-size:0.78rem; color:var(--ink-muted); margin-top:2px;">เต็ม ${dom.maxScore}</div>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } else {
+        rubricHtml = `
+          <div class="notice info">
+            ${U.icon('checkCircle', 18)}
+            <div><strong>โหมดพิจารณาผ่านเกณฑ์ / ไม่ผ่านเกณฑ์:</strong> พิจารณาจากเอกสาร Infographic และหลักฐานเชิงประจักษ์ แล้วเลือกสรุปมติพร้อมกรอกเหตุผลประกอบ</div>
+          </div>
+        `;
+      }
+
+      const html = `
+        <div class="modal-header">
+          <h3>${isRevision ? 'แก้ไขคะแนนการประเมิน' : 'ประเมินคัดเลือก'}: ${esc(app.appCode)} — ${esc(app.fullName)}</h3>
+          <button type="button" class="modal-close" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
+        </div>
+        <div class="modal-body">
+          ${isRevision ? `
+            <div class="notice warn">
+              ${U.icon('history', 20)}
+              <div>
+                <strong>โหมดแก้ไขคะแนนเดิม (ครั้งที่ ${Number(my.revisionCount || 0) + 1}):</strong>
+                คะแนนเดิมของท่านคือ <strong class="tabular">${my.totalScore}/${my.maxScore} (${esc(my.decision)})</strong> •
+                ระบบจะบันทึกประวัติคะแนนเดิม→คะแนนใหม่ไว้ใน EvaluationHistory เพื่อความโปร่งใส กรุณาระบุ <strong>เหตุผลการแก้ไขคะแนน</strong> ด้านล่างด้วยค่ะ
+              </div>
+            </div>
+          ` : ''}
+
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:14px; flex-wrap:wrap; padding:14px 16px; background:var(--bg-subtle); border:1px solid var(--border-hairline); border-radius:var(--radius-sm); margin-bottom:16px;">
+            <div style="display:flex; gap:14px; align-items:flex-start;">
+              <img src="${esc(getPhotoSrc(app))}" alt="" style="width:68px; height:84px; object-fit:cover; border-radius:8px; border:1.5px solid var(--gold-500);" onerror="this.src='${U.avatarPlaceholder(app.fullName)}'">
+              <div>
+                <strong style="color:var(--purple-950);">${esc(app.awardName)}</strong> • ${esc(app.personnelType || '')} ${app.subCategory ? `(${esc(app.subCategory)})` : ''}<br>
+                <span style="font-size:0.88rem; color:var(--ink-secondary);">${esc(app.position)} ${esc(app.academicRank || '')} • ${esc(app.schoolOrOrg)} (${esc(app.agency)})</span><br>
+                <span style="font-size:0.84rem; color:var(--ink-muted);">อายุงานถึง 25 ธ.ค. 2569: <strong class="tabular">${esc(app.serviceText || '-')}</strong></span>
+                <p style="margin:6px 0 0; font-size:0.85rem;"><strong>ผลงานเด่น:</strong> ${esc(app.summaryHighlight || '-')}</p>
+              </div>
+            </div>
+            <div style="display:flex; flex-direction:column; gap:6px; flex-shrink:0;">
+              ${app.infographicUrl ? `<a href="${esc(app.infographicUrl)}" target="_blank" rel="noopener" class="btn btn-gold btn-sm">${U.icon('externalLink', 14)} เปิด Infographic 1 หน้า</a>` : ''}
+              ${app.evidenceUrl ? `<a href="${esc(app.evidenceUrl)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${U.icon('externalLink', 14)} เปิด PDF หลักฐาน</a>` : ''}
+              ${app.certFormUrl ? `<a href="${esc(app.certFormUrl)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${U.icon('externalLink', 14)} เปิดแบบรับรอง</a>` : ''}
+            </div>
+          </div>
+
+          <p style="margin:0 0 10px; font-weight:700; color:var(--purple-900); font-size:0.93rem;">${esc(rubric.title)}</p>
+          ${modeSwitcher}
+          ${rubricHtml}
+
+          <div class="tenure-result" id="evalLiveTotalBox" style="margin:16px 0;">
+            <div>
+              <strong>สรุปคะแนนที่ประเมินได้:</strong>
+              <div id="evalTotalDisplay" class="tabular" style="font-size:1.2rem; font-weight:700;">-</div>
+            </div>
+            <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+              <label style="font-weight:700; font-size:0.9rem;">สรุปมติกรรมการ:</label>
+              <select id="evalDecisionSelect" style="font-family:var(--font-main); padding:8px 12px; border-radius:8px; border:1.5px solid var(--border-strong); font-weight:700;">
+                <option value="ผ่านเกณฑ์" ${(my?.decision || 'ผ่านเกณฑ์') === 'ผ่านเกณฑ์' ? 'selected' : ''}>ผ่านเกณฑ์การคัดเลือก</option>
+                <option value="ไม่ผ่านเกณฑ์" ${my?.decision === 'ไม่ผ่านเกณฑ์' ? 'selected' : ''}>ไม่ผ่านเกณฑ์การคัดเลือก</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field" style="margin-bottom:${isRevision ? '14px' : '0'};">
+            <label for="evalComment">ความเห็น / เหตุผลประกอบการพิจารณาของกรรมการ</label>
+            <textarea id="evalComment" rows="2" placeholder="ระบุจุดเด่นหรือเหตุผลประกอบมติการคัดเลือก...">${esc(my?.comment || '')}</textarea>
+          </div>
+
+          ${isRevision ? `
+            <div class="field">
+              <label for="evalEditReason" style="color:var(--warn-ink);">เหตุผลการแก้ไขคะแนน (บังคับระบุเพื่อบันทึกประวัติตรวจสอบย้อนหลัง) <span class="req">*</span></label>
+              <textarea id="evalEditReason" rows="2" placeholder="เช่น ตรวจสอบหลักฐานเกียรติบัตรเพิ่มเติมพบว่าครบถ้วนตามเกณฑ์ข้อ 5.1..." required></textarea>
+            </div>
+          ` : ''}
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="window.App.closeModal()">ยกเลิก</button>
+          <button type="button" class="btn btn-primary" id="btnSaveEvaluation">${U.icon('checkCircle', 16)} ${isRevision ? 'ยืนยันบันทึกการแก้ไขคะแนน' : 'บันทึกผลการประเมิน'}</button>
+        </div>
+      `;
+
+      window.App.openModal(html);
+
+      const recalc = () => {
+        const totalEl = document.querySelector('#evalTotalDisplay');
+        const boxEl = document.querySelector('#evalLiveTotalBox');
+        const decEl = document.querySelector('#evalDecisionSelect');
+
+        if (currentMode === 'passfail') {
+          totalEl.textContent = 'ประเมินแบบผ่านเกณฑ์ / ไม่ผ่านเกณฑ์';
+          boxEl.className = 'tenure-result';
+          return { total: 0, max: 100, scores: {}, domainScores: {} };
+        }
+
+        let total = 0;
+        const scores = {};
+        const domainScores = {};
+        if (currentMode === 'detailed') {
+          rubric.domains.forEach(dom => {
+            let dSum = 0;
+            dom.items.forEach(it => {
+              const inp = document.querySelector(`[data-item-id="${it.id}"]`);
+              let v = Number(inp?.value || 0);
+              if (v > it.max) { v = it.max; if (inp) inp.value = v; }
+              if (v < 0) { v = 0; if (inp) inp.value = 0; }
+              scores[it.id] = v;
+              dSum += v;
+            });
+            domainScores[dom.id] = dSum;
+            total += dSum;
+            const dEl = document.querySelector(`#domSum_${dom.id}`);
+            if (dEl) dEl.textContent = `${dSum} / ${dom.maxScore} คะแนน`;
+          });
+        } else {
+          rubric.domains.forEach(dom => {
+            const inp = document.querySelector(`[data-domain-input="${dom.id}"]`);
+            let v = Number(inp?.value || 0);
+            if (v > dom.maxScore) { v = dom.maxScore; if (inp) inp.value = v; }
+            if (v < 0) { v = 0; if (inp) inp.value = 0; }
+            domainScores[dom.id] = v;
+            total += v;
+          });
+        }
+
+        const pct = Number(((total / rubric.maxTotal) * 100).toFixed(2));
+        const pass = pct >= threshold;
+        totalEl.textContent = `${total} / ${rubric.maxTotal} คะแนน (ร้อยละ ${pct}% — เกณฑ์ผ่าน ${threshold}%)`;
+        boxEl.className = `tenure-result ${pass ? 'ok' : 'error'}`;
+        if (!isRevision) decEl.value = pass ? 'ผ่านเกณฑ์' : 'ไม่ผ่านเกณฑ์';
+        return { total, max: rubric.maxTotal, scores, domainScores };
+      };
+
+      recalc();
+      document.querySelectorAll('[data-item-id], [data-domain-input]').forEach(inp => inp.addEventListener('input', recalc));
+      document.querySelectorAll('[data-emode]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          currentMode = btn.getAttribute('data-emode');
+          renderModalBody();
+        });
+      });
+
+      document.querySelector('#btnSaveEvaluation')?.addEventListener('click', async () => {
+        const calc = recalc();
+        const decision = document.querySelector('#evalDecisionSelect').value;
+        const comment = document.querySelector('#evalComment').value.trim();
+        const editReason = isRevision ? (document.querySelector('#evalEditReason')?.value || '').trim() : '';
+
+        if (isRevision && !editReason) {
+          window.App.toast('กรุณาระบุ "เหตุผลการแก้ไขคะแนน" ทุกครั้งเพื่อบันทึกประวัติตรวจสอบย้อนหลัง', 'err');
+          document.querySelector('#evalEditReason')?.focus();
+          return;
+        }
+        if (currentMode === 'passfail' && !comment) {
+          window.App.toast('กรุณากรอกความเห็น/เหตุผลประกอบการพิจารณา', 'err');
+          return;
+        }
+
+        const btn = document.querySelector('#btnSaveEvaluation');
+        btn.disabled = true;
+        btn.textContent = 'กำลังบันทึกคะแนน...';
+
+        const r = await window.ApiClient.call('saveEvaluation', {
+          appCode: app.appCode,
+          evalMode: currentMode,
+          scores: calc.scores,
+          domainScores: calc.domainScores,
+          totalScore: calc.total,
+          maxScore: calc.max,
+          decision,
+          comment,
+          editReason
+        });
+        if (r.ok) {
+          window.App.closeModal();
+          window.App.toast(isRevision ? `แก้ไขคะแนน ${app.appCode} และบันทึกประวัติย้อนหลังเรียบร้อยแล้ว` : `บันทึกผลประเมิน ${app.appCode} สำเร็จ`, 'ok');
+          renderPortal(root);
+        } else {
+          window.App.toast(r.error, 'err');
+          btn.disabled = false;
+        }
+      });
+    };
+
+    renderModalBody();
+  }
+
+  // ==========================================================================
+  // 6. CONFIRMATIONS TAB
+  // ==========================================================================
+  function renderConfirmationsTab(host) {
+    const { confirmations, settings } = portalState.data;
+    const list = confirmations || [];
+    const pg = paginate(list, portalState.pages.conf, 50);
+
+    host.innerHTML = `
+      <div class="panel">
+        <div class="panel-head">
+          <h2>${U.icon('calendar', 20)} รายชื่อผู้ตอบรับการเข้ารับรางวัล งานวันครู ครั้งที่ 71 (${list.length} รายการ)</h2>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnExportConf">${U.icon('download', 15)} Export รายชื่อพิมพ์เกียรติบัตร (CSV)</button>
+        </div>
+        <div class="notice ${settings.confirmationOpen === 'TRUE' ? 'ok' : 'warn'}">
+          ${U.icon('alertCircle', 18)}
+          <div>
+            สถานะเปิดรับตอบรับ: <strong>${settings.confirmationOpen === 'TRUE' ? 'เปิดใช้งาน' : 'ยังไม่เปิดใช้งาน'}</strong> •
+            โหมดสั่งจองโล่รางวัล (มีค่าใช้จ่าย): <strong>${settings.plaqueOrderOpen === 'TRUE' ? 'เปิดใช้งาน' : 'ปิดไว้ก่อน (เกียรติบัตรฟรี)'}</strong>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>รหัสใบสมัคร</th><th>ประเภทรางวัล</th><th>ชื่อ–สกุล บนเกียรติบัตร</th><th>สถานศึกษา / โทรศัพท์</th><th>การเข้าร่วมงาน (16 ม.ค.70)</th><th>เกียรติบัตร / โล่รางวัล</th><th>เวลาตอบรับ</th></tr>
+            </thead>
+            <tbody>
+              ${pg.slice.length ? pg.slice.map(c => `
+                <tr>
+                  <td><span class="code-chip">${esc(c.appCode)}</span></td>
+                  <td><strong>${esc(c.awardName)}</strong></td>
+                  <td><strong>${esc(c.confirmedFullName)}</strong><div style="font-size:0.8rem; color:var(--ink-muted);">${esc(c.confirmedPosition)}</div></td>
+                  <td>${esc(c.confirmedOrg)}<div style="font-size:0.8rem; color:var(--ink-muted);">${esc(c.phone)}</div></td>
+                  <td><span class="badge badge-green">${esc(c.attendanceType)}</span>${c.proxyName ? `<div style="font-size:0.8rem; margin-top:3px;">ผู้แทน/ผู้เสนอชื่อ: ${esc(c.proxyName)} (${esc(c.proxyPhone)})</div>` : ''}</td>
+                  <td style="font-size:0.83rem;"><div>${esc(c.wantCertificate)}</div><div style="color:var(--ink-muted);">${esc(c.wantPlaque)} ${c.plaqueAmount > 0 ? `(${c.plaqueAmount} บ. / ${esc(c.payerType)})` : ''}</div>${c.slipUrl ? `<a href="${esc(c.slipUrl)}" target="_blank" rel="noopener">ดูสลิป ↗</a>` : ''}</td>
+                  <td class="tabular" style="font-size:0.82rem;">${U.formatThaiDateTime(c.confirmedAt)}</td>
+                </tr>
+              `).join('') : '<tr><td colspan="7" style="text-align:center; padding:28px; color:var(--ink-muted);">ยังไม่มีผู้ตอบรับการเข้ารับรางวัล</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+        ${renderPaginationBar(pg, 'conf')}
+      </div>
+    `;
+
+    host.querySelectorAll('[data-pg]').forEach(b => {
+      b.addEventListener('click', () => {
+        portalState.pages.conf = Number(b.getAttribute('data-pg').split('|')[1]);
+        renderConfirmationsTab(host);
+      });
+    });
+
+    host.querySelector('#btnExportConf')?.addEventListener('click', () => {
+      const headers = ['รหัสใบสมัคร', 'รางวัล', 'ชื่อ-สกุลบนเกียรติบัตร', 'ตำแหน่ง', 'สถานศึกษา/หน่วยงาน', 'โทรศัพท์', 'การเข้าร่วม', 'ผู้รับแทน/ผู้เสนอชื่อ', 'เกียรติบัตร', 'โล่รางวัล', 'ผู้รับผิดชอบค่าโล่', 'จำนวนเงิน', 'หมายเหตุ'];
+      const rows = list.map(c => [c.appCode, c.awardName, c.confirmedFullName, c.confirmedPosition, c.confirmedOrg, c.phone, c.attendanceType, c.proxyName, c.wantCertificate, c.wantPlaque, c.payerType, c.plaqueAmount, c.note]);
+      U.exportToCsv('รายชื่อตอบรับการเข้ารับรางวัลวันครู71.csv', headers, rows);
+    });
+  }
+
+  // ==========================================================================
+  // 6.5 ADMIN TAB: ฐานข้อมูลผู้เคยได้รับรางวัลเพชรเสมา 2568 (48 ราย)
+  // ==========================================================================
+  function renderPastPhetSemaTab(host, root) {
+    const list = portalState.data.pastPhetSema || D.PAST_PHET_SEMA_2568 || [];
+    host.innerHTML = `
+      <div class="panel">
+        <div class="panel-head">
+          <h2>${U.icon('shield', 20)} ฐานข้อมูลผู้เคยได้รับรางวัลอุบลคุรุคุณากรเพชรเสมา (${list.length} ราย)</h2>
+          <button type="button" class="btn btn-primary btn-sm" id="btnAddPastPS">${U.icon('filePlus', 15)} เพิ่มรายชื่อผู้เคยรับรางวัล</button>
+        </div>
+        <div class="notice info">
+          ${U.icon('alertCircle', 18)}
+          <div>ระบบคัดกรองหน้าเว็บไซต์จะตรวจสอบชื่อ–นามสกุลของบุคลากรทั้ง ${list.length} ท่านนี้โดยอัตโนมัติ เพื่อป้องกันการยื่นขอรางวัลอุบลคุรุคุณากรเพชรเสมาซ้ำ (ตามแนบท้ายประกาศ 1 ข้อ 3.3)</div>
+        </div>
+        <div class="filter-bar"><input type="search" id="admPastSearch" placeholder="ค้นหาด้วยชื่อ นามสกุล โรงเรียน หรือสังกัด..."></div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th style="width:65px;">ลำดับ</th><th>ชื่อ–สกุล</th><th>ตำแหน่ง</th><th>โรงเรียน / หน่วยงาน</th><th>สังกัด</th><th>ปี พ.ศ.</th></tr></thead>
+            <tbody id="admPastTbody"></tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    const paint = () => {
+      const q = host.querySelector('#admPastSearch').value.trim().toLowerCase();
+      const filtered = list.filter(p => !q || `${p.prefix}${p.firstName} ${p.lastName} ${p.position} ${p.org} ${p.agency}`.toLowerCase().includes(q));
+      host.querySelector('#admPastTbody').innerHTML = filtered.length
+        ? filtered.map(p => `
+            <tr>
+              <td class="tabular">${esc(p.no)}</td>
+              <td><strong>${esc(p.prefix)}${esc(p.firstName)} ${esc(p.lastName)}</strong></td>
+              <td>${esc(p.position)}</td>
+              <td>${esc(p.org)}</td>
+              <td style="font-size:0.83rem; color:var(--ink-muted);">${esc(p.agency)}</td>
+              <td class="tabular"><span class="badge badge-gold">${esc(p.year || '2568')}</span></td>
+            </tr>
+          `).join('')
+        : '<tr><td colspan="6" style="text-align:center; padding:22px; color:var(--ink-muted);">ไม่พบรายชื่อที่ค้นหา</td></tr>';
+    };
+    paint();
+    host.querySelector('#admPastSearch').addEventListener('input', paint);
+
+    host.querySelector('#btnAddPastPS')?.addEventListener('click', () => {
+      const html = `
+        <div class="modal-header">
+          <h3>เพิ่มรายชื่อเข้าฐานข้อมูลผู้เคยได้รับรางวัลเพชรเสมา</h3>
+          <button type="button" class="modal-close" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
+        </div>
+        <div class="modal-body">
+          <form id="addPastPsForm" class="form-grid">
+            <div class="field"><label>คำนำหน้า</label><input type="text" id="ppPrefix" placeholder="นาย/นาง/นางสาว"></div>
+            <div class="field"><label>ปีที่ได้รับ (พ.ศ.)</label><input type="text" id="ppYear" value="2568"></div>
+            <div class="field"><label>ชื่อ <span class="req">*</span></label><input type="text" id="ppFirst" required></div>
+            <div class="field"><label>นามสกุล <span class="req">*</span></label><input type="text" id="ppLast" required></div>
+            <div class="field"><label>ตำแหน่ง</label><input type="text" id="ppPos"></div>
+            <div class="field"><label>หน่วยงาน / โรงเรียน</label><input type="text" id="ppOrg"></div>
+            <div class="field full"><label>สังกัด</label><input type="text" id="ppAgency"></div>
+          </form>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="window.App.closeModal()">ยกเลิก</button>
+          <button type="button" class="btn btn-primary" id="btnSavePastPS">บันทึกรายชื่อ</button>
+        </div>
+      `;
+      window.App.openModal(html);
+      document.querySelector('#btnSavePastPS')?.addEventListener('click', async () => {
+        const r = await window.ApiClient.call('adminAddPastPhetSema', {
+          prefix: document.querySelector('#ppPrefix').value.trim(),
+          firstName: document.querySelector('#ppFirst').value.trim(),
+          lastName: document.querySelector('#ppLast').value.trim(),
+          position: document.querySelector('#ppPos').value.trim(),
+          org: document.querySelector('#ppOrg').value.trim(),
+          agency: document.querySelector('#ppAgency').value.trim(),
+          year: document.querySelector('#ppYear').value.trim() || '2568'
+        });
+        if (r.ok) { window.App.closeModal(); window.App.toast('เพิ่มรายชื่อลงฐานข้อมูลเพชรเสมาแล้ว', 'ok'); renderPortal(root); }
+        else window.App.toast(r.error, 'err');
+      });
+    });
+  }
+
+  // ==========================================================================
+  // 7. ADMIN TAB: จัดการผู้ใช้งาน
+  // ==========================================================================
+  function renderUsersTab(host, root) {
+    const users = portalState.data.users || [];
+    host.innerHTML = `
+      <div class="panel">
+        <div class="panel-head">
+          <h2>${U.icon('users', 20)} จัดการบัญชีผู้ใช้งาน (แอดมิน / เจ้าหน้าที่ / คณะกรรมการ)</h2>
+          <button type="button" class="btn btn-primary btn-sm" id="btnAddUser">${U.icon('filePlus', 15)} เพิ่มผู้ใช้งานใหม่</button>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>Username</th><th>บทบาท</th><th>ชื่อ–สกุล / ตำแหน่ง</th><th>ขอบเขตการประเมิน (เฉพาะกรรมการ)</th><th>สถานะ</th><th>จัดการ</th></tr></thead>
+            <tbody>
+              ${users.map(u => `
+                <tr>
+                  <td><strong>${esc(u.username)}</strong></td>
+                  <td><span class="badge ${u.role === 'admin' ? 'badge-gold' : (u.role === 'staff' ? 'badge-indigo' : 'badge-purple')}">${esc(roleLabel(u.role))}</span></td>
+                  <td><strong>${esc(u.fullName)}</strong><div style="font-size:0.8rem; color:var(--ink-muted);">${esc(u.position)} • ${esc(u.org)}</div></td>
+                  <td style="font-size:0.83rem;">${u.role === 'committee' ? `รางวัล: <strong>${esc(u.assignedAwards)}</strong><br>ประเภท: ${esc(u.assignedPersonnelTypes)}` : 'ทั้งหมดตามบทบาท'}</td>
+                  <td><span class="badge ${u.active ? 'badge-green' : 'badge-red'}">${u.active ? 'เปิดใช้งาน' : 'ระงับ'}</span></td>
+                  <td><div style="display:flex; gap:6px;"><button type="button" class="btn btn-secondary btn-sm" data-edit-user="${esc(u.username)}">แก้ไข</button>${u.username !== 'admin' ? `<button type="button" class="btn btn-danger btn-sm" data-del-user="${esc(u.username)}">ลบ</button>` : ''}</div></td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    host.querySelector('#btnAddUser')?.addEventListener('click', () => openUserModal(null, root));
+    host.querySelectorAll('[data-edit-user]').forEach(btn => {
+      btn.addEventListener('click', () => openUserModal(users.find(x => x.username === btn.getAttribute('data-edit-user')), root));
+    });
+    host.querySelectorAll('[data-del-user]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const uname = btn.getAttribute('data-del-user');
+        if (!confirm(`ยืนยันลบบัญชีผู้ใช้ "${uname}" ใช่หรือไม่?`)) return;
+        const r = await window.ApiClient.call('adminDeleteUser', { username: uname });
+        if (r.ok) { window.App.toast(`ลบบัญชี ${uname} แล้ว`, 'ok'); renderPortal(root); }
+        else window.App.toast(r.error, 'err');
+      });
+    });
+  }
+
+  function openUserModal(userObj, root) {
+    const isEdit = !!userObj;
+    const assignedAw = (userObj?.assignedAwards || 'ALL').split(',').map(s => s.trim());
+    const assignedPt = (userObj?.assignedPersonnelTypes || 'ALL').split(',').map(s => s.trim());
+
+    const html = `
+      <div class="modal-header">
+        <h3>${isEdit ? `แก้ไขผู้ใช้: ${esc(userObj.username)}` : 'เพิ่มบัญชีผู้ใช้ใหม่ (แอดมิน / เจ้าหน้าที่ / กรรมการ)'}</h3>
+        <button type="button" class="modal-close" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
+      </div>
+      <div class="modal-body">
+        <form id="userEditForm" class="form-grid">
+          <div class="field"><label>ชื่อผู้ใช้ (Username) <span class="req">*</span></label><input type="text" id="uUsername" value="${esc(userObj?.username || '')}" ${isEdit ? 'readonly style="background:var(--bg-subtle);"' : ''} required></div>
+          <div class="field"><label>${isEdit ? 'เปลี่ยนรหัสผ่าน (เว้นว่างถ้าไม่เปลี่ยน)' : 'รหัสผ่าน (อย่างน้อย 6 ตัวอักษร) *'}</label><input type="password" id="uPassword"></div>
+          <div class="field"><label>บทบาท <span class="req">*</span></label><select id="uRole"><option value="committee" ${userObj?.role === 'committee' ? 'selected' : ''}>คณะกรรมการคัดเลือก</option><option value="staff" ${userObj?.role === 'staff' ? 'selected' : ''}>เจ้าหน้าที่ตรวจสอบเอกสาร</option><option value="admin" ${userObj?.role === 'admin' ? 'selected' : ''}>ผู้ดูแลระบบ (Admin)</option></select></div>
+          <div class="field"><label>ชื่อ–สกุล <span class="req">*</span></label><input type="text" id="uFullName" value="${esc(userObj?.fullName || '')}" required></div>
+          <div class="field"><label>ตำแหน่ง</label><input type="text" id="uPosition" value="${esc(userObj?.position || '')}"></div>
+          <div class="field"><label>หน่วยงาน</label><input type="text" id="uOrg" value="${esc(userObj?.org || 'สำนักงานศึกษาธิการจังหวัดอุบลราชธานี')}"></div>
+          <div class="field full" id="committeeScopeBox">
+            <label>ขอบเขตรางวัลที่กรรมการท่านนี้สามารถมองเห็นและประเมินได้</label>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+              <label class="check-box-row" style="padding:8px 12px;"><input type="checkbox" name="uAward" value="ALL" ${assignedAw.includes('ALL') ? 'checked' : ''}> <span>ทุกรางวัล (ALL)</span></label>
+              ${D.AWARDS.map(a => `<label class="check-box-row" style="padding:8px 12px;"><input type="checkbox" name="uAward" value="${a.code}" ${assignedAw.includes(a.code) ? 'checked' : ''}> <span>${a.code}: ${esc(a.shortName)}</span></label>`).join('')}
+            </div>
+            <label>ขอบเขตประเภทบุคลากร</label>
+            <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <label class="check-box-row" style="padding:8px 12px;"><input type="checkbox" name="uPType" value="ALL" ${assignedPt.includes('ALL') ? 'checked' : ''}> <span>ทุกประเภท (ALL)</span></label>
+              ${D.PERSONNEL_TYPES.map(pt => `<label class="check-box-row" style="padding:8px 12px;"><input type="checkbox" name="uPType" value="${esc(pt.value)}" ${assignedPt.includes(pt.value) ? 'checked' : ''}> <span>${esc(pt.value)}</span></label>`).join('')}
+            </div>
+          </div>
+          ${isEdit ? `<div class="field full"><label class="check-box-row"><input type="checkbox" id="uActive" ${userObj.active ? 'checked' : ''}><span>เปิดใช้งานบัญชีนี้</span></label></div>` : ''}
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="window.App.closeModal()">ยกเลิก</button>
+        <button type="button" class="btn btn-primary" id="btnSaveUserModal">บันทึกข้อมูลผู้ใช้</button>
+      </div>
+    `;
+    window.App.openModal(html);
+
+    const toggleScope = () => document.querySelector('#committeeScopeBox')?.classList.toggle('hidden', document.querySelector('#uRole').value !== 'committee');
+    toggleScope();
+    document.querySelector('#uRole').addEventListener('change', toggleScope);
+
+    document.querySelector('#btnSaveUserModal')?.addEventListener('click', async () => {
+      const awC = Array.from(document.querySelectorAll('input[name="uAward"]:checked')).map(c => c.value);
+      const ptC = Array.from(document.querySelectorAll('input[name="uPType"]:checked')).map(c => c.value);
+      const r = await window.ApiClient.call('adminSaveUser', {
+        username: document.querySelector('#uUsername').value.trim(),
+        password: document.querySelector('#uPassword').value,
+        role: document.querySelector('#uRole').value,
+        fullName: document.querySelector('#uFullName').value.trim(),
+        position: document.querySelector('#uPosition').value.trim(),
+        org: document.querySelector('#uOrg').value.trim(),
+        assignedAwards: (!awC.length || awC.includes('ALL')) ? 'ALL' : awC.join(','),
+        assignedPersonnelTypes: (!ptC.length || ptC.includes('ALL')) ? 'ALL' : ptC.join(','),
+        assignedSubjects: 'ALL',
+        active: isEdit ? document.querySelector('#uActive').checked : true
+      });
+      if (r.ok) { window.App.closeModal(); window.App.toast('บันทึกข้อมูลผู้ใช้งานแล้ว', 'ok'); renderPortal(root); }
+      else window.App.toast(r.error, 'err');
+    });
+  }
+
+  // ==========================================================================
+  // 8. ADMIN TAB: ตั้งค่าระบบ, สวิตช์ล็อกรอบการให้คะแนน & Telegram Bot แจ้งเตือนเรียลไทม์
+  // ==========================================================================
+  function renderSettingsTab(host, root) {
+    const s = portalState.data.settings || {};
+    host.innerHTML = `
+      <div class="panel">
+        <div class="panel-head">
+          <h2>${U.icon('settings', 20)} ตั้งค่าการทำงานของระบบ (เปิด-ปิดขั้นตอน &amp; แจ้งเตือนเรียลไทม์)</h2>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnTestConn">${U.icon('refresh', 15)} ทดสอบการเชื่อมต่อ Google Sheet &amp; Drive</button>
+        </div>
+
+        <form id="settingsForm">
+          <div class="setting-row">
+            <div><strong>1. เปิดรับการยื่นใบสมัคร / เสนอชื่อออนไลน์</strong><div style="font-size:0.84rem; color:var(--ink-muted);">ระบบปิดรับสมัครอัตโนมัติเวลา <strong>24.00 น. ของวันศุกร์ที่ 25 ธันวาคม 2569</strong> (หรือแอดมินสั่งปิดก่อนกำหนดได้ที่สวิตช์นี้)</div></div>
+            <label class="switch"><input type="checkbox" id="setAppOpen" ${s.applicationOpen === 'TRUE' ? 'checked' : ''}><span class="slider"></span></label>
+          </div>
+
+          <div class="setting-row">
+            <div><strong>2. ล็อกรอบการให้คะแนนของคณะกรรมการ (ห้ามเพิ่ม/แก้ไขคะแนนย้อนหลัง)</strong><div style="font-size:0.84rem; color:var(--ink-muted);">เปิดสวิตช์นี้เมื่อสิ้นสุดรอบคัดเลือกหรือก่อนประกาศผล เพื่อความโปร่งใสและป้องกันการแก้ไขคะแนนย้อนหลัง</div></div>
+            <label class="switch"><input type="checkbox" id="setEvalLocked" ${s.evaluationLocked === 'TRUE' ? 'checked' : ''}><span class="slider"></span></label>
+          </div>
+
+          <div class="setting-row">
+            <div><strong>3. เปิดเผยแพร่หน้า "ประกาศผลผู้ได้รับรางวัล" ต่อสาธารณะ</strong><div style="font-size:0.84rem; color:var(--ink-muted);">ระบบล็อกหน้าประกาศผลอัตโนมัติจนถึง <strong>วันอังคารที่ 29 ธันวาคม 2569</strong> (ป้องกันข้อมูลหลุดก่อนวันประกาศผล)</div></div>
+            <label class="switch"><input type="checkbox" id="setAnnPub" ${s.announcementPublished === 'TRUE' ? 'checked' : ''}><span class="slider"></span></label>
+          </div>
+
+          <div class="setting-row">
+            <div><strong>4. เปิดระบบ "ตอบรับการเข้ารับรางวัล" (งานวันครู ครั้งที่ 71)</strong><div style="font-size:0.84rem; color:var(--ink-muted);">ปิดไว้ก่อน — เปิดใช้งานหลังจากประกาศรายชื่อผู้ได้รับรางวัลแล้วเท่านั้น</div></div>
+            <label class="switch"><input type="checkbox" id="setConfOpen" ${s.confirmationOpen === 'TRUE' ? 'checked' : ''}><span class="slider"></span></label>
+          </div>
+
+          <div class="setting-row">
+            <div><strong>5. เปิดโหมดสั่งจอง "โล่รางวัลเพิ่มเติม" (มีค่าใช้จ่าย) ในหน้าตอบรับ</strong><div style="font-size:0.84rem; color:var(--ink-muted);">ปิดโหมดนี้ไว้ก่อน และเปิดเมื่อพร้อมรับแจ้งความประสงค์สั่งจองโล่</div></div>
+            <label class="switch"><input type="checkbox" id="setPlaqueOpen" ${s.plaqueOrderOpen === 'TRUE' ? 'checked' : ''}><span class="slider"></span></label>
+          </div>
+
+          <div class="form-grid" style="margin-top:20px; padding-top:18px; border-top:1px solid var(--border-hairline);">
+            <div class="field">
+              <label for="setEvalMode">รูปแบบการให้คะแนนของคณะกรรมการ</label>
+              <select id="setEvalMode">
+                <option value="all" ${s.evalMode === 'all' ? 'selected' : ''}>รองรับครบทั้ง 3 แบบ (ละเอียด 20 ข้อ / รายด้าน / ผ่าน-ไม่ผ่าน)</option>
+                <option value="detailed" ${s.evalMode === 'detailed' ? 'selected' : ''}>บังคับให้คะแนนละเอียดตามตัวชี้วัดในประกาศ</option>
+                <option value="domain" ${s.evalMode === 'domain' ? 'selected' : ''}>บังคับให้คะแนนรวมเป็นรายด้าน</option>
+                <option value="passfail" ${s.evalMode === 'passfail' ? 'selected' : ''}>บังคับพิจารณาแบบ ผ่าน/ไม่ผ่าน พร้อมเหตุผล</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="setThreshold">เกณฑ์คะแนนผ่านการคัดเลือกขั้นต่ำ (ร้อยละ %)</label>
+              <input type="number" id="setThreshold" min="0" max="100" value="${esc(s.evalPassThreshold || '80')}">
+            </div>
+            <div class="field">
+              <label for="setPlaqueFee">อัตราค่าจัดทำโล่รางวัลเพิ่มเติม (บาท)</label>
+              <input type="number" id="setPlaqueFee" min="0" value="${esc(s.plaqueFeeAmount || '0')}">
+            </div>
+            <div class="field">
+              <label for="setContact">เบอร์โทร / ช่องทางติดต่อสอบถาม</label>
+              <input type="text" id="setContact" value="${esc(s.contactPhone || '')}">
+            </div>
+            <div class="field full">
+              <label for="setPlaqueInfo">คำชี้แจงอัตราและช่องทางชำระค่าโล่รางวัล (เมื่อเปิดรอบ)</label>
+              <textarea id="setPlaqueInfo" rows="2">${esc(s.plaquePaymentInfo || '')}</textarea>
+            </div>
+          </div>
+
+          <!-- ส่วนตั้งค่าแจ้งเตือนเรียลไทม์ผ่าน Telegram Bot (ฟรี 100% ไม่จำกัดข้อความ) -->
+          <div style="margin-top:22px; padding:18px; background:var(--purple-50); border:1px solid var(--purple-100); border-radius:var(--radius-md);">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; flex-wrap:wrap;">
+              <div>
+                <strong style="color:var(--purple-950); display:flex; align-items:center; gap:7px;">${U.icon('send', 16)} การแจ้งเตือนเรียลไทม์เข้ามือถือผ่าน Telegram Bot (ฟรี 100% ไม่จำกัดจำนวน)</strong>
+                <div style="font-size:0.83rem; color:var(--ink-muted);">เด้งแจ้งเตือนเข้ากลุ่ม Telegram เจ้าหน้าที่/แอดมินทันทีที่มีผู้ยื่นใบสมัครใหม่ (ดูวิธีขอ Token &amp; Chat ID ในคู่มือจับมือทำ ใช้เวลา 2 นาที)</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="setTgEnabled" ${s.telegramEnabled === 'TRUE' ? 'checked' : ''}><span class="slider"></span></label>
+            </div>
+            <div class="form-grid">
+              <div class="field">
+                <label for="setTgToken">Telegram Bot Token (จาก @BotFather)</label>
+                <input type="text" id="setTgToken" value="${esc(s.telegramBotToken || '')}" placeholder="เช่น 7123456789:AAHxxxxxxxxxxxxxxxx">
+              </div>
+              <div class="field">
+                <label for="setTgChatId">Telegram Group / Chat ID</label>
+                <input type="text" id="setTgChatId" value="${esc(s.telegramChatId || '')}" placeholder="เช่น -1001234567890">
+              </div>
+            </div>
+            <div style="margin-top:12px;">
+              <button type="button" class="btn btn-secondary btn-sm" id="btnTestTelegram">${U.icon('send', 14)} ทดสอบส่งข้อความแจ้งเตือนเข้า Telegram</button>
+            </div>
+          </div>
+
+          <div style="display:flex; justify-content:flex-end; margin-top:20px;">
+            <button type="submit" class="btn btn-primary" id="btnSaveSettings">${U.icon('checkCircle', 17)} บันทึกการตั้งค่าระบบทั้งหมด</button>
+          </div>
+        </form>
+      </div>
+    `;
+
+    host.querySelector('#btnTestConn')?.addEventListener('click', async () => {
+      const r = await window.ApiClient.call('health', {}, 'GET');
+      window.App.toast(r.ok ? `เชื่อมต่อสำเร็จ! โหมด: ${r.mode || 'Google Apps Script จริง'} • Drive เชื่อมต่อแล้ว` : (r.error || 'เชื่อมต่อไม่สำเร็จ'), r.ok ? 'ok' : 'err');
+    });
+
+    host.querySelector('#btnTestTelegram')?.addEventListener('click', async () => {
+      const r = await window.ApiClient.call('adminTestTelegram', {
+        telegramBotToken: host.querySelector('#setTgToken').value.trim(),
+        telegramChatId: host.querySelector('#setTgChatId').value.trim()
+      });
+      window.App.toast(r.ok ? r.message : r.error, r.ok ? 'ok' : 'err');
+    });
+
+    host.querySelector('#settingsForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const r = await window.ApiClient.call('adminUpdateSettings', {
+        settings: {
+          applicationOpen: host.querySelector('#setAppOpen').checked ? 'TRUE' : 'FALSE',
+          evaluationLocked: host.querySelector('#setEvalLocked').checked ? 'TRUE' : 'FALSE',
+          announcementPublished: host.querySelector('#setAnnPub').checked ? 'TRUE' : 'FALSE',
+          confirmationOpen: host.querySelector('#setConfOpen').checked ? 'TRUE' : 'FALSE',
+          plaqueOrderOpen: host.querySelector('#setPlaqueOpen').checked ? 'TRUE' : 'FALSE',
+          evalMode: host.querySelector('#setEvalMode').value,
+          evalPassThreshold: host.querySelector('#setThreshold').value,
+          plaqueFeeAmount: host.querySelector('#setPlaqueFee').value,
+          contactPhone: host.querySelector('#setContact').value.trim(),
+          plaquePaymentInfo: host.querySelector('#setPlaqueInfo').value.trim(),
+          telegramEnabled: host.querySelector('#setTgEnabled').checked ? 'TRUE' : 'FALSE',
+          telegramBotToken: host.querySelector('#setTgToken').value.trim(),
+          telegramChatId: host.querySelector('#setTgChatId').value.trim()
+        }
+      });
+      if (r.ok) {
+        window.App.toast('บันทึกการตั้งค่าระบบเรียบร้อยแล้ว', 'ok');
+        await window.App.refreshBootstrap();
+        renderPortal(root);
+      } else {
+        window.App.toast(r.error, 'err');
+      }
+    });
+  }
+
+  // ==========================================================================
+  // 9. ADMIN TAB: ผลประเมินความพึงพอใจ & Audit Logs
+  // ==========================================================================
+  async function renderSurveysAndLogsTab(host) {
+    const surveys = portalState.data.surveys || [];
+    const avg = (k) => surveys.length ? (surveys.reduce((s, x) => s + Number(x[k] || 0), 0) / surveys.length).toFixed(2) : '-';
+
+    host.innerHTML = `
+      <div class="panel">
+        <div class="panel-head"><h2>${U.icon('star', 20)} สรุปผลประเมินความพึงพอใจในการใช้งานระบบ (${surveys.length} รายการ)</h2></div>
+        <div class="summary-strip" style="margin-bottom:18px;">
+          <div class="summary-cell"><span class="s-label">ความสะดวกใช้งาน</span><span class="s-val tabular">${avg('q1_ease')}</span><span class="s-sub">เต็ม 5.00</span></div>
+          <div class="summary-cell"><span class="s-label">ความเร็ว/เสถียร</span><span class="s-val tabular">${avg('q2_speed')}</span><span class="s-sub">เต็ม 5.00</span></div>
+          <div class="summary-cell"><span class="s-label">ความชัดเจนเกณฑ์</span><span class="s-val tabular">${avg('q3_clarity')}</span><span class="s-sub">เต็ม 5.00</span></div>
+          <div class="summary-cell"><span class="s-label">ดีไซน์วันครู</span><span class="s-val tabular">${avg('q4_design')}</span><span class="s-sub">เต็ม 5.00</span></div>
+          <div class="summary-cell"><span class="s-label">ความพึงพอใจรวม</span><span class="s-val tabular">${avg('avgRating')}</span><span class="s-sub">เฉลี่ยทุกด้าน</span></div>
+        </div>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead><tr><th>รหัส</th><th>สถานภาพผู้ประเมิน</th><th>คะแนนเฉลี่ย</th><th>ข้อเสนอแนะ</th><th>เวลา</th></tr></thead>
+            <tbody>
+              ${surveys.length ? surveys.map(s => `
+                <tr><td><span class="code-chip">${esc(s.surveyId)}</span></td><td>${esc(s.respondentRole)}</td><td class="tabular"><strong>${s.avgRating} / 5</strong></td><td>${esc(s.suggestion || '-')}</td><td class="tabular" style="font-size:0.82rem;">${U.formatThaiDateTime(s.submittedAt)}</td></tr>
+              `).join('') : '<tr><td colspan="5" style="text-align:center; padding:22px; color:var(--ink-muted);">ยังไม่มีแบบประเมิน</td></tr>'}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head"><h2>${U.icon('shield', 20)} บันทึกประวัติการดำเนินการ (Audit Logs — โปร่งใสตรวจสอบย้อนหลังได้)</h2></div>
+        <div id="auditLogsHost"><div class="loading-shell" style="padding:24px 0;"><div class="spinner"></div><p>กำลังโหลดประวัติ...</p></div></div>
+      </div>
+    `;
+
+    const r = await window.ApiClient.call('adminGetAuditLogs', {});
+    const logHost = host.querySelector('#auditLogsHost');
+    const logs = (r.ok && r.logs) ? r.logs : [];
+    logHost.innerHTML = `
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead><tr><th>วัน-เวลา</th><th>ผู้ดำเนินการ</th><th>บทบาท</th><th>รายการ</th><th>รหัสอ้างอิง</th><th>รายละเอียด</th></tr></thead>
+          <tbody>
+            ${logs.length ? logs.map(l => `
+              <tr>
+                <td class="tabular" style="font-size:0.81rem;">${U.formatThaiDateTime(l.timestamp)}</td>
+                <td><strong>${esc(l.actorUsername)}</strong></td>
+                <td><span class="badge badge-muted">${esc(l.actorRole)}</span></td>
+                <td>${esc(l.action)}</td>
+                <td><span class="code-chip">${esc(l.targetCode)}</span></td>
+                <td style="font-size:0.84rem;">${esc(l.detail)}</td>
+              </tr>
+            `).join('') : '<tr><td colspan="6" style="text-align:center; padding:20px;">ไม่พบประวัติ</td></tr>'}
+          </tbody>
+        </table>
+      </div>
+    `;
+  }
+
+  return { renderPortal, renderLogin };
+})();
