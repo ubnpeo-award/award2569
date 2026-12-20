@@ -15,7 +15,7 @@ window.PublicViews = (() => {
   const D = window.AWARD_DATA;
   const esc = U.escapeHtml;
 
-  // ตัวช่วยสร้าง dropdown วัน/เดือนไทย/ปี พ.ศ. สำหรับวันบรรจุ
+  // ตัวช่วยสร้างช่องวัน/เดือนไทย และช่องพิมพ์ปี พ.ศ. (รองรับ พ.ศ. ก่อน 2515 เช่น 2500, 2505, 2510 หรือเลือกจากรายการ)
   function renderThaiDateInputs(prefixId, defaultIso = '', label = 'วันที่บรรจุ/เริ่มปฏิบัติงาน', required = true, disabled = false) {
     let defY = '', defM = '', defD = '';
     if (defaultIso && /^\d{4}-\d{2}-\d{2}$/.test(defaultIso)) {
@@ -33,21 +33,22 @@ window.PublicViews = (() => {
       monthOpts.push(`<option value="${mv}" ${mv === defM ? 'selected' : ''}>${mName}</option>`);
     });
 
-    const yearOpts = ['<option value="">ปี พ.ศ.</option>'];
-    for (let be = 2569; be >= 2515; be--) {
-      yearOpts.push(`<option value="${be}" ${String(be) === defY ? 'selected' : ''}>${be}</option>`);
+    const yearOpts = [];
+    for (let be = 2569; be >= 2490; be--) {
+      yearOpts.push(`<option value="${be}"></option>`);
     }
 
     const disAttr = disabled ? 'disabled style="background:var(--bg-subtle);"' : '';
     return `
       <div class="field">
         <label for="${prefixId}_d">${label} ${required ? '<span class="req">*</span>' : ''}</label>
-        <div style="display:grid; grid-template-columns: 0.75fr 1.35fr 0.95fr; gap:8px;">
+        <div style="display:grid; grid-template-columns: 0.72fr 1.25fr 1.05fr; gap:8px;">
           <select id="${prefixId}_d" data-thai-date="${prefixId}" ${required ? 'required' : ''} ${disAttr}>${dayOpts.join('')}</select>
           <select id="${prefixId}_m" data-thai-date="${prefixId}" ${required ? 'required' : ''} ${disAttr}>${monthOpts.join('')}</select>
-          <select id="${prefixId}_y" data-thai-date="${prefixId}" ${required ? 'required' : ''} ${disAttr}>${yearOpts.join('')}</select>
+          <input type="number" id="${prefixId}_y" data-thai-date="${prefixId}" list="${prefixId}_ylist" min="2480" max="2569" inputmode="numeric" placeholder="พิมพ์ พ.ศ. เช่น 2512" value="${esc(defY)}" ${required ? 'required' : ''} ${disAttr}>
+          <datalist id="${prefixId}_ylist">${yearOpts.join('')}</datalist>
         </div>
-        <span class="field-hint">ระบุเป็นปี พ.ศ. ระบบคำนวณอายุงานจากวันบรรจุถึงวันที่ 25 ธันวาคม 2569 อัตโนมัติ</span>
+        <span class="field-hint">เลือกหรือพิมพ์ปี พ.ศ. 4 หลักเองได้ (รองรับก่อน พ.ศ. 2515 เช่น 2505, 2510) คำนวณอายุงานถึง 25 ธันวาคม 2569 อัตโนมัติ</span>
       </div>
     `;
   }
@@ -55,9 +56,12 @@ window.PublicViews = (() => {
   function readThaiDateIso(prefixId) {
     const d = document.getElementById(`${prefixId}_d`)?.value;
     const m = document.getElementById(`${prefixId}_m`)?.value;
-    const yBe = document.getElementById(`${prefixId}_y`)?.value;
-    if (!d || !m || !yBe) return '';
-    const yCe = Number(yBe) - 543;
+    const yRaw = String(document.getElementById(`${prefixId}_y`)?.value || '').trim();
+    if (!d || !m || !yRaw) return '';
+    if (!/^\d{4}$/.test(yRaw)) return 'INVALID';
+    const yBe = Number(yRaw);
+    if (yBe < 2480 || yBe > 2569) return 'INVALID';
+    const yCe = yBe - 543;
     const mm = String(m).padStart(2, '0');
     const dd = String(d).padStart(2, '0');
     const dt = new Date(yCe, Number(m) - 1, Number(d));
@@ -164,6 +168,7 @@ window.PublicViews = (() => {
     const stats = appState.bootstrap?.stats || { totalApplications: 0, byAward: {}, byStatus: {}, surveyCount: 0, avgSatisfaction: 0 };
     const deadlinePassed = U.isApplicationDeadlinePassed() || !settings.applicationOpen;
     const isResultsReady = settings.announcementPublished && U.isAnnouncementDateReached();
+    const pdfAnn = U.getOfficialFormPdf('ANNOUNCEMENT');
     const pdfJR = U.getOfficialFormPdf('JR');
     const pdfPC = U.getOfficialFormPdf('PC');
 
@@ -200,7 +205,10 @@ window.PublicViews = (() => {
                 ${U.icon('filePlus', 18)} ${deadlinePassed ? 'ดูสถานะการรับสมัคร' : 'คัดกรองคุณสมบัติ / ยื่นใบสมัคร'}
               </a>
               <a href="#status" class="btn btn-ghost-light" data-route="status">
-                ${U.icon('search', 18)} ตรวจสอบสถานะด้วยรหัสใบสมัคร
+                ${U.icon('search', 18)} ตรวจสถานะ / ส่งเอกสารเพิ่มเติม
+              </a>
+              <a href="${pdfAnn.url}" target="_blank" rel="noopener" class="btn btn-ghost-light">
+                ${U.icon('fileText', 18)} อ่านประกาศหลักเกณฑ์ (PDF)
               </a>
               ${isResultsReady ? `
                 <a href="#results" class="btn btn-ghost-light" data-route="results">
@@ -254,7 +262,7 @@ window.PublicViews = (() => {
             <div class="bento-top-row">
               <div class="bento-box primary-accent">
                 <span class="b-label">จำนวนผู้ยื่นใบสมัคร / เสนอชื่อทั้งหมด</span>
-                <span class="b-val tabular">${(stats.totalApplications || 0).toLocaleString()} <small style="font-size:0.95rem; font-weight:500;">ราย</small></span>
+                <span class="b-val tabular"><span data-stat-total>${(stats.totalApplications || 0).toLocaleString()}</span> <small style="font-size:0.95rem; font-weight:500;">ราย</small></span>
                 <span class="b-sub">${deadlinePassed ? 'ปิดรับสมัครแล้วเมื่อ <span class="nowrap">25 ธ.ค. 2569</span> เวลา <span class="nowrap">24.00 น.</span>' : 'ไม่จำกัดจำนวนผู้ได้รับรางวัล • <span id="homeDeadlineCountdown" class="tabular">กำลังคำนวณเวลา...</span>'}</span>
               </div>
               <div class="bento-box">
@@ -264,35 +272,35 @@ window.PublicViews = (() => {
               </div>
               <div class="bento-box">
                 <span class="b-label">ความพึงพอใจในการใช้งานระบบ</span>
-                <span class="b-val tabular">${stats.avgSatisfaction ? stats.avgSatisfaction + ' / 5' : '-'}</span>
-                <span class="b-sub">จากผู้ร่วมประเมินทั้งหมด <strong class="tabular">${(stats.surveyCount || 0).toLocaleString()}</strong> คน</span>
+                <span class="b-val tabular" data-stat-sat>${stats.avgSatisfaction ? stats.avgSatisfaction + ' / 5' : '-'}</span>
+                <span class="b-sub">จากผู้ร่วมประเมินทั้งหมด <strong class="tabular" data-stat-satcount>${(stats.surveyCount || 0).toLocaleString()}</strong> คน</span>
               </div>
             </div>
 
             <div class="bento-awards-row">
               <div class="bento-award-tile gold-tile">
                 <span class="bat-name"><span class="nowrap">อุบลคุรุคุณากรเพชรเสมา</span></span>
-                <span class="bat-count tabular">${(stats.byAward?.PS || 0).toLocaleString()} <small>ราย</small></span>
+                <span class="bat-count tabular"><span data-stat-award="PS">${(stats.byAward?.PS || 0).toLocaleString()}</span> <small>ราย</small></span>
                 <span class="bat-rule">อายุงาน ≥ 20 ปี • รับได้ครั้งเดียว</span>
               </div>
               <div class="bento-award-tile">
                 <span class="bat-name"><span class="nowrap">อุบลคุรุคุณากรราชธานี</span></span>
-                <span class="bat-count tabular">${(stats.byAward?.RT || 0).toLocaleString()} <small>ราย</small></span>
+                <span class="bat-count tabular"><span data-stat-award="RT">${(stats.byAward?.RT || 0).toLocaleString()}</span> <small>ราย</small></span>
                 <span class="bat-rule">อายุงาน ≥ 10 ปี</span>
               </div>
               <div class="bento-award-tile">
                 <span class="bat-name"><span class="nowrap">อุบลเสมาคุณูปการ</span></span>
-                <span class="bat-count tabular">${(stats.byAward?.KN || 0).toLocaleString()} <small>ราย</small></span>
+                <span class="bat-count tabular"><span data-stat-award="KN">${(stats.byAward?.KN || 0).toLocaleString()}</span> <small>ราย</small></span>
                 <span class="bat-rule">ไม่จำกัดอายุงาน ทุกสังกัด</span>
               </div>
               <div class="bento-award-tile">
                 <span class="bat-name"><span class="nowrap">อุบลเสมาปูชนียกร</span></span>
-                <span class="bat-count tabular">${(stats.byAward?.PC || 0).toLocaleString()} <small>ราย</small></span>
+                <span class="bat-count tabular"><span data-stat-award="PC">${(stats.byAward?.PC || 0).toLocaleString()}</span> <small>ราย</small></span>
                 <span class="bat-rule">จากการเสนอชื่อ (ห้ามเสนอเอง)</span>
               </div>
               <div class="bento-award-tile">
                 <span class="bat-name"><span class="nowrap">อุบลเสมาจริยากร</span></span>
-                <span class="bat-count tabular">${(stats.byAward?.JR || 0).toLocaleString()} <small>ราย</small></span>
+                <span class="bat-count tabular"><span data-stat-award="JR">${(stats.byAward?.JR || 0).toLocaleString()}</span> <small>ราย</small></span>
                 <span class="bat-rule">แบบอย่างคุณธรรม ปลอดอบายมุข</span>
               </div>
             </div>
@@ -323,7 +331,7 @@ window.PublicViews = (() => {
                   </ul>
                 </div>
                 <div class="award-meta-actions">
-                  <span class="award-count-note tabular">ยื่นแล้วในระบบ: <strong>${(stats.byAward?.[a.code] || 0).toLocaleString()}</strong> ราย</span>
+                  <span class="award-count-note tabular">ยื่นแล้วในระบบ: <strong data-stat-award="${a.code}">${(stats.byAward?.[a.code] || 0).toLocaleString()}</strong> ราย</span>
                   <a href="#apply?award=${a.code}" class="btn ${a.code === 'PS' ? 'btn-gold' : 'btn-primary'} btn-sm" data-apply-award="${a.code}">
                     ${U.icon('filePlus', 16)} ${a.submissionType === 'nomination' ? 'คัดกรองและเสนอชื่อ' : 'คัดกรองและยื่นสมัคร'}
                   </a>
@@ -339,7 +347,7 @@ window.PublicViews = (() => {
             </div>
             <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap:18px; font-size:0.9rem; color:var(--ink-primary);">
               <div style="background:#FFFFFF; border:1px solid var(--border-hairline); border-radius:var(--radius-sm); padding:16px;">
-                <strong style="color:var(--purple-900); display:block; margin-bottom:8px;">หมายเหตุ แนบท้ายประกาศ 1 (เพชรเสมา / ราชธานี / คุณูปการ)</strong>
+                <strong style="color:var(--purple-900); display:block; margin-bottom:8px;">หมายเหตุ แนบท้ายประกาศ 1 (<span class="nowrap">รางวัลอุบลคุรุคุณากรเพชรเสมา</span> / <span class="nowrap">รางวัลอุบลคุรุคุณากรราชธานี</span> / <span class="nowrap">รางวัลอุบลเสมาคุณูปการ</span>)</strong>
                 <ol style="margin:0; padding-left:18px; display:flex; flex-direction:column; gap:6px; color:var(--ink-secondary);">
                   <li>ผู้ได้รับรางวัล “<span class="nowrap">อุบลคุรุคุณากรเพชรเสมา</span>” จะได้รับเกียรติบัตรซึ่งลงนามโดยผู้ว่าราชการจังหวัดอุบลราชธานี และเข้ารับรางวัลจากผู้ว่าราชการจังหวัดอุบลราชธานี <strong>โดยจะต้องมารับรางวัลด้วยตนเอง</strong></li>
                   <li>ผู้ได้รับรางวัล <span class="nowrap">อุบลคุรุคุณากรราชธานี</span>และ<span class="nowrap">อุบลเสมาคุณูปการ</span> จะได้รับเกียรติบัตรซึ่งลงนามศึกษาธิการจังหวัดอุบลราชธานี</li>
@@ -378,13 +386,16 @@ window.PublicViews = (() => {
 
             <div class="panel">
               <div class="panel-head">
-                <h3>${U.icon('fileText', 18)} ดาวน์โหลดแบบฟอร์มรับรองทางการ (ไฟล์ PDF ต้นฉบับ)</h3>
+                <h3>${U.icon('fileText', 18)} ดาวน์โหลดประกาศหลักเกณฑ์และแบบฟอร์มรับรองทางการ (PDF ต้นฉบับ)</h3>
               </div>
               <p style="margin-top:0; color:var(--ink-secondary); font-size:0.92rem;">
-                สำหรับผู้สมัครรางวัล <strong><span class="nowrap">อุบลเสมาจริยากร</span></strong> และผู้เสนอชื่อรางวัล <strong><span class="nowrap">อุบลเสมาปูชนียกร</span></strong>
-                กรุณาดาวน์โหลดไฟล์ PDF แบบฟอร์มทางการด้านล่างเพื่อพิมพ์ลงนาม แล้วสแกนหรือถ่ายรูปอัปโหลดแนบในขั้นตอนยื่นใบสมัครค่ะ
+                สามารถเปิดอ่านหรือดาวน์โหลด <strong>ประกาศสำนักงานศึกษาธิการจังหวัดอุบลราชธานี (ฉบับลงนาม 14 หน้า)</strong>
+                และแบบฟอร์มรับรองทางการสำหรับรางวัล <strong><span class="nowrap">อุบลเสมาจริยากร</span></strong> และ <strong><span class="nowrap">อุบลเสมาปูชนียกร</span></strong> ได้โดยตรงด้านล่างค่ะ
               </p>
               <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:18px;">
+                <a href="${pdfAnn.url}" target="_blank" rel="noopener" class="btn btn-primary">
+                  ${U.icon('download', 16)} เปิด/ดาวน์โหลด ประกาศสำนักงานฯ หลักเกณฑ์คัดเลือก ฉบับเต็ม (PDF 14 หน้า)
+                </a>
                 <a href="${pdfJR.url}" target="_blank" rel="noopener" class="btn btn-secondary">
                   ${U.icon('download', 16)} เปิด/ดาวน์โหลด หนังสือรับรองความประพฤติและการปลอดอบายมุข (PDF ทางการ)
                 </a>
@@ -416,6 +427,22 @@ window.PublicViews = (() => {
     });
 
     root.querySelector('#btnViewPastPS')?.addEventListener('click', openPastPhetSemaModal);
+  }
+
+  function patchHomeStats(root, appState) {
+    const stats = appState.bootstrap?.stats;
+    if (!stats || !root) return;
+    const tot = root.querySelector('[data-stat-total]');
+    if (tot) tot.textContent = (stats.totalApplications || 0).toLocaleString();
+    const sat = root.querySelector('[data-stat-sat]');
+    if (sat) sat.textContent = stats.avgSatisfaction ? `${stats.avgSatisfaction} / 5` : '-';
+    const satCnt = root.querySelector('[data-stat-satcount]');
+    if (satCnt) satCnt.textContent = (stats.surveyCount || 0).toLocaleString();
+    ['PS', 'RT', 'KN', 'PC', 'JR'].forEach(code => {
+      root.querySelectorAll(`[data-stat-award="${code}"]`).forEach(el => {
+        el.textContent = (stats.byAward?.[code] || 0).toLocaleString();
+      });
+    });
   }
 
   // ==========================================================================
@@ -522,9 +549,14 @@ window.PublicViews = (() => {
           <div class="panel">
             <div class="panel-head">
               <h2>${U.icon('award', 20)} 1. เลือกประเภทรางวัลที่ต้องการตรวจสอบสิทธิ์ (1 ท่านยื่นได้ 1 รางวัล)</h2>
-              <button type="button" class="btn btn-secondary btn-sm" id="btnOpenPastPSFromScreen">
-                ${U.icon('search', 15)} ดูรายชื่อเพชรเสมา 2568 (48 ราย)
-              </button>
+              <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                <a href="${U.getOfficialFormPdf('ANNOUNCEMENT').url}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">
+                  ${U.icon('fileText', 15)} อ่านประกาศหลักเกณฑ์ (PDF)
+                </a>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnOpenPastPSFromScreen">
+                  ${U.icon('search', 15)} ดูรายชื่อเพชรเสมา 2568 (48 ราย)
+                </button>
+              </div>
             </div>
 
             <div class="award-picker" role="tablist" aria-label="เลือกประเภทรางวัล">
@@ -798,7 +830,10 @@ window.PublicViews = (() => {
       }
       return res;
     };
-    root.querySelectorAll('[data-thai-date="sc_startDate"]').forEach(s => s.addEventListener('change', updateScTenure));
+    root.querySelectorAll('[data-thai-date="sc_startDate"]').forEach(s => {
+      s.addEventListener('change', updateScTenure);
+      s.addEventListener('input', updateScTenure);
+    });
     updateScTenure();
 
     // Submit Pre-Screening Gate
@@ -865,17 +900,36 @@ window.PublicViews = (() => {
           return `<button type="button" class="btn btn-secondary btn-sm" data-switch-alt="${code}">สลับไปยื่น "${esc(a.shortName)}"</button>`;
         }).join('');
 
+        const ex = res.existingApp;
+        const isNeedsSupp = ex && ex.status === 'ขอเอกสารเพิ่มเติม';
+        const existingActionHtml = ex ? `
+          <div style="padding-left:32px; margin-top:4px;">
+            ${isNeedsSupp ? `
+              <div style="font-size:0.9rem; font-weight:700; color:var(--purple-950); margin-bottom:6px;">
+                ใบสมัครเดิมของท่าน (${esc(ex.appCode)}) อยู่ในสถานะ “เจ้าหน้าที่ขอเอกสารเพิ่มเติม” — ท่านสามารถอัปโหลดเอกสารที่ขาดเพิ่มได้ทันทีโดยไม่ต้องยื่นใบสมัครใหม่:
+              </div>
+              ${ex.staffNote ? `<div style="font-size:0.85rem; color:var(--ink-secondary); margin-bottom:8px;">หมายเหตุเจ้าหน้าที่: ${esc(ex.staffNote)}</div>` : ''}
+            ` : `
+              <div style="font-size:0.86rem; font-weight:700; margin-bottom:6px;">หากเจ้าหน้าที่แจ้งขอเอกสารเพิ่มเติม หรือต้องการติดตามสถานะใบสมัครเดิม (${esc(ex.appCode)}):</div>
+            `}
+            <button type="button" class="btn ${isNeedsSupp ? 'btn-gold' : 'btn-primary'} btn-sm" id="btnGoSupplementFromScreen">
+              ${U.icon('upload', 15)} ${isNeedsSupp ? `คลิกที่นี่เพื่ออัปโหลดเอกสารเพิ่มเติม (${esc(ex.appCode)})` : `ตรวจสอบสถานะ / ส่งเอกสารเพิ่มเติม (${esc(ex.appCode)})`}
+            </button>
+          </div>
+        ` : '';
+
         host.innerHTML = `
-          <div class="notice err" style="flex-direction:column; gap:10px;">
+          <div class="notice ${isNeedsSupp ? 'gold' : 'err'}" style="flex-direction:column; gap:10px;">
             <div style="display:flex; gap:10px; align-items:flex-start;">
               ${U.icon('alertCircle', 22)}
               <div>
-                <strong>ไม่ผ่านการคัดกรองคุณสมบัติสำหรับ ${esc(award.name)}</strong>
+                <strong>${isNeedsSupp ? `พบใบสมัครเดิมรหัส ${esc(ex.appCode)} (สถานะ: ขอเอกสารเพิ่มเติม)` : `ไม่ผ่านการคัดกรองคุณสมบัติสำหรับ ${esc(award.name)}`}</strong>
                 <ul style="margin:6px 0 0; padding-left:18px;">
                   ${(res.reasons || []).map(r => `<li>${esc(r)}</li>`).join('')}
                 </ul>
               </div>
             </div>
+            ${existingActionHtml}
             ${altBtns ? `
               <div style="padding-left:32px;">
                 <div style="font-size:0.86rem; font-weight:700; margin-bottom:6px;">รางวัลประเภทอื่นที่ท่านมีคุณสมบัติและสามารถเลือกยื่นแทนได้:</div>
@@ -885,6 +939,9 @@ window.PublicViews = (() => {
           </div>
         `;
 
+        host.querySelector('#btnGoSupplementFromScreen')?.addEventListener('click', () => {
+          window.App.navigate('status', { code: ex.appCode });
+        });
         host.querySelectorAll('[data-switch-alt]').forEach(b => {
           b.addEventListener('click', () => {
             applyState.screenedData = { prefix, firstName, lastName, citizenId, startDate };
@@ -892,7 +949,7 @@ window.PublicViews = (() => {
             renderPreScreeningGate(root, D.getAwardByCode(applyState.selectedAward), appState);
           });
         });
-        window.App.toast('คุณสมบัติไม่ตรงตามเงื่อนไขของรางวัลนี้ กรุณาตรวจสอบรายละเอียดแจ้งเตือน', 'err');
+        window.App.toast(isNeedsSupp ? 'กรุณากดปุ่มสีทองเพื่ออัปโหลดเอกสารเพิ่มเติมสำหรับรหัสเดิมได้เลยค่ะ' : 'คุณสมบัติไม่ตรงตามเงื่อนไขของรางวัลนี้ กรุณาตรวจสอบรายละเอียดแจ้งเตือน', isNeedsSupp ? 'info' : 'err');
         return;
       }
 
@@ -925,9 +982,9 @@ window.PublicViews = (() => {
     const pdfJR = U.getOfficialFormPdf('JR');
     const surveyQuestions = [
       { key: 'q1_ease', label: '1. ความสะดวกและเข้าใจง่ายของขั้นตอนการคัดกรองและการกรอกใบสมัคร' },
-      { key: 'q2_speed', label: '2. ความรวดเร็วในการโหลดหน้าเว็บและการใช้งานระบบ' },
-      { key: 'q3_clarity', label: '3. ความชัดเจนของหลักเกณฑ์ หมายเหตุ และการคำนวณอายุงานตามประกาศฯ' },
-      { key: 'q4_design', label: '4. ความสวยงาม ทันสมัย และความเหมาะสมของธีมสีวันครูจังหวัดอุบลราชธานี' },
+      { key: 'q2_speed', label: '2. ความรวดเร็วในการโหลดหน้าเว็บ ความเสถียร และการอัปโหลดไฟล์เอกสาร' },
+      { key: 'q3_clarity', label: '3. ความชัดเจนของหลักเกณฑ์ เงื่อนไข หมายเหตุ และการคำนวณอายุงานตามประกาศฯ' },
+      { key: 'q4_design', label: '4. ความชัดเจนของระบบตรวจสอบสถานะ การแจ้งเตือน และการติดตามผลการพิจารณา' },
       { key: 'q5_overall', label: '5. ความพึงพอใจโดยรวมต่อระบบการคัดเลือกรางวัลบุคลากรดีเด่น ประจำปี 2569' }
     ];
 
@@ -1016,8 +1073,9 @@ window.PublicViews = (() => {
                 <input type="tel" id="phone" maxlength="15" placeholder="08X-XXX-XXXX" required>
               </div>
               <div class="field">
-                <label for="email">อีเมล (ถ้ามี)</label>
-                <input type="email" id="email" placeholder="example@domain.go.th">
+                <label for="email">อีเมลที่ติดต่อได้ (สำหรับรับแจ้งเตือนอัตโนมัติ) <span class="req">*</span></label>
+                <input type="email" id="email" placeholder="example@gmail.com หรืออีเมลหน่วยงาน" required>
+                <span class="field-hint">ระบบจะส่งอีเมลแจ้งเตือนทันทีกรณีเจ้าหน้าที่ตรวจพบเอกสารไม่ครบหรือขอเอกสารเพิ่มเติม</span>
               </div>
               <div class="field">
                 <label for="agency">สังกัดหน่วยงานทางการศึกษาในจังหวัดอุบลราชธานี (16 หน่วยงาน) <span class="req">*</span></label>
@@ -1304,7 +1362,7 @@ window.PublicViews = (() => {
     const sc = applyState.screenedData;
     const getVal = id => (root.querySelector(`#${id}`)?.value || '').trim();
 
-    const requiredIds = ['phone', 'agency', 'schoolOrOrg', 'personnelType', 'subCategory', 'position', 'summaryHighlight'];
+    const requiredIds = ['phone', 'email', 'agency', 'schoolOrOrg', 'personnelType', 'subCategory', 'position', 'summaryHighlight'];
     if (award.code === 'PC') requiredIds.push('nominatorType', 'nominatorName', 'nominatorCitizenId', 'nominatorPosition', 'nominatorOrg', 'nominatorPhone');
     if (award.code === 'JR') requiredIds.push('supervisorName', 'supervisorPosition');
 
@@ -1314,6 +1372,12 @@ window.PublicViews = (() => {
         root.querySelector(`#${id}`)?.focus();
         return;
       }
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(getVal('email'))) {
+      window.App.toast('รูปแบบอีเมลไม่ถูกต้อง กรุณากรอกอีเมลที่ใช้งานได้จริงเพื่อรับการแจ้งเตือน', 'err');
+      root.querySelector('#email')?.focus();
+      return;
     }
 
     if (award.code === 'PC') {
@@ -1572,26 +1636,28 @@ window.PublicViews = (() => {
   }
 
   // ==========================================================================
-  // 3. หน้าตรวจสอบสถานะใบสมัคร (STATUS)
+  // 3. หน้าตรวจสอบสถานะใบสมัคร & ส่งเอกสารเพิ่มเติม (STATUS + SUPPLEMENT UPLOAD)
   // ==========================================================================
-  function renderStatus(root) {
+  function renderStatus(root, appState, params = {}) {
     clearCountdown();
+    const prefillCode = String(params.code || '').trim().toUpperCase();
+
     root.innerHTML = `
       <div class="page-band">
         <div class="container">
-          <h1>ตรวจสอบสถานะใบสมัคร</h1>
-          <p>กรอกรหัสใบสมัคร (เช่น UBN69-PS-0001) หรือเลขประจำตัวประชาชน 13 หลัก เพื่อติดตามขั้นตอนการตรวจสอบและผลการคัดเลือก</p>
+          <h1>ตรวจสอบสถานะใบสมัคร และส่งเอกสารเพิ่มเติม</h1>
+          <p>กรอกรหัสใบสมัคร (เช่น UBN69-PS-0001) หรือเลขประจำตัวประชาชน 13 หลัก เพื่อติดตามขั้นตอนการตรวจสอบและอัปโหลดเอกสารเพิ่มเติมกรณีเจ้าหน้าที่แจ้งขอ</p>
         </div>
       </div>
       <section class="page-section">
         <div class="container">
-          <div class="panel" style="max-width:780px; margin:0 auto;">
+          <div class="panel" style="max-width:820px; margin:0 auto;">
             <form id="statusSearchForm" class="filter-bar" style="margin-bottom:0;">
-              <input type="text" id="statusQueryInput" placeholder="กรอกรหัสใบสมัคร (เช่น UBN69-PS-0001) หรือเลขบัตรประชาชน 13 หลัก" required>
+              <input type="text" id="statusQueryInput" value="${esc(prefillCode)}" placeholder="กรอกรหัสใบสมัคร (เช่น UBN69-PS-0001) หรือเลขบัตรประชาชน 13 หลัก" required>
               <button type="submit" class="btn btn-primary">${U.icon('search', 17)} ตรวจสอบสถานะ</button>
             </form>
             <div style="margin-top:10px; font-size:0.83rem; color:var(--ink-muted);">
-              ${window.ApiClient.isDemoMode() ? 'รหัสตัวอย่างสำหรับทดลองค้นหา: <strong>UBN69-PS-0001</strong>, <strong>UBN69-RT-0001</strong>, <strong>UBN69-KN-0001</strong>, <strong>UBN69-PC-0001</strong>, <strong>UBN69-JR-0001</strong>' : 'ตรวจสอบได้ตลอด 24 ชั่วโมง'}
+              ${window.ApiClient.isDemoMode() ? 'รหัสตัวอย่างสำหรับทดลองค้นหา: <strong>UBN69-PS-0001</strong>, <strong>UBN69-RT-0001</strong>, <strong>UBN69-KN-0001</strong>, <strong>UBN69-PC-0001</strong>, <strong>UBN69-JR-0001</strong>' : 'ตรวจสอบสถานะและส่งเอกสารเพิ่มเติมได้ตลอด 24 ชั่วโมง (ก่อน 25 ธันวาคม 2569 เวลา 24.00 น.)'}
             </div>
             <div id="statusResultArea" style="margin-top:24px;"></div>
           </div>
@@ -1602,9 +1668,7 @@ window.PublicViews = (() => {
     const form = root.querySelector('#statusSearchForm');
     const resArea = root.querySelector('#statusResultArea');
 
-    form?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const q = root.querySelector('#statusQueryInput').value.trim();
+    const runLookup = async (q) => {
       if (!q) return;
       resArea.innerHTML = '<div class="loading-shell" style="padding:32px 0;"><div class="spinner"></div><p>กำลังค้นหาข้อมูล...</p></div>';
       const res = await window.ApiClient.call('checkStatus', { query: q }, 'GET');
@@ -1615,6 +1679,25 @@ window.PublicViews = (() => {
 
       const app = res.application;
       const meta = D.STATUS_META[app.status] || { cls: 'badge-muted', label: app.status };
+      const annex = Number(app.awardAnnex || D.getAwardByCode(app.awardCode).annex || 1);
+
+      // ช่องอัปโหลดเพิ่มเติมตามแนบท้ายประกาศ (รองรับครบทุกไฟล์รวมรูปถ่ายและ ก.พ.7)
+      const canSupp = app.status === 'ขอเอกสารเพิ่มเติม' && !U.isApplicationDeadlinePassed() && app.canUploadSupplement !== false;
+      const suppSlots = annex === 1
+        ? [
+            { key: 'kp7', label: 'สำเนา ก.พ.7 / ทะเบียนประวัติ / สมุดประจำตัวครู / สัญญาจ้าง หรือหนังสือรับรองการทำงาน (ข้อ 6.1 (1))', accept: '.pdf,.jpg,.jpeg,.png', highlight: !app.hasKp7 },
+            { key: 'evidence', label: 'เอกสารหลักฐานผลงานเพิ่มเติม/ฉบับรวมใหม่ (PDF 1 ไฟล์ — ข้อ 6.1 (2)–(4))', accept: '.pdf' },
+            { key: 'infographic', label: 'อินโฟกราฟิก (Infographic) 1 หน้า (กรณีแก้ไขใหม่)', accept: '.jpg,.jpeg,.png,.pdf' },
+            { key: 'photo', label: 'รูปถ่ายหน้าตรงผู้สมัคร (กรณีแก้ไข/เปลี่ยนรูปใหม่ — JPG/PNG)', accept: '.jpg,.jpeg,.png' },
+            { key: 'extra', label: 'เอกสารแนบเพิ่มเติมอื่นๆ (PDF / JPG / PNG)', accept: '.pdf,.jpg,.jpeg,.png' }
+          ]
+        : [
+            { key: 'certForm', label: annex === 3 ? 'หนังสือรับรองความประพฤติและการปลอดอบายมุข ลงนามผู้บังคับบัญชา (หน้า 13)' : 'แบบรับรองการเสนอชื่อ พร้อมสำเนาบัตร ปชช. ผู้เสนอชื่อ / สำเนารายงานการประชุม (หน้า 14)', accept: '.pdf,.jpg,.jpeg,.png', highlight: !app.hasCertForm },
+            { key: 'evidence', label: 'เอกสารหลักฐานหรือร่องรอยการปฏิบัติงานเพิ่มเติม (PDF 1 ไฟล์)', accept: '.pdf' },
+            { key: 'infographic', label: 'อินโฟกราฟิก (Infographic) 1 หน้า (กรณีแก้ไขใหม่)', accept: '.jpg,.jpeg,.png,.pdf' },
+            { key: 'photo', label: 'รูปถ่ายหน้าตรงผู้สมัคร (กรณีแก้ไข/เปลี่ยนรูปใหม่ — JPG/PNG)', accept: '.jpg,.jpeg,.png' },
+            { key: 'extra', label: 'เอกสารแนบเพิ่มเติมอื่นๆ (PDF / JPG / PNG)', accept: '.pdf,.jpg,.jpeg,.png' }
+          ];
 
       resArea.innerHTML = `
         <div style="border-top:1.5px solid var(--border-hairline); padding-top:20px;">
@@ -1634,10 +1717,12 @@ window.PublicViews = (() => {
                 <tr><th>ตำแหน่ง / สถานศึกษา</th><td>${esc(app.position)} • ${esc(app.schoolOrOrg)}</td></tr>
                 <tr><th>หน่วยงานต้นสังกัด</th><td>${esc(app.agency)}</td></tr>
                 <tr><th>อายุงาน (ถึง 25 ธ.ค. 2569)</th><td class="tabular">${esc(app.serviceText || '-')}</td></tr>
-                <tr><th>เอกสารแนบใน Google Drive</th><td>
-                  ${app.hasInfographic ? '<span class="badge badge-green">Infographic 1 หน้า ✓</span> ' : '<span class="badge badge-muted">ยังไม่พบ Infographic</span> '}
-                  ${app.hasEvidence ? '<span class="badge badge-green">ไฟล์หลักฐาน PDF ✓</span> ' : ''}
+                <tr><th>เอกสารแนบใน Google Drive</th><td style="display:flex; gap:6px; flex-wrap:wrap;">
+                  ${app.hasInfographic ? '<span class="badge badge-green">Infographic 1 หน้า ✓</span>' : '<span class="badge badge-muted">ยังไม่พบ Infographic</span>'}
+                  ${annex === 1 ? (app.hasKp7 ? '<span class="badge badge-green">สำเนา ก.พ.7 / รับรองการทำงาน ✓</span>' : '<span class="badge badge-red">ยังไม่พบ ก.พ.7 แยกช่อง</span>') : ''}
+                  ${app.hasEvidence ? '<span class="badge badge-green">ไฟล์หลักฐาน PDF ✓</span>' : ''}
                   ${app.hasCertForm ? '<span class="badge badge-green">แบบฟอร์มรับรอง ✓</span>' : ''}
+                  ${app.hasExtra ? '<span class="badge badge-green">เอกสารเพิ่มเติม ✓</span>' : ''}
                 </td></tr>
                 <tr><th>วันที่ยื่นใบสมัคร</th><td class="tabular">${U.formatThaiDateTime(app.createdAt)}</td></tr>
               </tbody>
@@ -1650,6 +1735,59 @@ window.PublicViews = (() => {
               <div><strong>หมายเหตุจากเจ้าหน้าที่ตรวจสอบเอกสาร:</strong> ${esc(app.staffNote)}</div>
             </div>
           ` : ''}
+
+          ${app.status === 'ขอเอกสารเพิ่มเติม' ? (
+            canSupp ? `
+              <div class="supplement-upload-card">
+                <div class="panel-head" style="margin-bottom:12px;">
+                  <h3 style="margin:0; color:var(--purple-950); display:flex; align-items:center; gap:8px;">
+                    ${U.icon('upload', 18)} อัปโหลดเอกสารเพิ่มเติมส่งเจ้าหน้าที่ตรวจสอบอีกครั้ง
+                  </h3>
+                  <span class="badge badge-amber">ส่งได้ถึง 25 ธ.ค. 2569 เวลา 24.00 น.</span>
+                </div>
+                <p style="margin:0 0 14px; font-size:0.88rem; color:var(--ink-secondary);">
+                  กรุณายืนยัน <strong>เลขประจำตัวประชาชน 13 หลัก</strong> ของผู้สมัคร แล้วเลือกไฟล์เอกสารที่ขาดอย่างน้อย 1 รายการ (ระบบจะบันทึกเข้าโฟลเดอร์ Google Drive เดิมของรหัส <strong>${esc(app.appCode)}</strong> และแจ้งเตือนเจ้าหน้าที่ทาง Telegram ทันที)
+                </p>
+                <form id="supplementUploadForm">
+                  <div class="form-grid" style="margin-bottom:14px;">
+                    <div class="field">
+                      <label for="suppCitizenId">ยืนยันเลขประจำตัวประชาชน 13 หลัก <span class="req">*</span></label>
+                      <input type="text" id="suppCitizenId" maxlength="17" inputmode="numeric" placeholder="X-XXXX-XXXXX-XX-X" required>
+                    </div>
+                    <div class="field">
+                      <label for="suppNote">ข้อความถึงเจ้าหน้าที่ (ถ้ามี)</label>
+                      <input type="text" id="suppNote" placeholder="เช่น แนบสำเนา ก.พ.7 รับรองสำเนาถูกต้องเพิ่มแล้วครับ">
+                    </div>
+                  </div>
+                  <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:14px;">
+                    ${suppSlots.map(sl => `
+                      <div class="upload-box ${sl.highlight ? 'highlight-missing' : ''}" style="padding:12px 14px;">
+                        <div class="upload-box-header" style="margin-bottom:6px;">
+                          <label for="suppFile_${sl.key}" style="font-weight:700; font-size:0.88rem; color:var(--purple-950); cursor:pointer;">${esc(sl.label)}</label>
+                          <span id="suppSt_${sl.key}" class="badge ${sl.highlight ? 'badge-red' : 'badge-muted'}">${sl.highlight ? 'แนะนำแนบช่องนี้' : 'เลือกเฉพาะรายการที่จะส่งเพิ่ม'}</span>
+                        </div>
+                        <input type="file" id="suppFile_${sl.key}" data-supp-key="${sl.key}" data-supp-label="${esc(sl.label)}" accept="${sl.accept}" style="font-family:var(--font-main); font-size:0.86rem;">
+                      </div>
+                    `).join('')}
+                  </div>
+                  <div id="suppProgressWrap" class="upload-progress hidden" style="margin-bottom:12px;">
+                    <strong id="suppProgText">กำลังอัปโหลดเอกสารเพิ่มเติม...</strong>
+                    <div class="progress-track"><div class="progress-fill" id="suppProgBar"></div></div>
+                  </div>
+                  <div style="display:flex; justify-content:flex-end;">
+                    <button type="submit" class="btn btn-gold" id="btnSubmitSupplement">
+                      ${U.icon('upload', 16)} อัปโหลดเอกสารเพิ่มเติมส่งเจ้าหน้าที่ตรวจสอบ
+                    </button>
+                  </div>
+                </form>
+              </div>
+            ` : `
+              <div class="notice err">
+                ${U.icon('lock', 18)}
+                <div>เลยกำหนดเวลาส่งเอกสารเพิ่มเติมแล้ว (สิ้นสุด 25 ธันวาคม 2569 เวลา 24.00 น.) กรุณาติดต่อสำนักงานศึกษาธิการจังหวัดอุบลราชธานีโดยตรง</div>
+              </div>
+            `
+          ) : ''}
 
           ${app.isWinnerPublished ? `
             <div class="notice ok">
@@ -1667,7 +1805,133 @@ window.PublicViews = (() => {
           ` : ''}
         </div>
       `;
+
+      // Bind Supplement Upload Form events
+      const suppCidEl = resArea.querySelector('#suppCitizenId');
+      suppCidEl?.addEventListener('input', () => { suppCidEl.value = U.formatCitizenId(suppCidEl.value); });
+
+      resArea.querySelectorAll('[data-supp-key]').forEach(inp => {
+        inp.addEventListener('change', () => {
+          const k = inp.getAttribute('data-supp-key');
+          const st = resArea.querySelector(`#suppSt_${k}`);
+          const f = inp.files?.[0];
+          if (!f) {
+            if (st) { st.className = 'badge badge-muted'; st.textContent = 'ยังไม่ได้เลือกไฟล์'; }
+            return;
+          }
+          const isPdf = f.type === 'application/pdf' || f.name.toLowerCase().endsWith('.pdf');
+          const isImg = f.type.startsWith('image/') || /\.(jpg|jpeg|png)$/i.test(f.name);
+          if (k === 'photo' && !isImg) {
+            window.App.toast('รูปถ่ายหน้าตรงต้องเป็นไฟล์ภาพ JPG หรือ PNG เท่านั้น', 'err');
+            inp.value = '';
+            return;
+          }
+          if (k === 'evidence' && !isPdf) {
+            window.App.toast('ไฟล์หลักฐานผลงานต้องเป็นไฟล์ PDF เท่านั้น', 'err');
+            inp.value = '';
+            return;
+          }
+          if (isPdf && f.size > window.APP_ENV.MAX_PDF_MB * 1024 * 1024) {
+            window.App.toast(`ไฟล์ PDF ใหญ่เกิน ${window.APP_ENV.MAX_PDF_MB} MB กรุณาย่อขนาดก่อนส่ง`, 'err');
+            inp.value = '';
+            return;
+          }
+          if (isImg && f.size > 15 * 1024 * 1024) {
+            window.App.toast('ไฟล์รูปภาพใหญ่เกิน 15 MB กรุณาเลือกไฟล์ที่ขนาดเล็กลง', 'err');
+            inp.value = '';
+            return;
+          }
+          if (st) { st.className = 'badge badge-green'; st.textContent = `พร้อมส่ง (${(f.size / 1048576).toFixed(2)} MB)`; }
+        });
+      });
+
+      resArea.querySelector('#supplementUploadForm')?.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const cid = (resArea.querySelector('#suppCitizenId')?.value || '').replace(/\D/g, '');
+        if (!U.isValidThaiId(cid)) {
+          window.App.toast('กรุณากรอกเลขประจำตัวประชาชน 13 หลักให้ถูกต้อง', 'err');
+          resArea.querySelector('#suppCitizenId')?.focus();
+          return;
+        }
+        const selected = [];
+        resArea.querySelectorAll('[data-supp-key]').forEach(inp => {
+          if (inp.files?.[0]) {
+            selected.push({
+              key: inp.getAttribute('data-supp-key'),
+              label: inp.getAttribute('data-supp-label'),
+              file: inp.files[0]
+            });
+          }
+        });
+        if (!selected.length) {
+          window.App.toast('กรุณาเลือกไฟล์เอกสารที่ต้องการส่งเพิ่มเติมอย่างน้อย 1 ไฟล์', 'err');
+          return;
+        }
+
+        const btn = resArea.querySelector('#btnSubmitSupplement');
+        const progWrap = resArea.querySelector('#suppProgressWrap');
+        const progBar = resArea.querySelector('#suppProgBar');
+        const progText = resArea.querySelector('#suppProgText');
+        btn.disabled = true;
+        progWrap.classList.remove('hidden');
+
+        try {
+          const uploadedLabels = [];
+          for (let i = 0; i < selected.length; i++) {
+            const item = selected[i];
+            const pct = Math.min(85, Math.round(((i + 0.5) / selected.length) * 85));
+            progBar.style.width = `${pct}%`;
+            progText.textContent = `กำลังอัปโหลดไฟล์ที่ ${i + 1}/${selected.length} (${item.file.name}) สู่ Google Drive...`;
+
+            const prep = await U.prepareFileForUpload(item.file, item.key);
+            const upRes = await window.ApiClient.call('uploadSupplementDocument', {
+              appCode: app.appCode,
+              citizenId: cid,
+              docType: item.key,
+              fileName: prep.fileName,
+              mimeType: prep.mimeType,
+              base64Data: prep.base64Data
+            });
+            if (!upRes.ok) throw new Error(upRes.error || 'อัปโหลดเอกสารไม่สำเร็จ');
+            uploadedLabels.push(item.label.split('(')[0].trim());
+          }
+
+          progBar.style.width = '95%';
+          progText.textContent = 'กำลังยืนยันการส่งเอกสารเพิ่มเติมและแจ้งเตือนเจ้าหน้าที่...';
+          const fin = await window.ApiClient.call('finalizeSupplementUpload', {
+            appCode: app.appCode,
+            citizenId: cid,
+            uploadedLabels,
+            applicantNote: (resArea.querySelector('#suppNote')?.value || '').trim()
+          });
+          if (!fin.ok) throw new Error(fin.error || 'บันทึกสถานะไม่สำเร็จ');
+
+          progBar.style.width = '100%';
+          window.App.toast('อัปโหลดเอกสารเพิ่มเติมเรียบร้อยแล้ว ระบบแจ้งเตือนเจ้าหน้าที่ให้ตรวจสอบอีกครั้งแล้วค่ะ', 'ok');
+          await runLookup(app.appCode);
+        } catch (err) {
+          window.App.toast(err.message, 'err');
+          btn.disabled = false;
+          progText.textContent = 'เกิดข้อผิดพลาด: ' + err.message;
+        }
+      });
+
+      if (canSupp && prefillCode) {
+        setTimeout(() => {
+          resArea.querySelector('.supplement-upload-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 120);
+      }
+    };
+
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      await runLookup(root.querySelector('#statusQueryInput').value.trim());
     });
+
+    // หากเปิดมาจากลิงก์ตรงในอีเมลแจ้งเตือน (#status?code=UBN69-...) ให้ค้นหาอัตโนมัติทันที!
+    if (prefillCode) {
+      runLookup(prefillCode);
+    }
   }
 
   // ==========================================================================
@@ -2165,9 +2429,9 @@ window.PublicViews = (() => {
     clearCountdown();
     const questions = [
       { key: 'q1_ease', label: '1. ความสะดวกและเข้าใจง่ายของขั้นตอนการคัดกรองและการกรอกใบสมัคร' },
-      { key: 'q2_speed', label: '2. ความรวดเร็วในการโหลดหน้าเว็บและการอัปโหลดไฟล์เอกสาร (ความเสถียร)' },
-      { key: 'q3_clarity', label: '3. ความชัดเจนของหลักเกณฑ์ หมายเหตุ และการคำนวณอายุงานตามประกาศฯ' },
-      { key: 'q4_design', label: '4. ความสวยงาม ทันสมัย ความเป็นระเบียบ และความเหมาะสมของธีมสีวันครูจังหวัดอุบลราชธานี' },
+      { key: 'q2_speed', label: '2. ความรวดเร็วในการโหลดหน้าเว็บ ความเสถียร และการอัปโหลดไฟล์เอกสาร' },
+      { key: 'q3_clarity', label: '3. ความชัดเจนของหลักเกณฑ์ เงื่อนไข หมายเหตุ และการคำนวณอายุงานตามประกาศฯ' },
+      { key: 'q4_design', label: '4. ความชัดเจนของระบบตรวจสอบสถานะ การแจ้งเตือน และการติดตามผลการพิจารณา' },
       { key: 'q5_overall', label: '5. ความพึงพอใจโดยรวมต่อระบบการคัดเลือกรางวัลบุคลากรดีเด่น ประจำปี 2569' }
     ];
     const scores = { q1_ease: 5, q2_speed: 5, q3_clarity: 5, q4_design: 5, q5_overall: 5 };
@@ -2275,6 +2539,7 @@ window.PublicViews = (() => {
 
   return {
     renderHome,
+    patchHomeStats,
     renderApply,
     renderStatus,
     renderResults,

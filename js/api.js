@@ -444,7 +444,16 @@ window.ApiClient = (() => {
           agency: found.agency, serviceText: found.serviceText, createdAt: found.createdAt,
           status: publicStatus,
           staffNote: (found.status === 'ขอเอกสารเพิ่มเติม' || found.status === 'ไม่ผ่านคุณสมบัติ') ? found.staffNote : '',
-          hasInfographic: !!found.infographicFileId, hasEvidence: !!found.evidenceFileId, hasCertForm: !!found.certFormFileId,
+          hasInfographic: !!found.infographicFileId,
+          hasKp7: !!found.kp7FileId,
+          hasEvidence: !!found.evidenceFileId,
+          hasCertForm: !!found.certFormFileId,
+          hasExtra: !!found.extraFileId,
+          awardAnnex: window.AWARD_DATA.getAwardByCode(found.awardCode).annex,
+          canUploadSupplement: found.status === 'ขอเอกสารเพิ่มเติม' && !window.Utils.isApplicationDeadlinePassed(),
+          deadlinePassed: window.Utils.isApplicationDeadlinePassed(),
+          lastApplicantNotifAt: found.lastApplicantNotifAt || '',
+          staffChecklistJson: found.staffChecklistJson || '',
           isWinnerPublished: isPub && found.status === 'ผ่านการคัดเลือก',
           confirmationOpen: db.settings.confirmationOpen === 'TRUE',
           confirmed: !!conf,
@@ -509,7 +518,12 @@ window.ApiClient = (() => {
         eligible: reasons.length === 0,
         reasons,
         pastPhetSemaHit: pastHit || null,
-        existingApp: existingApp ? { appCode: existingApp.appCode, awardName: existingApp.awardName } : null,
+        existingApp: existingApp ? {
+          appCode: existingApp.appCode,
+          awardName: existingApp.awardName,
+          status: existingApp.status,
+          staffNote: existingApp.status === 'ขอเอกสารเพิ่มเติม' ? (existingApp.staffNote || '') : ''
+        } : null,
         tenure,
         eligibleAlternatives
       };
@@ -599,6 +613,7 @@ window.ApiClient = (() => {
       const map = {
         photo: ['photoFileId', 'photoUrl'],
         infographic: ['infographicFileId', 'infographicUrl'],
+        kp7: ['kp7FileId', 'kp7Url'],
         evidence: ['evidenceFileId', 'evidenceUrl'],
         certForm: ['certFormFileId', 'certFormUrl'],
         extra: ['extraFileId', 'extraUrl']
@@ -624,6 +639,47 @@ window.ApiClient = (() => {
       addLog(db, app.appCode, 'applicant', 'FINALIZE_APPLICATION', app.appCode, 'ส่งใบสมัครและอัปโหลดไฟล์ครบถ้วน');
       saveDb(db);
       return { ok: true, appCode: app.appCode, awardName: app.awardName, fullName: app.fullName, serviceText: app.serviceText, createdAt: app.createdAt, status: app.status };
+    }
+
+    if (action === 'uploadSupplementDocument') {
+      if (window.Utils.isApplicationDeadlinePassed()) {
+        return { ok: false, error: 'เลยกำหนดส่งเอกสารแล้ว (สิ้นสุดเวลา 24.00 น. ของวันศุกร์ที่ 25 ธันวาคม 2569)' };
+      }
+      const code = String(data.appCode || '').trim().toUpperCase();
+      const cid = String(data.citizenId || '').replace(/\D/g, '');
+      const app = db.applications.find(a => a.appCode === code && a.citizenId === cid);
+      if (!app) return { ok: false, error: 'ไม่พบใบสมัครหรือเลขประจำตัวประชาชน 13 หลักไม่ตรงกัน' };
+      if (app.status !== 'ขอเอกสารเพิ่มเติม') return { ok: false, error: 'ใบสมัครนี้ไม่ได้อยู่ในสถานะขอเอกสารเพิ่มเติม' };
+      const map = {
+        photo: ['photoFileId', 'photoUrl'],
+        kp7: ['kp7FileId', 'kp7Url'],
+        evidence: ['evidenceFileId', 'evidenceUrl'],
+        certForm: ['certFormFileId', 'certFormUrl'],
+        infographic: ['infographicFileId', 'infographicUrl'],
+        extra: ['extraFileId', 'extraUrl']
+      };
+      const cols = map[data.docType];
+      if (!cols) return { ok: false, error: 'ประเภทไฟล์ไม่ถูกต้อง' };
+      app[cols[0]] = 'DEMO_SUPP_' + Date.now();
+      app[cols[1]] = data.mimeType && data.mimeType.startsWith('image/') ? 'assets/banner-bg.jpg' : '#demo-pdf';
+      app.updatedAt = nowStr();
+      saveDb(db);
+      return { ok: true, appCode: app.appCode, docType: data.docType, fileName: data.fileName };
+    }
+
+    if (action === 'finalizeSupplementUpload') {
+      const code = String(data.appCode || '').trim().toUpperCase();
+      const cid = String(data.citizenId || '').replace(/\D/g, '');
+      const app = db.applications.find(a => a.appCode === code && a.citizenId === cid);
+      if (!app) return { ok: false, error: 'ไม่พบใบสมัครหรือเลขประจำตัวประชาชนไม่ถูกต้อง' };
+      const now = nowStr();
+      const docSummary = (data.uploadedLabels || []).join(', ') || 'เอกสารเพิ่มเติม';
+      app.status = 'รอเจ้าหน้าที่ตรวจสอบ';
+      app.staffNote = `${app.staffNote ? app.staffNote + ' | ' : ''}[ผู้สมัครส่งเพิ่มเติมเมื่อ ${now}: ${docSummary}${data.applicantNote ? ' — ' + data.applicantNote : ''}]`;
+      app.updatedAt = now;
+      addLog(db, app.appCode, 'applicant', 'UPLOAD_SUPPLEMENT', app.appCode, `ผู้สมัครส่งเอกสารเพิ่มเติม: ${docSummary}`);
+      saveDb(db);
+      return { ok: true, appCode: app.appCode, status: app.status, docSummary };
     }
 
     if (action === 'verifyWinnerForConfirmation') {
@@ -762,7 +818,8 @@ window.ApiClient = (() => {
       });
       const res = {
         ok: true, user, settings: db.settings, applications: enriched,
-        confirmations: (user.role === 'admin' || user.role === 'staff') ? db.confirmations : []
+        confirmations: (user.role === 'admin' || user.role === 'staff') ? db.confirmations : [],
+        emailQuotaRemaining: (user.role === 'admin' || user.role === 'staff') ? 98 : -1
       };
       if (user.role === 'admin') {
         res.users = db.users.map(sanitizeUser);
@@ -799,11 +856,30 @@ window.ApiClient = (() => {
       app.status = data.decision;
       app.staffReviewer = `${user.fullName} (${user.username})`;
       app.staffNote = data.note || '';
+      if (data.checklist) app.staffChecklistJson = JSON.stringify(data.checklist);
       app.staffReviewedAt = nowStr();
       app.updatedAt = nowStr();
+      const shouldEmail = data.decision === 'ขอเอกสารเพิ่มเติม' || data.decision === 'ไม่ผ่านคุณสมบัติ';
+      const hasEmail = !!(app.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(app.email));
+      const emailNotification = {
+        attempted: shouldEmail,
+        sent: shouldEmail && hasEmail,
+        email: app.email || '',
+        reason: shouldEmail && !hasEmail ? 'ผู้สมัครรายนี้ไม่ได้ระบุอีเมลไว้ในใบสมัคร' : '',
+        remainingQuota: 97
+      };
+      if (emailNotification.sent) app.lastApplicantNotifAt = `${nowStr()} (Email: ${app.email})`;
       addLog(db, user.username, user.role, 'STAFF_REVIEW', app.appCode, `${data.decision} ${data.note || ''}`);
       saveDb(db);
-      return { ok: true, appCode: app.appCode, status: app.status };
+      return {
+        ok: true,
+        appCode: app.appCode,
+        status: app.status,
+        staffReviewer: app.staffReviewer,
+        staffReviewedAt: app.staffReviewedAt,
+        lastApplicantNotifAt: app.lastApplicantNotifAt || '',
+        emailNotification
+      };
     }
 
     if (action === 'pollNotifications') {

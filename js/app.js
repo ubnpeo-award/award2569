@@ -37,13 +37,52 @@ window.App = (() => {
     }
   }
 
-  async function refreshBootstrap() {
+  const BOOT_CACHE_KEY = 'ubn_award2569_boot_cache_v1';
+
+  function loadCachedBootstrap() {
+    try {
+      const raw = localStorage.getItem(BOOT_CACHE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.ok && parsed.settings && parsed.stats) return parsed;
+      }
+    } catch (e) {}
+    const deadlinePassed = window.Utils.isApplicationDeadlinePassed();
+    const dateUnlocked = window.Utils.isAnnouncementDateReached();
+    return {
+      ok: true,
+      _isPlaceholder: true,
+      settings: {
+        applicationOpen: !deadlinePassed,
+        deadlinePassed,
+        applicationDeadline: window.APP_ENV.CUTOFF_DATE || '2026-12-25',
+        announcementPublished: false,
+        announcementDateUnlocked: dateUnlocked,
+        announcementDateText: 'วันอังคารที่ 29 ธันวาคม 2569',
+        ceremonyDateText: window.APP_ENV.EVENT_DATE,
+        confirmationOpen: false,
+        plaqueOrderOpen: false,
+        contactPhone: 'สำนักงานศึกษาธิการจังหวัดอุบลราชธานี โทร. 045-244-590'
+      },
+      stats: { totalApplications: 0, byAward: { PS: 0, RT: 0, KN: 0, PC: 0, JR: 0 }, byStatus: {}, surveyCount: 0, avgSatisfaction: 0 }
+    };
+  }
+
+  async function refreshBootstrap(updateLiveHome = false) {
     const res = await window.ApiClient.call('getPublicBootstrap', {}, 'GET');
     if (res && res.ok) {
       state.bootstrap = res;
+      try { localStorage.setItem(BOOT_CACHE_KEY, JSON.stringify(res)); } catch (e) {}
       const phoneEl = document.getElementById('footerContactPhone');
       if (phoneEl && res.settings?.contactPhone) {
         phoneEl.textContent = res.settings.contactPhone;
+      }
+      // อัปเดตตัวเลขสถิติหน้าหลักแบบนุ่มนวลโดยไม่ทำให้หน้ากระตุกหรือล้างข้อมูลที่กำลังกรอก
+      if (updateLiveHome && state.route === 'home') {
+        const root = document.getElementById('appRoot');
+        if (root && window.PublicViews.patchHomeStats) {
+          window.PublicViews.patchHomeStats(root, state);
+        }
       }
     }
   }
@@ -195,7 +234,7 @@ window.App = (() => {
     if (!root) return;
 
     if (!state.bootstrap) {
-      await refreshBootstrap();
+      state.bootstrap = loadCachedBootstrap();
     }
 
     window.scrollTo({ top: 0, behavior: 'instant' });
@@ -208,7 +247,7 @@ window.App = (() => {
         window.PublicViews.renderApply(root, state, params);
         break;
       case 'status':
-        window.PublicViews.renderStatus(root, state);
+        window.PublicViews.renderStatus(root, state, params);
         break;
       case 'results':
         await window.PublicViews.renderResults(root, state);
@@ -308,8 +347,10 @@ window.App = (() => {
     window.addEventListener('hashchange', renderRoute);
 
     updateNavAuth();
-    await refreshBootstrap();
+    // แสดงหน้าเว็บทันที (<50ms) ด้วยข้อมูลแคช แล้วค่อยอัปเดตตัวเลขล่าสุดจาก Google Sheet เบื้องหลังแบบไม่ค้างหน้าจอ!
+    state.bootstrap = loadCachedBootstrap();
     await renderRoute();
+    refreshBootstrap(true);
   }
 
   document.addEventListener('DOMContentLoaded', init);

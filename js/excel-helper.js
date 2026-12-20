@@ -8,13 +8,33 @@ window.ExcelHelper = (() => {
   const D = window.AWARD_DATA;
   const U = window.Utils;
 
+  // โหลด SheetJS (xlsx.full.min.js) แบบ Lazy-Load เฉพาะเมื่อกรรมการกดใช้งาน Excel เท่านั้น เพื่อไม่ให้หน้าเว็บหลักโหลดช้า!
+  let xlsxPromise = null;
+  function ensureXlsxLoaded() {
+    if (typeof window.XLSX !== 'undefined') return Promise.resolve(window.XLSX);
+    if (xlsxPromise) return xlsxPromise;
+    xlsxPromise = new Promise((resolve) => {
+      const s = document.createElement('script');
+      s.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+      s.onload = () => resolve(window.XLSX || null);
+      s.onerror = () => resolve(null);
+      document.head.appendChild(s);
+    });
+    return xlsxPromise;
+  }
+
   /**
    * ส่งออกเฉพาะรายใหม่ที่กรรมการท่านนี้ยังไม่เคยประเมิน (!app.myEvaluation)
    */
-  function downloadPendingTemplate(pendingApps, user, format = 'xlsx', passThreshold = 80) {
+  async function downloadPendingTemplate(pendingApps, user, format = 'xlsx', passThreshold = 80) {
     if (!pendingApps.length) {
       window.App.toast('ไม่มีผู้สมัครรายใหม่ที่รอการประเมินในขณะนี้ (ท่านประเมินครบทุกรายแล้ว)', 'info');
       return;
+    }
+
+    if (format === 'xlsx' && typeof window.XLSX === 'undefined') {
+      window.App.toast('กำลังเตรียมเครื่องมือสร้างไฟล์ Excel (.xlsx)...', 'info');
+      await ensureXlsxLoaded();
     }
 
     const annex1Apps = pendingApps.filter(a => D.getAwardByCode(a.awardCode).annex === 1);
@@ -134,7 +154,11 @@ window.ExcelHelper = (() => {
     const ext = file.name.toLowerCase().split('.').pop();
     let rawRows = [];
 
-    if ((ext === 'xlsx' || ext === 'xls') && typeof window.XLSX !== 'undefined') {
+    if (ext === 'xlsx' || ext === 'xls') {
+      if (typeof window.XLSX === 'undefined') await ensureXlsxLoaded();
+      if (typeof window.XLSX === 'undefined') {
+        throw new Error('ไม่สามารถโหลดตัวอ่านไฟล์ Excel ได้ กรุณาบันทึกเป็น .csv แล้วอัปโหลดแทน');
+      }
       const buf = await file.arrayBuffer();
       const wb = window.XLSX.read(buf, { type: 'array' });
       wb.SheetNames.forEach(sheetName => {

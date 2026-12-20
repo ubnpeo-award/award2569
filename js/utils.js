@@ -85,6 +85,13 @@ window.Utils = {
   },
 
   getOfficialFormPdf(type) {
+    if (type === 'ANNOUNCEMENT') {
+      return {
+        url: 'forms/announcement-2569.pdf',
+        downloadName: 'ประกาศสำนักงานศึกษาธิการจังหวัดอุบลราชธานี_รางวัลบุคลากรดีเด่น_2569.pdf',
+        title: 'ประกาศสำนักงานศึกษาธิการจังหวัดอุบลราชธานี เรื่อง การคัดเลือกรางวัลบุคลากรดีเด่น ประจำปี 2569 (ฉบับลงนาม 14 หน้า)'
+      };
+    }
     if (type === 'JR') {
       return {
         url: 'forms/form-jariyakorn.pdf',
