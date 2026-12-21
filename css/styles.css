@@ -2246,6 +2246,11 @@ a {
   border-radius: 99px;
 }
 
+.notif-item-supp {
+  background: #F5F3FF;
+  border-left: 3.5px solid var(--info-ink);
+}
+
 @media (max-width: 680px) {
   .stf-chk-row {
     grid-template-columns: 1fr;

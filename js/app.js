@@ -10,6 +10,7 @@ window.App = (() => {
     notifSoundOn: true,
     notifLastCount: null,
     notifLastCode: '',
+    notifLastAlertKey: '',
     notifData: null
   };
 
@@ -124,9 +125,11 @@ window.App = (() => {
 
     const prevCount = state.notifLastCount;
     const prevCode = state.notifLastCode;
+    const prevAlertKey = state.notifLastAlertKey;
     state.notifData = r;
     state.notifLastCount = r.totalCount;
     state.notifLastCode = r.latestAppCode;
+    state.notifLastAlertKey = r.latestAlertKey || '';
 
     const badge = document.getElementById('notifBadge');
     if (badge) {
@@ -138,12 +141,21 @@ window.App = (() => {
       }
     }
 
-    // หากตรวจพบใบสมัครใหม่เข้ามาระหว่างเปิดระบบค้างไว้ -> เล่นเสียงเตือน + เด้ง Toast เรียลไทม์!
-    if (!isInitial && prevCount !== null && (r.totalCount > prevCount || (r.latestAppCode && r.latestAppCode !== prevCode))) {
-      const latest = r.recent && r.recent[0];
+    // แจ้งเตือนเรียลไทม์ทั้งกรณี "ยื่นใบสมัครใหม่" และ "ผู้สมัครส่งเอกสารเพิ่มเติมเข้ามาตรวจสอบซ้ำ"!
+    const hasNewAlert = !isInitial && prevCount !== null && (
+      r.totalCount > prevCount ||
+      (r.latestAlertKey && r.latestAlertKey !== prevAlertKey) ||
+      (!r.latestAlertKey && r.latestAppCode && r.latestAppCode !== prevCode)
+    );
+    if (hasNewAlert) {
+      const latest = (r.recent || []).find(x => x.eventType === 'supplement_uploaded' || x.eventType === 'new_application') || (r.recent && r.recent[0]);
       if (state.notifSoundOn) window.Utils.playNotificationChime();
       if (latest) {
-        toast(`มีใบสมัครใหม่เข้าสู่ระบบ! ${latest.appCode} — ${latest.fullName} (${latest.awardName})`, 'ok');
+        if (latest.eventType === 'supplement_uploaded') {
+          toast(`ผู้สมัครส่งเอกสารเพิ่มเติมแล้ว! ${latest.appCode} — ${latest.fullName} (${latest.eventDetail || 'กรุณาตรวจสอบซ้ำ'})`, 'ok');
+        } else {
+          toast(`มีใบสมัครใหม่เข้าสู่ระบบ! ${latest.appCode} — ${latest.fullName} (${latest.awardName})`, 'ok');
+        }
       }
     }
 
@@ -156,29 +168,41 @@ window.App = (() => {
   function renderNotifDrawer() {
     const drawer = document.getElementById('notifDrawer');
     if (!drawer) return;
-    const data = state.notifData || { pendingCount: 0, recent: [] };
+    const data = state.notifData || { pendingCount: 0, supplementPendingCount: 0, recent: [] };
     const U = window.Utils;
     const esc = U.escapeHtml;
+    const suppCount = Number(data.supplementPendingCount || 0);
 
     drawer.innerHTML = `
       <div class="notif-drawer-head">
-        <span>แจ้งเตือนใบสมัครล่าสุด (รอตรวจ ${data.pendingCount || 0})</span>
+        <span>แจ้งเตือนล่าสุด (รอตรวจ ${data.pendingCount || 0}${suppCount > 0 ? ` • ส่งเพิ่ม ${suppCount}` : ''})</span>
         <button type="button" class="btn-link-light" id="btnToggleNotifSound" style="font-size:0.74rem; padding:2px 8px;">
           ${state.notifSoundOn ? 'เสียงเตือน: เปิด' : 'เสียงเตือน: ปิด'}
         </button>
       </div>
       <div class="notif-drawer-list">
-        ${(data.recent && data.recent.length) ? data.recent.map(item => `
-          <div class="notif-item" data-jump-portal>
-            <div style="display:flex; justify-content:space-between; gap:8px; align-items:center;">
-              <span class="code-chip">${esc(item.appCode)}</span>
-              <span class="badge ${item.status === 'รอเจ้าหน้าที่ตรวจสอบ' ? 'badge-amber' : 'badge-muted'}">${esc(item.status)}</span>
+        ${(data.recent && data.recent.length) ? data.recent.map(item => {
+          const isSupp = item.eventType === 'supplement_uploaded' || item.isSupplementResubmitted;
+          const isNew = item.eventType === 'new_application' || (!isSupp && item.status === 'รอเจ้าหน้าที่ตรวจสอบ');
+          const badgeHtml = isSupp
+            ? '<span class="badge badge-indigo">ส่งเอกสารเพิ่มเติมแล้ว • รอตรวจซ้ำ</span>'
+            : (isNew
+                ? '<span class="badge badge-amber">ยื่นใหม่ • รอตรวจ</span>'
+                : `<span class="badge ${item.status === 'ขอเอกสารเพิ่มเติม' ? 'badge-orange' : 'badge-muted'}">${esc(item.status)}</span>`);
+          const timePrefix = isSupp ? 'ส่งเพิ่มเติมเมื่อ ' : (isNew ? 'ยื่นเมื่อ ' : 'อัปเดตเมื่อ ');
+          return `
+            <div class="notif-item ${isSupp ? 'notif-item-supp' : ''}" data-notif-code="${esc(item.appCode)}">
+              <div style="display:flex; justify-content:space-between; gap:6px; align-items:center; flex-wrap:wrap;">
+                <span class="code-chip">${esc(item.appCode)}</span>
+                ${badgeHtml}
+              </div>
+              <div style="font-weight:700; font-size:0.88rem; color:var(--purple-950); margin-top:4px;">${esc(item.fullName)}</div>
+              <div style="font-size:0.79rem; color:var(--ink-muted);">${esc(item.awardName)} • ${esc(item.schoolOrOrg)}</div>
+              ${isSupp && item.eventDetail ? `<div style="font-size:0.77rem; color:var(--info-ink); margin-top:3px; font-weight:600;">เอกสารที่ส่งเพิ่ม: ${esc(item.eventDetail)}</div>` : ''}
+              <div class="tabular" style="font-size:0.75rem; color:var(--ink-muted); margin-top:2px;">${timePrefix}${U.formatThaiDateTime(item.eventTime || item.createdAt)}</div>
             </div>
-            <div style="font-weight:700; font-size:0.88rem; color:var(--purple-950); margin-top:4px;">${esc(item.fullName)}</div>
-            <div style="font-size:0.79rem; color:var(--ink-muted);">${esc(item.awardName)} • ${esc(item.schoolOrOrg)}</div>
-            <div class="tabular" style="font-size:0.75rem; color:var(--ink-muted); margin-top:2px;">${U.formatThaiDateTime(item.createdAt)}</div>
-          </div>
-        `).join('') : '<div style="padding:24px; text-align:center; color:var(--ink-muted); font-size:0.86rem;">ยังไม่มีรายการแจ้งเตือน</div>'}
+          `;
+        }).join('') : '<div style="padding:24px; text-align:center; color:var(--ink-muted); font-size:0.86rem;">ยังไม่มีรายการแจ้งเตือน</div>'}
       </div>
       <div style="padding:10px 14px; background:var(--bg-ground); border-top:1px solid var(--border-hairline); text-align:center;">
         <button type="button" class="btn btn-primary btn-sm" id="btnGoPortalFromNotif" style="width:100%;">เปิดหน้าตรวจสอบใบสมัครทั้งหมด</button>
@@ -192,12 +216,17 @@ window.App = (() => {
       renderNotifDrawer();
     });
 
-    const jump = () => {
+    drawer.querySelector('#btnGoPortalFromNotif')?.addEventListener('click', () => {
       drawer.classList.add('hidden');
-      navigate('portal');
-    };
-    drawer.querySelector('#btnGoPortalFromNotif')?.addEventListener('click', jump);
-    drawer.querySelectorAll('[data-jump-portal]').forEach(el => el.addEventListener('click', jump));
+      navigate('portal', { tab: 'staff' });
+    });
+    drawer.querySelectorAll('[data-notif-code]').forEach(el => {
+      el.addEventListener('click', () => {
+        const code = el.getAttribute('data-notif-code');
+        drawer.classList.add('hidden');
+        navigate('portal', { tab: 'staff', code });
+      });
+    });
   }
 
   function updateNavAuth() {
@@ -279,11 +308,19 @@ window.App = (() => {
     }, 4500);
   }
 
-  function openModal(html) {
+  let modalOnClose = null;
+
+  function openModal(html, onClose = null) {
+    if (typeof modalOnClose === 'function') {
+      const prev = modalOnClose;
+      modalOnClose = null;
+      try { prev(); } catch (e) {}
+    }
     const backdrop = document.getElementById('modalBackdrop');
     const panel = document.getElementById('modalPanel');
     if (!backdrop || !panel) return;
     panel.innerHTML = html;
+    modalOnClose = typeof onClose === 'function' ? onClose : null;
     backdrop.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
   }
@@ -293,6 +330,11 @@ window.App = (() => {
     if (!backdrop) return;
     backdrop.classList.add('hidden');
     document.body.style.overflow = '';
+    if (typeof modalOnClose === 'function') {
+      const cb = modalOnClose;
+      modalOnClose = null;
+      try { cb(); } catch (e) {}
+    }
   }
 
   async function init() {

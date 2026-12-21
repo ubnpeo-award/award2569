@@ -209,6 +209,18 @@ window.PortalViews = (() => {
       return;
     }
 
+    // หากเปิดมาจากกระดิ่งแจ้งเตือน (#portal?tab=staff&code=UBN69-...) ให้สลับไปแท็บเจ้าหน้าที่และกรองรหัสนั้นทันที!
+    const routeParams = (opts && opts.params) ? opts.params : {};
+    if (routeParams.tab) {
+      portalState.activeTab = routeParams.tab;
+    }
+    if (routeParams.code) {
+      portalState.activeTab = 'staff';
+      portalState.staffSubMode = 'list';
+      portalState.staffFilters = { search: routeParams.code, award: 'ALL', status: 'ALL', reviewer: 'ALL' };
+      portalState.pages.staff = 1;
+    }
+
     const forceNetwork = !!(opts && opts.forceNetwork);
     const cached = !forceNetwork ? readPortalCache(storedUser.username) : null;
 
@@ -912,10 +924,25 @@ window.PortalViews = (() => {
     return { activeApps, rows, unreviewedApps, reviewedCount, pendingCount, needMoreCount, passedCount };
   }
 
+  function getLatestSupplementInfo(a) {
+    if (!a || a.status !== 'รอเจ้าหน้าที่ตรวจสอบ') return null;
+    const text = String(a.staffNote || '');
+    const re = /\[ผู้สมัครส่งเพิ่มเติมเมื่อ\s+(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}):\s*([^\]]+)\]/g;
+    let m, last = null;
+    while ((m = re.exec(text)) !== null) {
+      last = { time: m[1].trim(), detail: m[2].trim() };
+    }
+    if (!last) return null;
+    const revAt = String(a.staffReviewedAt || '').trim();
+    if (revAt && last.time < revAt) return null;
+    return last;
+  }
+
   function renderStaffReviewTab(host, root) {
     const { applications } = portalState.data;
     const stats = computeStaffStats(applications);
     const reviewers = stats.rows.map(r => r.reviewer);
+    const suppResubmitCount = stats.activeApps.filter(a => !!getLatestSupplementInfo(a)).length;
 
     host.innerHTML = `
       <div class="panel">
@@ -968,6 +995,7 @@ window.PortalViews = (() => {
         </select>
         <select id="stStatus">
           <option value="ALL" ${sf.status === 'ALL' ? 'selected' : ''}>ทุกสถานะ</option>
+          <option value="__SUPP_RESUBMIT__" ${sf.status === '__SUPP_RESUBMIT__' ? 'selected' : ''}>ส่งเอกสารเพิ่มเติมแล้ว — รอตรวจซ้ำ (${suppResubmitCount})</option>
           <option value="รอเจ้าหน้าที่ตรวจสอบ" ${sf.status === 'รอเจ้าหน้าที่ตรวจสอบ' ? 'selected' : ''}>รอเจ้าหน้าที่ตรวจสอบ</option>
           <option value="ขอเอกสารเพิ่มเติม" ${sf.status === 'ขอเอกสารเพิ่มเติม' ? 'selected' : ''}>ขอเอกสารเพิ่มเติม</option>
           <option value="ผ่านคุณสมบัติ-รอคัดเลือก" ${sf.status === 'ผ่านคุณสมบัติ-รอคัดเลือก' ? 'selected' : ''}>ผ่านคุณสมบัติ-รอคัดเลือก</option>
@@ -991,7 +1019,8 @@ window.PortalViews = (() => {
 
       const list = stats.activeApps.filter(a => {
         if (aw !== 'ALL' && a.awardCode !== aw) return false;
-        if (st !== 'ALL' && a.status !== st) return false;
+        if (st === '__SUPP_RESUBMIT__' && !getLatestSupplementInfo(a)) return false;
+        if (st !== 'ALL' && st !== '__SUPP_RESUBMIT__' && a.status !== st) return false;
         const revName = String(a.staffReviewer || '').trim();
         if (rv === '__UNREVIEWED__' && revName !== '') return false;
         if (rv !== 'ALL' && rv !== '__UNREVIEWED__' && revName !== rv) return false;
@@ -1026,6 +1055,10 @@ window.PortalViews = (() => {
               ${pg.slice.map(a => {
                 const meta = D.STATUS_META[a.status] || { cls: 'badge-muted', label: a.status };
                 const annex = D.getAwardByCode(a.awardCode).annex;
+                const suppInfo = getLatestSupplementInfo(a);
+                const otherLock = (a.activeReviewLock && a.activeReviewLock.username && a.activeReviewLock.username !== portalState.data.user.username)
+                  ? a.activeReviewLock
+                  : null;
                 return `
                   <tr>
                     <td><span class="code-chip">${esc(a.appCode)}</span></td>
@@ -1052,6 +1085,8 @@ window.PortalViews = (() => {
                     </td>
                     <td>
                       <span class="badge ${meta.cls}">${esc(meta.label)}</span>
+                      ${otherLock ? `<div style="margin-top:4px;"><span class="badge badge-purple">กำลังตรวจโดย: ${esc(otherLock.fullName)}</span></div>` : ''}
+                      ${suppInfo ? `<div style="margin-top:4px;"><span class="badge badge-indigo">ส่งเอกสารเพิ่มเติมแล้ว • รอตรวจซ้ำ</span></div>` : ''}
                       ${a.staffReviewer ? `<div style="font-size:0.76rem; color:var(--purple-900); margin-top:4px; font-weight:600;">ผู้ตรวจ: ${esc(a.staffReviewer)}</div>` : ''}
                       ${a.lastApplicantNotifAt ? `<div style="font-size:0.75rem; color:var(--ok-ink); margin-top:2px;">ส่งอีเมลแจ้งเตือนแล้ว</div>` : ''}
                       ${a.staffNote ? `<div style="font-size:0.78rem; color:var(--ink-muted); margin-top:4px; max-width:200px;">${esc(a.staffNote)}</div>` : ''}
@@ -1372,6 +1407,9 @@ window.PortalViews = (() => {
     const hasEmail = !!(app.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(app.email).trim()));
     const publicBase = (portalState.data.settings?.publicSiteUrl || 'https://ubnpeo-award.github.io/award2569/').replace(/\/+$/, '');
     const statusDirectUrl = `${publicBase}/#status?code=${encodeURIComponent(app.appCode)}`;
+    const openedUpdatedAt = String(app.updatedAt || '').trim();
+    let lockAcquired = false;
+    let savedOk = false;
 
     // โหลดสถานะเช็กลิสต์เดิม (ถ้าเคยตรวจไว้แล้ว)
     let savedChecklist = {};
@@ -1390,6 +1428,7 @@ window.PortalViews = (() => {
         <button type="button" class="modal-close" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
       </div>
       <div class="modal-body" id="staffModalBody">
+        <div id="staffLockBanner" style="margin-bottom:12px;"></div>
         <div style="display:flex; gap:16px; align-items:flex-start; margin-bottom:16px; flex-wrap:wrap;">
           <img src="${esc(getPhotoSrc(app))}" alt="" class="sdc-avatar" onerror="this.src='${U.avatarPlaceholder(app.fullName)}'">
           <div style="flex:1; min-width:240px;">
@@ -1468,6 +1507,7 @@ window.PortalViews = (() => {
             <label for="stNote">หมายเหตุเจ้าหน้าที่ (จะแสดงในหน้าตรวจสถานะและในอีเมลแจ้งเตือนผู้สมัคร)</label>
             <textarea id="stNote" rows="3" placeholder="ระบบจะสรุปจากเช็กลิสต์ที่ติ๊ก 'ขาด' ให้อัตโนมัติ หรือพิมพ์เพิ่มเติมได้...">${esc(app.staffNote || '')}</textarea>
           </div>
+          <div id="staffConflictBox"></div>
           <div id="stfEmailPreviewBox"></div>
         </form>
       </div>
@@ -1477,7 +1517,54 @@ window.PortalViews = (() => {
       </div>
     `;
 
-    window.App.openModal(html);
+    window.App.openModal(html, () => {
+      if (lockAcquired && !savedOk) {
+        app.activeReviewLock = null;
+        window.ApiClient.call('releaseStaffReviewLock', { appCode: app.appCode });
+      }
+    });
+
+    // ตรวจสอบและจองคิวตรวจชั่วคราว (Soft Lock 5 นาที) แบบไม่หน่วงหน้าต่าง
+    const claimLock = async (forceTakeover = false) => {
+      const bannerEl = document.querySelector('#staffLockBanner');
+      const saveBtn = document.querySelector('#btnSaveStaffDecision');
+      const lk = await window.ApiClient.call('claimStaffReviewLock', { appCode: app.appCode, forceTakeover });
+      if (!document.querySelector('#staffLockBanner')) return; // ผู้ใช้ปิดหน้าต่างไปแล้ว
+      if (lk && lk.ok && lk.lockedByOther && lk.lockInfo) {
+        lockAcquired = false;
+        app.activeReviewLock = lk.lockInfo;
+        if (saveBtn) saveBtn.disabled = true;
+        bannerEl.innerHTML = `
+          <div class="notice err" style="margin-bottom:0; flex-direction:column; gap:10px;">
+            <div style="display:flex; gap:10px; align-items:flex-start;">
+              ${U.icon('alertCircle', 20)}
+              <div>
+                <strong>มีเจ้าหน้าที่ท่านอื่นกำลังเปิดตรวจสอบรายนี้อยู่!</strong><br>
+                กำลังตรวจโดย: <strong>${esc(lk.lockInfo.fullName)} (${esc(lk.lockInfo.username)})</strong> เมื่อ <span class="tabular">${U.formatThaiDateTime(lk.lockInfo.lockedAt)}</span><br>
+                เพื่อป้องกันการตรวจซ้ำซ้อนและส่งอีเมลซ้ำ แนะนำให้ปิดหน้าต่างนี้ไปตรวจรายอื่นก่อนครับ
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; padding-left:30px;">
+              <button type="button" class="btn btn-primary btn-sm" id="btnCloseLockAvoid">ปิดและไปตรวจรายอื่น (แนะนำ)</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnForceTakeLock">ยืนยันเข้าตรวจแทน</button>
+            </div>
+          </div>
+        `;
+        document.querySelector('#btnCloseLockAvoid')?.addEventListener('click', () => window.App.closeModal());
+        document.querySelector('#btnForceTakeLock')?.addEventListener('click', () => claimLock(true));
+      } else if (lk && lk.ok) {
+        lockAcquired = true;
+        app.activeReviewLock = lk.lockInfo || null;
+        if (saveBtn) saveBtn.disabled = false;
+        bannerEl.innerHTML = `
+          <div class="notice ok" style="margin-bottom:0; padding:9px 14px; font-size:0.84rem;">
+            ${U.icon('shield', 16)}
+            <div><strong>จองคิวตรวจสอบสำหรับคุณแล้ว (5 นาที)</strong> — ระบบจะแจ้งเตือนทันทีหากมีเจ้าหน้าที่ท่านอื่นเปิดรายนี้ซ้อน และป้องกันการบันทึกทับโดยไม่รู้ตัว</div>
+          </div>
+        `;
+      }
+    };
+    claimLock(false);
 
     const decisionEl = document.querySelector('#stDecision');
     const noteEl = document.querySelector('#stNote');
@@ -1573,8 +1660,9 @@ window.PortalViews = (() => {
     decisionEl.addEventListener('change', updateEmailPreview);
     syncChecklistUi(false);
 
-    document.querySelector('#btnSaveStaffDecision')?.addEventListener('click', async () => {
+    const submitStaffDecision = async (forceOverwrite = false) => {
       const btn = document.querySelector('#btnSaveStaffDecision');
+      const conflictEl = document.querySelector('#staffConflictBox');
       const dec = decisionEl.value;
       const noteText = noteEl.value.trim();
       const missingLabels = getMissingItems().map(it => `${it.clause}: ${it.missingText}`);
@@ -1586,16 +1674,63 @@ window.PortalViews = (() => {
       }
 
       btn.disabled = true;
-      btn.textContent = 'กำลังบันทึกผลและส่งแจ้งเตือน...';
+      btn.textContent = forceOverwrite ? 'กำลังบันทึกทับผลเดิม...' : 'กำลังบันทึกผลและส่งแจ้งเตือน...';
+      if (conflictEl) conflictEl.innerHTML = '';
+
       const r = await window.ApiClient.call('staffReviewApplication', {
         appCode: app.appCode,
         decision: dec,
         note: noteText,
         checklist: checkState,
-        missingItems: missingLabels
+        missingItems: missingLabels,
+        expectedUpdatedAt: openedUpdatedAt,
+        forceOverwrite
       });
 
       if (!r.ok) {
+        if (r.conflict && r.latestState) {
+          // อัปเดตข้อมูลล่าสุดจากเจ้าหน้าที่คนที่บันทึกไปก่อนแล้วลงหน่วยความจำทันที
+          const ls = r.latestState;
+          app.status = ls.status || app.status;
+          app.staffReviewer = ls.staffReviewer || app.staffReviewer;
+          app.staffReviewedAt = ls.staffReviewedAt || app.staffReviewedAt;
+          app.staffNote = ls.staffNote !== undefined ? ls.staffNote : app.staffNote;
+          if (ls.staffChecklistJson) app.staffChecklistJson = ls.staffChecklistJson;
+          if (ls.updatedAt) app.updatedAt = ls.updatedAt;
+          if (ls.lastApplicantNotifAt) app.lastApplicantNotifAt = ls.lastApplicantNotifAt;
+          app.activeReviewLock = null;
+          savePortalCache(portalState.data.user.username, portalState.data);
+
+          if (conflictEl) {
+            conflictEl.innerHTML = `
+              <div class="notice err" style="margin-bottom:0; flex-direction:column; gap:10px;">
+                <div style="display:flex; gap:10px; align-items:flex-start;">
+                  ${U.icon('alertCircle', 20)}
+                  <div>
+                    <strong>ระบบระงับการบันทึกทับเพื่อป้องกันข้อมูลและอีเมลซ้ำซ้อน!</strong><br>
+                    ใบสมัครนี้เพิ่งถูกบันทึกผลโดย <strong>${esc(ls.staffReviewer || 'เจ้าหน้าที่ท่านอื่น')}</strong> เมื่อ <span class="tabular">${U.formatThaiDateTime(ls.staffReviewedAt || ls.updatedAt)}</span><br>
+                    สถานะล่าสุด: <strong>${esc(ls.status)}</strong>${ls.staffNote ? ` • หมายเหตุ: ${esc(ls.staffNote)}` : ''}
+                  </div>
+                </div>
+                <div style="display:flex; gap:8px; flex-wrap:wrap; padding-left:30px;">
+                  <button type="button" class="btn btn-primary btn-sm" id="btnAcceptLatestAndClose">ปิดหน้าต่างและรับข้อมูลล่าสุด (แนะนำ)</button>
+                  <button type="button" class="btn btn-danger btn-sm" id="btnForceOverwriteSave">ยืนยันบันทึกทับผลเดิม</button>
+                </div>
+              </div>
+            `;
+            conflictEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            document.querySelector('#btnAcceptLatestAndClose')?.addEventListener('click', () => {
+              savedOk = true;
+              window.App.closeModal();
+              renderPortalWorkspace(root, getTabsForRole(portalState.data.user.role));
+            });
+            document.querySelector('#btnForceOverwriteSave')?.addEventListener('click', () => submitStaffDecision(true));
+          }
+          window.App.toast('ตรวจพบการบันทึกซ้อน ระบบระงับการบันทึกทับไว้ให้แล้วครับ', 'err');
+          btn.disabled = false;
+          btn.innerHTML = `${U.icon('checkCircle', 16)} บันทึกผลการตรวจสอบ`;
+          return;
+        }
         window.App.toast(r.error, 'err');
         btn.disabled = false;
         btn.innerHTML = `${U.icon('checkCircle', 16)} บันทึกผลการตรวจสอบ`;
@@ -1603,11 +1738,14 @@ window.PortalViews = (() => {
       }
 
       // อัปเดตข้อมูลใบสมัครในหน่วยความจำทันที (ไม่ต้องรอโหลด Google Sheet ใหม่ทั้งก้อน 4-5 วินาที!)
+      savedOk = true;
       const currentUser = portalState.data.user;
       app.status = dec;
       app.staffNote = noteText;
       app.staffReviewer = r.staffReviewer || `${currentUser.fullName} (${currentUser.username})`;
       app.staffReviewedAt = r.staffReviewedAt || new Date().toISOString().slice(0, 19).replace('T', ' ');
+      app.updatedAt = r.updatedAt || app.staffReviewedAt;
+      app.activeReviewLock = null;
       app.staffChecklistJson = JSON.stringify(checkState);
       if (r.lastApplicantNotifAt) {
         app.lastApplicantNotifAt = r.lastApplicantNotifAt;
@@ -1619,6 +1757,7 @@ window.PortalViews = (() => {
       }
       savePortalCache(currentUser.username, portalState.data);
       window.App.refreshBootstrap(true);
+      window.App.pollNotificationsNow(true);
 
       // กรณี "ขอเอกสารเพิ่มเติม" หรือ "ไม่ผ่านคุณสมบัติ" -> แสดงผลส่งอีเมล + ปุ่มคัดลอกข้อความส่ง LINE สำรอง
       if (dec === 'ขอเอกสารเพิ่มเติม' || dec === 'ไม่ผ่านคุณสมบัติ') {
@@ -1688,7 +1827,9 @@ window.PortalViews = (() => {
         window.App.toast(`บันทึกผลตรวจ ${app.appCode} เรียบร้อยแล้ว`, 'ok');
         renderPortalWorkspace(root, getTabsForRole(currentUser.role));
       }
-    });
+    };
+
+    document.querySelector('#btnSaveStaffDecision')?.addEventListener('click', () => submitStaffDecision(false));
   }
 
   // ==========================================================================

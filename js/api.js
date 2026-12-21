@@ -805,15 +805,20 @@ window.ApiClient = (() => {
           return true;
         });
       }
+      const locks = db.staffLocks || {};
+      const nowMs = Date.now();
       const enriched = apps.map(a => {
         const evs = db.evaluations.filter(e => e.appCode === a.appCode);
         const myEv = evs.find(e => e.committeeUsername === user.username) || null;
         const hists = (db.evaluationHistory || []).filter(h => h.appCode === a.appCode);
+        const lk = locks[a.appCode];
+        const activeReviewLock = (lk && lk.expiresAt > nowMs) ? { username: lk.username, fullName: lk.fullName, lockedAt: lk.lockedAt } : null;
         return Object.assign({}, a, {
           myEvaluation: myEv,
           evaluations: (user.role === 'admin' || user.role === 'staff') ? evs : (myEv ? [myEv] : []),
           evaluationHistory: (user.role === 'admin' || user.role === 'staff') ? hists : hists.filter(h => h.committeeUsername === user.username),
-          confirmation: db.confirmations.find(c => c.appCode === a.appCode) || null
+          confirmation: db.confirmations.find(c => c.appCode === a.appCode) || null,
+          activeReviewLock
         });
       });
       const res = {
@@ -849,16 +854,61 @@ window.ApiClient = (() => {
       return { ok: true, pastPhetSema: db.pastPhetSema };
     }
 
+    if (action === 'claimStaffReviewLock') {
+      if (!['admin', 'staff'].includes(user.role)) return { ok: false, error: 'ไม่มีสิทธิ์' };
+      const code = String(data.appCode || '').trim().toUpperCase();
+      if (!db.staffLocks) db.staffLocks = {};
+      const cur = db.staffLocks[code];
+      const nowMs = Date.now();
+      if (cur && cur.expiresAt > nowMs && cur.username !== user.username && !data.forceTakeover) {
+        return { ok: true, appCode: code, lockedByOther: true, lockInfo: { username: cur.username, fullName: cur.fullName, lockedAt: cur.lockedAt } };
+      }
+      const lockInfo = { username: user.username, fullName: user.fullName, lockedAt: nowStr(), expiresAt: nowMs + 5 * 60 * 1000 };
+      db.staffLocks[code] = lockInfo;
+      saveDb(db);
+      return { ok: true, appCode: code, lockedByOther: false, lockInfo: { username: lockInfo.username, fullName: lockInfo.fullName, lockedAt: lockInfo.lockedAt } };
+    }
+
+    if (action === 'releaseStaffReviewLock') {
+      if (!['admin', 'staff'].includes(user.role)) return { ok: true };
+      const code = String(data.appCode || '').trim().toUpperCase();
+      if (db.staffLocks && db.staffLocks[code] && db.staffLocks[code].username === user.username) {
+        delete db.staffLocks[code];
+        saveDb(db);
+      }
+      return { ok: true, appCode: code };
+    }
+
     if (action === 'staffReviewApplication') {
       if (!['admin', 'staff'].includes(user.role)) return { ok: false, error: 'ไม่มีสิทธิ์' };
       const app = db.applications.find(a => a.appCode === data.appCode);
       if (!app) return { ok: false, error: 'ไม่พบใบสมัคร' };
+      const expectedUpdatedAt = String(data.expectedUpdatedAt || '').trim();
+      const currentUpdatedAt = String(app.updatedAt || '').trim();
+      if (expectedUpdatedAt && !data.forceOverwrite && currentUpdatedAt && currentUpdatedAt !== expectedUpdatedAt) {
+        return {
+          ok: false,
+          conflict: true,
+          error: `ใบสมัคร ${app.appCode} เพิ่งถูกอัปเดตโดย ${app.staffReviewer || 'ผู้ใช้งานอื่น'} เมื่อ ${currentUpdatedAt} (สถานะล่าสุด: ${app.status}) — ระบบระงับการบันทึกทับเพื่อป้องกันข้อมูลซ้ำซ้อน`,
+          latestState: {
+            status: app.status,
+            staffReviewer: app.staffReviewer || '',
+            staffReviewedAt: app.staffReviewedAt || '',
+            staffNote: app.staffNote || '',
+            staffChecklistJson: app.staffChecklistJson || '',
+            updatedAt: currentUpdatedAt,
+            lastApplicantNotifAt: app.lastApplicantNotifAt || ''
+          }
+        };
+      }
+      const now = nowStr();
       app.status = data.decision;
       app.staffReviewer = `${user.fullName} (${user.username})`;
       app.staffNote = data.note || '';
       if (data.checklist) app.staffChecklistJson = JSON.stringify(data.checklist);
-      app.staffReviewedAt = nowStr();
-      app.updatedAt = nowStr();
+      app.staffReviewedAt = now;
+      app.updatedAt = now;
+      if (db.staffLocks && db.staffLocks[app.appCode]) delete db.staffLocks[app.appCode];
       const shouldEmail = data.decision === 'ขอเอกสารเพิ่มเติม' || data.decision === 'ไม่ผ่านคุณสมบัติ';
       const hasEmail = !!(app.email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(app.email));
       const emailNotification = {
@@ -868,7 +918,7 @@ window.ApiClient = (() => {
         reason: shouldEmail && !hasEmail ? 'ผู้สมัครรายนี้ไม่ได้ระบุอีเมลไว้ในใบสมัคร' : '',
         remainingQuota: 97
       };
-      if (emailNotification.sent) app.lastApplicantNotifAt = `${nowStr()} (Email: ${app.email})`;
+      if (emailNotification.sent) app.lastApplicantNotifAt = `${now} (Email: ${app.email})`;
       addLog(db, user.username, user.role, 'STAFF_REVIEW', app.appCode, `${data.decision} ${data.note || ''}`);
       saveDb(db);
       return {
@@ -877,6 +927,7 @@ window.ApiClient = (() => {
         status: app.status,
         staffReviewer: app.staffReviewer,
         staffReviewedAt: app.staffReviewedAt,
+        updatedAt: app.updatedAt,
         lastApplicantNotifAt: app.lastApplicantNotifAt || '',
         emailNotification
       };
@@ -885,12 +936,42 @@ window.ApiClient = (() => {
     if (action === 'pollNotifications') {
       if (!['admin', 'staff'].includes(user.role)) return { ok: false, error: 'ไม่มีสิทธิ์' };
       const apps = db.applications.filter(a => a.status !== 'ยกเลิก' && a.status !== 'กำลังอัปโหลดเอกสาร');
-      const pendingCount = apps.filter(a => a.status === 'รอเจ้าหน้าที่ตรวจสอบ').length;
-      const recent = apps.slice(-15).reverse().map(a => ({
-        appCode: a.appCode, awardName: a.awardName, fullName: a.fullName,
-        schoolOrOrg: a.schoolOrOrg, agency: a.agency, status: a.status, createdAt: a.createdAt
-      }));
-      return { ok: true, totalCount: apps.length, pendingCount, latestAppCode: recent[0]?.appCode || '', recent, serverTime: nowStr() };
+      const parseSupp = (note) => {
+        const re = /\[ผู้สมัครส่งเพิ่มเติมเมื่อ\s+(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}):\s*([^\]]+)\]/g;
+        let m, last = null;
+        while ((m = re.exec(String(note || ''))) !== null) last = { time: m[1].trim(), detail: m[2].trim() };
+        return last;
+      };
+      let pendingCount = 0;
+      let supplementPendingCount = 0;
+      const mapped = apps.map(a => {
+        const isPending = a.status === 'รอเจ้าหน้าที่ตรวจสอบ';
+        const supp = parseSupp(a.staffNote);
+        const revAt = String(a.staffReviewedAt || '').trim();
+        const isSupplementResubmitted = isPending && !!supp && (!revAt || supp.time >= revAt);
+        if (isPending) pendingCount++;
+        if (isSupplementResubmitted) supplementPendingCount++;
+        const eventType = isSupplementResubmitted ? 'supplement_uploaded' : (isPending ? 'new_application' : 'status_update');
+        const eventTime = isSupplementResubmitted ? supp.time : (isPending ? String(a.createdAt || '') : String(a.updatedAt || a.createdAt || ''));
+        return {
+          appCode: a.appCode, awardName: a.awardName, fullName: a.fullName,
+          schoolOrOrg: a.schoolOrOrg, agency: a.agency, status: a.status,
+          createdAt: a.createdAt, updatedAt: a.updatedAt || a.createdAt,
+          isPending, isSupplementResubmitted, eventType, eventTime,
+          eventDetail: isSupplementResubmitted ? supp.detail : ''
+        };
+      });
+      mapped.sort((a, b) => {
+        if (a.isPending !== b.isPending) return a.isPending ? -1 : 1;
+        return String(b.eventTime || '').localeCompare(String(a.eventTime || ''));
+      });
+      const recent = mapped.slice(0, 20);
+      const latestPending = mapped.find(x => x.isPending) || null;
+      const latestAlertKey = latestPending ? `${latestPending.appCode}|${latestPending.eventType}|${latestPending.eventTime}` : '';
+      return {
+        ok: true, totalCount: apps.length, pendingCount, supplementPendingCount,
+        latestAppCode: recent[0]?.appCode || '', latestAlertKey, recent, serverTime: nowStr()
+      };
     }
 
     if (action === 'adminTestTelegram') {
