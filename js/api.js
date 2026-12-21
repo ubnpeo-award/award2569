@@ -124,7 +124,7 @@ window.ApiClient = (() => {
         {
           appCode: 'UBN69-PS-0001', createdAt: '2026-12-10 09:15:00', updatedAt: '2026-12-16 14:20:00',
           awardCode: 'PS', awardName: 'รางวัลอุบลคุรุคุณากรเพชรเสมา',
-          personnelType: 'ประเภทครู', subCategory: '(4) วิทยาศาสตร์',
+          personnelType: 'ประเภทครู', subCategory: '(4) วิทยาศาสตร์และเทคโนโลยี',
           agency: 'สพม.อุบลราชธานี อำนาจเจริญ', schoolOrOrg: 'โรงเรียนเบ็ญจะมะมหาราช',
           prefix: 'นาง', firstName: 'วิไลวรรณ', lastName: 'ศรีสุวรรณ', fullName: 'นางวิไลวรรณ ศรีสุวรรณ',
           citizenId: '1100800123457', position: 'ครู', academicRank: 'ครูเชี่ยวชาญ',

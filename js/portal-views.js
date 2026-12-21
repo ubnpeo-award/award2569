@@ -23,7 +23,7 @@ window.PortalViews = (() => {
     data: null,
     syncing: false,
     filters: { search: '', award: 'ALL', status: 'ALL', agency: 'ALL' },
-    staffFilters: { search: '', award: 'ALL', status: 'ALL', reviewer: 'ALL' },
+    staffFilters: { search: '', award: 'ALL', status: 'ALL', reviewer: 'ALL', sort: 'newest' },
     pages: { overview: 1, staff: 1, cmQuick: 1, cmDone: 1, conf: 1, pastps: 1 },
     excelPreview: null
   };
@@ -1083,6 +1083,13 @@ window.PortalViews = (() => {
     return { activeApps, rows, unreviewedApps, reviewedCount, pendingCount, needMoreCount, passedCount };
   }
 
+  function toTimeMs(dtStr) {
+    if (!dtStr) return 0;
+    const m = String(dtStr).trim().match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+    if (!m) return 0;
+    return new Date(+m[1], +m[2] - 1, +m[3], +(m[4] || 0), +(m[5] || 0), +(m[6] || 0)).getTime();
+  }
+
   function getLatestSupplementInfo(a) {
     if (!a || a.status !== 'รอเจ้าหน้าที่ตรวจสอบ') return null;
     const text = String(a.staffNote || '');
@@ -1165,6 +1172,11 @@ window.PortalViews = (() => {
           <option value="__UNREVIEWED__" ${sf.reviewer === '__UNREVIEWED__' ? 'selected' : ''}>ยังไม่มีเจ้าหน้าที่ตรวจ (${stats.unreviewedApps.length})</option>
           ${reviewers.map(rev => `<option value="${esc(rev)}" ${sf.reviewer === rev ? 'selected' : ''}>ผู้ตรวจ: ${esc(rev)}</option>`).join('')}
         </select>
+        <select id="stSort" aria-label="เรียงลำดับใบสมัคร">
+          <option value="newest" ${(sf.sort || 'newest') === 'newest' ? 'selected' : ''}>เรียง: ใหม่ → เก่า (ยื่นล่าสุดขึ้นก่อน)</option>
+          <option value="oldest" ${sf.sort === 'oldest' ? 'selected' : ''}>เรียง: เก่า → ใหม่ (ยื่นก่อนขึ้นก่อน)</option>
+          <option value="updated_desc" ${sf.sort === 'updated_desc' ? 'selected' : ''}>เรียง: อัปเดตล่าสุดก่อน</option>
+        </select>
       </div>
       <div id="staffTableHost"></div>
     `;
@@ -1174,7 +1186,8 @@ window.PortalViews = (() => {
       const aw = subBody.querySelector('#stAward').value;
       const st = subBody.querySelector('#stStatus').value;
       const rv = subBody.querySelector('#stReviewer').value;
-      portalState.staffFilters = { search: q, award: aw, status: st, reviewer: rv };
+      const so = subBody.querySelector('#stSort').value || 'newest';
+      portalState.staffFilters = { search: q, award: aw, status: st, reviewer: rv, sort: so };
 
       const list = stats.activeApps.filter(a => {
         if (aw !== 'ALL' && a.awardCode !== aw) return false;
@@ -1185,6 +1198,16 @@ window.PortalViews = (() => {
         if (rv !== 'ALL' && rv !== '__UNREVIEWED__' && revName !== rv) return false;
         if (q && !`${a.appCode} ${a.fullName} ${a.schoolOrOrg} ${a.agency} ${revName}`.toLowerCase().includes(q)) return false;
         return true;
+      }).slice();
+
+      list.sort((a, b) => {
+        if (so === 'oldest') {
+          return toTimeMs(a.createdAt) - toTimeMs(b.createdAt);
+        }
+        if (so === 'updated_desc') {
+          return toTimeMs(b.updatedAt || b.createdAt) - toTimeMs(a.updatedAt || a.createdAt);
+        }
+        return toTimeMs(b.createdAt) - toTimeMs(a.createdAt);
       });
 
       const pg = paginate(list, portalState.pages.staff, 50);
@@ -1220,7 +1243,10 @@ window.PortalViews = (() => {
                   : null;
                 return `
                   <tr>
-                    <td><span class="code-chip">${esc(a.appCode)}</span></td>
+                    <td>
+                      <span class="code-chip">${esc(a.appCode)}</span>
+                      <div class="tabular" style="font-size:0.74rem; color:var(--ink-muted); margin-top:4px;">${U.formatThaiDateTime(a.createdAt)}</div>
+                    </td>
                     <td>
                       <div style="display:flex; align-items:center; gap:10px;">
                         <img src="${esc(getPhotoSrc(a))}" alt="" style="width:36px; height:44px; object-fit:cover; border-radius:6px; border:1px solid var(--gold-400);" onerror="this.src='${U.avatarPlaceholder(a.fullName)}'">
@@ -1293,6 +1319,7 @@ window.PortalViews = (() => {
     subBody.querySelector('#stAward').addEventListener('change', () => { portalState.pages.staff = 1; paint(); });
     subBody.querySelector('#stStatus').addEventListener('change', () => { portalState.pages.staff = 1; paint(); });
     subBody.querySelector('#stReviewer').addEventListener('change', () => { portalState.pages.staff = 1; paint(); });
+    subBody.querySelector('#stSort').addEventListener('change', () => { portalState.pages.staff = 1; paint(); });
   }
 
   function renderStaffStatsPanel(subBody, tabHost, root, stats) {
@@ -2447,7 +2474,10 @@ window.PortalViews = (() => {
                 const my = a.myEvaluation;
                 return `
                   <tr>
-                    <td><span class="code-chip">${esc(a.appCode)}</span></td>
+                    <td>
+                      <span class="code-chip">${esc(a.appCode)}</span>
+                      <div class="tabular" style="font-size:0.74rem; color:var(--ink-muted); margin-top:4px;">${U.formatThaiDateTime(a.createdAt)}</div>
+                    </td>
                     <td>
                       <strong>${esc(a.fullName)}</strong>
                       <div style="font-size:0.8rem; color:var(--ink-muted);">${esc(D.getAwardByCode(a.awardCode).shortName)} • ${esc(a.schoolOrOrg)}</div>
