@@ -100,6 +100,41 @@ window.PortalViews = (() => {
     return (app && app.photoUrl) ? app.photoUrl : U.avatarPlaceholder(app?.fullName);
   }
 
+  function nomineeStatusLabel(app) {
+    const raw = String(app?.nomineeStatus || '').trim();
+    if (raw === 'เกษียณอายุราชการ') return 'เกษียณอายุราชการแล้ว';
+    return 'ปฏิบัติหน้าที่อยู่ (ยังอยู่ในราชการ / ยังไม่เกษียณ)';
+  }
+
+  function nomineeStatusBadge(app) {
+    const isRetired = String(app?.nomineeStatus || '').trim() === 'เกษียณอายุราชการ';
+    return isRetired
+      ? '<span class="badge badge-gold">เกษียณอายุราชการแล้ว</span>'
+      : '<span class="badge badge-indigo">ยังอยู่ในราชการ</span>';
+  }
+
+  function boolThai(val) {
+    return String(val).toUpperCase() === 'TRUE' || val === true ? 'รับรองแล้ว ✓' : '-';
+  }
+
+  function formatStaffChecklistBadges(app) {
+    if (!app || !app.staffChecklistJson) return '';
+    try {
+      const saved = JSON.parse(app.staffChecklistJson);
+      const def = D.getStaffChecklistByAwardCode(app.awardCode);
+      const rows = (def.items || []).map(it => {
+        const st = saved[it.id];
+        if (!st || st === 'unchecked') return '';
+        const cls = st === 'pass' ? 'badge-green' : (st === 'missing' ? 'badge-red' : 'badge-muted');
+        const txt = st === 'pass' ? 'ครบ ✓' : (st === 'missing' ? 'ขาด ✗' : 'ข้าม');
+        return `<span class="badge ${cls}" style="font-size:0.74rem;">${esc(it.clause)}: ${txt}</span>`;
+      }).filter(Boolean);
+      return rows.length ? `<div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:6px;">${rows.join('')}</div>` : '';
+    } catch (e) {
+      return '';
+    }
+  }
+
   function formatDomainSummary(ev) {
     try {
       const ds = typeof ev.domainScoresJson === 'string' ? JSON.parse(ev.domainScoresJson || '{}') : (ev.domainScoresJson || {});
@@ -477,6 +512,7 @@ window.PortalViews = (() => {
                       <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:4px;">
                         <span class="code-chip">${esc(a.appCode)}</span>
                         <span class="badge ${meta.cls}">${esc(meta.label)}</span>
+                        ${nomineeStatusBadge(a)}
                         ${pub ? '<span class="badge badge-gold">ขึ้นประกาศแล้ว</span>' : ''}
                       </div>
                       <h3 style="margin:2px 0; font-size:1.05rem; color:var(--purple-950);">${esc(a.fullName)}</h3>
@@ -669,36 +705,39 @@ window.PortalViews = (() => {
   }
 
   // ==========================================================================
-  // การ์ดดีเทลสรุปคะแนนรายบุคคลฉบับเต็ม (มีรูปผู้สมัคร + รายชื่อกรรมการ + ประวัติแก้ไข + พิมพ์ A4)
+  // การ์ดดีเทลสรุปข้อมูลและคะแนนรายบุคคลฉบับเต็ม (ครบทุกช่องที่ผู้สมัครกรอก + ชื่อเจ้าหน้าที่/กรรมการ + พิมพ์ A4)
   // ==========================================================================
   function openScoreDetailCardModal(app, root, allowAdminOverride = false) {
     const evals = app.evaluations || [];
     const hist = app.evaluationHistory || [];
     const meta = D.STATUS_META[app.status] || { cls: 'badge-muted', label: app.status };
+    const award = D.getAwardByCode(app.awardCode);
+    const checklistBadges = formatStaffChecklistBadges(app);
+    const conf = app.confirmation || null;
 
     const html = `
       <div class="modal-header">
-        <h3>การ์ดสรุปคะแนนรายบุคคล: ${esc(app.appCode)} — ${esc(app.fullName)}</h3>
+        <h3>การ์ดรายละเอียดและสรุปคะแนนรายบุคคล: ${esc(app.appCode)} — ${esc(app.fullName)}</h3>
         <button type="button" class="modal-close" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
       </div>
       <div class="modal-body">
-        <div style="display:flex; gap:20px; align-items:flex-start; flex-wrap:wrap; padding:18px; background:var(--purple-50); border:1.5px solid var(--gold-400); border-radius:var(--radius-md); margin-bottom:20px;">
+        <div style="display:flex; gap:20px; align-items:flex-start; flex-wrap:wrap; padding:18px; background:var(--purple-50); border:1.5px solid var(--gold-400); border-radius:var(--radius-md); margin-bottom:18px;">
           <img src="${esc(getPhotoSrc(app))}" alt="รูปถ่าย ${esc(app.fullName)}" class="sdc-avatar-lg" onerror="this.src='${U.avatarPlaceholder(app.fullName)}'">
           <div style="flex:1; min-width:240px;">
-            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:6px;">
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:6px;">
               <span class="code-chip">${esc(app.appCode)}</span>
               <span class="badge ${meta.cls}">${esc(meta.label)}</span>
+              ${nomineeStatusBadge(app)}
               ${String(app.published).toUpperCase() === 'TRUE' ? '<span class="badge badge-gold">ประกาศผลแล้ว</span>' : ''}
             </div>
-            <h2 style="margin:2px 0 4px; color:var(--purple-950); font-size:1.35rem;">${esc(app.fullName)}</h2>
-            <div style="font-weight:700; color:var(--purple-800); margin-bottom:6px;">${esc(app.awardName)}</div>
-            <div style="font-size:0.9rem; color:var(--ink-secondary); line-height:1.6;">
-              <strong>ตำแหน่ง:</strong> ${esc(app.position)} ${esc(app.academicRank || '')}<br>
-              <strong>สถานศึกษา/หน่วยงาน:</strong> ${esc(app.schoolOrOrg)}<br>
-              <strong>สังกัด:</strong> ${esc(app.agency)}<br>
-              <strong>ประเภท/กลุ่มสาระฯ:</strong> ${esc(app.personnelType || '-')} ${app.subCategory ? `(${esc(app.subCategory)})` : ''}<br>
-              <strong>อายุงานถึง 25 ธ.ค. 2569:</strong> <span class="tabular">${esc(app.serviceText || '-')}</span> (บรรจุ ${U.formatThaiDate(app.startDate)})<br>
-              <strong>เจ้าหน้าที่ผู้ตรวจสอบเอกสาร:</strong> ${app.staffReviewer ? `<strong style="color:var(--purple-950);">${esc(app.staffReviewer)}</strong>${app.staffReviewedAt ? ` <span class="tabular" style="color:var(--ink-muted); font-size:0.84rem;">(ตรวจเมื่อ ${U.formatThaiDateTime(app.staffReviewedAt)})</span>` : ''}` : '<span style="color:var(--ink-muted);">ยังไม่ได้ตรวจสอบ</span>'}${app.staffNote ? `<br><strong>หมายเหตุการตรวจเอกสาร:</strong> ${esc(app.staffNote)}` : ''}
+            <h2 style="margin:2px 0 4px; color:var(--purple-950); font-size:1.32rem;">${esc(app.fullName)}</h2>
+            <div style="font-weight:700; color:var(--purple-800); margin-bottom:6px;">${esc(app.awardName)} (แนบท้ายประกาศ ${award.annex})</div>
+            <div style="font-size:0.89rem; color:var(--ink-secondary); line-height:1.6;">
+              <strong>ตำแหน่ง / วิทยฐานะ:</strong> ${esc(app.position || '-')} ${app.academicRank ? `(${esc(app.academicRank)})` : ''}<br>
+              <strong>สถานศึกษา / หน่วยงาน:</strong> ${esc(app.schoolOrOrg || '-')}<br>
+              <strong>สังกัด:</strong> ${esc(app.agency || '-')}<br>
+              <strong>อายุงานถึง 25 ธ.ค. 2569:</strong> <strong class="tabular" style="color:var(--purple-950);">${esc(app.serviceText || '-')}</strong>
+              ${app.startDate ? `<span class="tabular" style="color:var(--ink-muted); font-size:0.84rem;">(บรรจุ ${U.formatThaiDate(app.startDate)})</span>` : ''}
             </div>
           </div>
           <div class="sdc-score-pill" style="min-width:136px; padding:16px 18px;">
@@ -709,18 +748,121 @@ window.PortalViews = (() => {
           </div>
         </div>
 
-        <div style="margin-bottom:18px;">
-          <strong style="color:var(--purple-950);">สรุปผลงานเชิงประจักษ์:</strong>
-          <p style="margin:4px 0 12px; color:var(--ink-secondary); font-size:0.92rem;">${esc(app.summaryHighlight || '-')}</p>
+        <h4 style="margin:0 0 8px; color:var(--purple-950); display:flex; align-items:center; gap:6px;">
+          ${U.icon('user', 17)} ข้อมูลรายละเอียดใบสมัครฉบับเต็ม (ครบทุกช่องที่ผู้สมัครกรอก)
+        </h4>
+        <div class="table-wrap" style="margin-bottom:18px;">
+          <table class="data-table">
+            <tbody>
+              <tr>
+                <th style="width:24%;">เลขประจำตัวประชาชน</th>
+                <td class="tabular" style="width:26%;">${app.citizenId ? U.formatCitizenId(app.citizenId) : '-'}</td>
+                <th style="width:24%;">สถานภาพการปฏิบัติงาน</th>
+                <td style="width:26%;">${nomineeStatusBadge(app)} <div style="font-size:0.78rem; color:var(--ink-muted); margin-top:2px;">${esc(nomineeStatusLabel(app))}</div></td>
+              </tr>
+              <tr>
+                <th>หมายเลขโทรศัพท์</th>
+                <td class="tabular">${app.phone ? `<a href="tel:${esc(app.phone)}" style="font-weight:600;">${esc(app.phone)}</a>` : '-'}</td>
+                <th>อีเมลที่ติดต่อได้</th>
+                <td>${app.email ? `<a href="mailto:${esc(app.email)}">${esc(app.email)}</a>` : '<span style="color:var(--ink-muted);">ไม่ได้ระบุ</span>'}</td>
+              </tr>
+              <tr>
+                <th>ประเภทบุคลากร</th>
+                <td>${esc(app.personnelType || '-')}</td>
+                <th>กลุ่มสาระฯ / ตำแหน่งย่อย</th>
+                <td>${esc(app.subCategory || '-')}</td>
+              </tr>
+              <tr>
+                <th>ตำแหน่ง / วิทยฐานะ</th>
+                <td>${esc(app.position || '-')} ${app.academicRank ? `• ${esc(app.academicRank)}` : ''}</td>
+                <th>สถานศึกษา / หน่วยงาน</th>
+                <td>${esc(app.schoolOrOrg || '-')}</td>
+              </tr>
+              <tr>
+                <th>หน่วยงานต้นสังกัด (16 สังกัด)</th>
+                <td colspan="3">${esc(app.agency || '-')}</td>
+              </tr>
+              <tr>
+                <th>วันที่บรรจุ / เริ่มปฏิบัติงาน</th>
+                <td class="tabular">${app.startDate ? U.formatThaiDate(app.startDate) : '-'}</td>
+                <th>วันที่ดำรงตำแหน่งปัจจุบัน</th>
+                <td class="tabular">${app.positionStartDate ? U.formatThaiDate(app.positionStartDate) : '-'}</td>
+              </tr>
+              <tr>
+                <th>อายุงานถึง 25 ธ.ค. 2569</th>
+                <td class="tabular"><strong>${esc(app.serviceText || '-')}</strong></td>
+                <th>วัน-เวลาที่ยื่นใบสมัคร</th>
+                <td class="tabular">${U.formatThaiDateTime(app.createdAt)}${app.updatedAt && app.updatedAt !== app.createdAt ? `<div style="font-size:0.76rem; color:var(--ink-muted);">อัปเดตล่าสุด: ${U.formatThaiDateTime(app.updatedAt)}</div>` : ''}</td>
+              </tr>
+              <tr>
+                <th>การรับรองคุณสมบัติตามประกาศฯ</th>
+                <td colspan="3" style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <span class="badge badge-green">วินัยและจรรยาบรรณ: ${boolThai(app.disciplineClean)}</span>
+                  ${app.awardCode === 'PS' ? `<span class="badge badge-gold">ไม่เคยได้รับเพชรเสมา: ${boolThai(app.neverReceivedPhetSema)}</span>` : ''}
+                  ${app.awardCode === 'JR' ? `<span class="badge badge-green">รับรองปลอดอบายมุข: ${boolThai(app.viceFreeCertified)}</span>` : ''}
+                </td>
+              </tr>
+              ${app.awardCode === 'PC' ? `
+                <tr>
+                  <th>ประเภทผู้เสนอชื่อ (ปูชนียกร)</th>
+                  <td>${esc(app.nominatorType || '-')}</td>
+                  <th>ชื่อ–สกุล ผู้เสนอชื่อ</th>
+                  <td><strong>${esc(app.nominatorName || '-')}</strong></td>
+                </tr>
+                <tr>
+                  <th>เลขบัตร ปชช. ผู้เสนอชื่อ</th>
+                  <td class="tabular">${app.nominatorCitizenId ? U.formatCitizenId(app.nominatorCitizenId) : '-'}</td>
+                  <th>ตำแหน่งผู้เสนอชื่อ</th>
+                  <td>${esc(app.nominatorPosition || '-')}</td>
+                </tr>
+                <tr>
+                  <th>หน่วยงาน/ที่อยู่ผู้เสนอชื่อ</th>
+                  <td>${esc(app.nominatorOrg || '-')}</td>
+                  <th>เบอร์โทรผู้เสนอชื่อ</th>
+                  <td class="tabular">${app.nominatorPhone ? `<a href="tel:${esc(app.nominatorPhone)}">${esc(app.nominatorPhone)}</a>` : '-'}</td>
+                </tr>
+              ` : ''}
+              ${app.awardCode === 'JR' ? `
+                <tr>
+                  <th>ผู้บังคับบัญชาผู้รับรอง (จริยากร)</th>
+                  <td><strong>${esc(app.supervisorName || '-')}</strong></td>
+                  <th>ตำแหน่ง / เบอร์โทรผู้บังคับบัญชา</th>
+                  <td>${esc(app.supervisorPosition || '-')} ${app.supervisorPhone ? `• โทร. <a href="tel:${esc(app.supervisorPhone)}">${esc(app.supervisorPhone)}</a>` : ''}</td>
+                </tr>
+              ` : ''}
+            </tbody>
+          </table>
+        </div>
+
+        <div style="margin-bottom:18px; padding:14px 16px; background:var(--bg-subtle); border:1px solid var(--border-hairline); border-radius:var(--radius-sm);">
+          <strong style="color:var(--purple-950); display:block; margin-bottom:6px;">สรุปความโดดเด่นและผลงานเชิงประจักษ์:</strong>
+          <div style="color:var(--ink-secondary); font-size:0.92rem; white-space:pre-line; line-height:1.65; margin-bottom:12px;">${esc(app.summaryHighlight || '-')}</div>
+          <strong style="color:var(--purple-950); display:block; margin-bottom:8px; font-size:0.88rem;">เอกสารหลักฐานประกอบการพิจารณาใน Google Drive:</strong>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            ${app.infographicUrl ? `<a href="${esc(app.infographicUrl)}" target="_blank" rel="noopener" class="btn btn-gold btn-sm">${U.icon('externalLink', 14)} เปิด Infographic 1 หน้า</a>` : ''}
-            ${app.kp7Url ? `<a href="${esc(app.kp7Url)}" target="_blank" rel="noopener" class="btn btn-success btn-sm">${U.icon('externalLink', 14)} เปิด ก.พ.7 / รับรองงาน</a>` : ''}
+            ${app.photoUrl ? `<a href="${esc(app.photoUrl)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${U.icon('externalLink', 14)} เปิดรูปถ่ายขนาดเต็ม</a>` : ''}
+            ${app.infographicUrl ? `<a href="${esc(app.infographicUrl)}" target="_blank" rel="noopener" class="btn btn-gold btn-sm">${U.icon('externalLink', 14)} เปิด Infographic 1 หน้า</a>` : '<span class="badge badge-red">ยังไม่พบ Infographic</span>'}
+            ${award.annex === 1 ? (app.kp7Url ? `<a href="${esc(app.kp7Url)}" target="_blank" rel="noopener" class="btn btn-success btn-sm">${U.icon('externalLink', 14)} เปิด ก.พ.7 / รับรองงาน</a>` : '<span class="badge badge-amber">ไม่มีไฟล์ ก.พ.7 แยกช่อง</span>') : ''}
             ${app.evidenceUrl ? `<a href="${esc(app.evidenceUrl)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${U.icon('externalLink', 14)} เปิด PDF หลักฐาน</a>` : ''}
-            ${app.certFormUrl ? `<a href="${esc(app.certFormUrl)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${U.icon('externalLink', 14)} เปิดแบบรับรอง</a>` : ''}
-            ${app.extraUrl ? `<a href="${esc(app.extraUrl)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${U.icon('externalLink', 14)} ไฟล์เพิ่มเติม</a>` : ''}
-            ${app.driveFolderUrl ? `<a href="${esc(app.driveFolderUrl)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${U.icon('externalLink', 14)} โฟลเดอร์ Drive</a>` : ''}
+            ${app.certFormUrl ? `<a href="${esc(app.certFormUrl)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${U.icon('externalLink', 14)} เปิดแบบรับรองต้นฉบับ</a>` : ''}
+            ${app.extraUrl ? `<a href="${esc(app.extraUrl)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${U.icon('externalLink', 14)} เปิดไฟล์เพิ่มเติม</a>` : ''}
+            ${app.driveFolderUrl ? `<a href="${esc(app.driveFolderUrl)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${U.icon('externalLink', 14)} เปิดโฟลเดอร์ Drive ทั้งหมด</a>` : ''}
           </div>
         </div>
+
+        <div style="margin-bottom:18px; padding:12px 16px; background:var(--purple-50); border:1px solid var(--purple-100); border-radius:var(--radius-sm); font-size:0.88rem;">
+          <div><strong>เจ้าหน้าที่ผู้ตรวจสอบเอกสาร:</strong> ${app.staffReviewer ? `<strong style="color:var(--purple-950);">${esc(app.staffReviewer)}</strong>${app.staffReviewedAt ? ` <span class="tabular" style="color:var(--ink-muted);">(ตรวจเมื่อ ${U.formatThaiDateTime(app.staffReviewedAt)})</span>` : ''}` : '<span style="color:var(--ink-muted);">ยังไม่ได้ตรวจสอบ</span>'}</div>
+          ${app.staffNote ? `<div style="margin-top:4px;"><strong>หมายเหตุการตรวจเอกสาร:</strong> ${esc(app.staffNote)}</div>` : ''}
+          ${app.lastApplicantNotifAt ? `<div style="margin-top:4px; color:var(--ok-ink);"><strong>การแจ้งเตือนอีเมลผู้สมัครล่าสุด:</strong> <span class="tabular">${esc(app.lastApplicantNotifAt)}</span></div>` : ''}
+          ${checklistBadges}
+        </div>
+
+        ${conf ? `
+          <div style="margin-bottom:18px; padding:12px 16px; background:var(--ok-bg); border:1px solid var(--ok-border); border-radius:var(--radius-sm); font-size:0.88rem;">
+            <strong style="color:var(--ok-ink);">ข้อมูลการตอบรับการเข้ารับรางวัล:</strong>
+            ${esc(conf.attendanceType || '-')} • ชื่อบนเกียรติบัตร: <strong>${esc(conf.certificateName || app.fullName)}</strong>
+            ${conf.representativeName ? ` • ผู้มารับแทน: ${esc(conf.representativeName)} (${esc(conf.representativeRelation || '')})` : ''}
+          </div>
+        ` : ''}
 
         <h4 style="margin:0 0 10px; color:var(--purple-950); display:flex; align-items:center; gap:6px;">
           ${U.icon('users', 17)} รายละเอียดคะแนนแยกตามรายชื่อคณะกรรมการ (${evals.length} ท่าน)
@@ -843,8 +985,10 @@ window.PortalViews = (() => {
             <div><strong>รหัสใบสมัคร:</strong> <span class="nowrap">${esc(app.appCode)}</span> &nbsp; | &nbsp; <strong>ผลคัดเลือก:</strong> <span class="nowrap">${esc(app.status)}</span></div>
             <div style="font-size:16pt; font-weight:700; margin:4px 0;">${esc(app.fullName)}</div>
             <div><strong>ประเภทรางวัล:</strong> ${esc(app.awardName)}</div>
-            <div><strong>ตำแหน่ง/สถานศึกษา:</strong> ${esc(app.position)} • ${esc(app.schoolOrOrg)} (${esc(app.agency)})</div>
-            <div><strong>อายุงานถึง 25 ธ.ค. 2569:</strong> <span class="nowrap">${esc(app.serviceText || '-')}</span></div>
+            <div><strong>สถานภาพการปฏิบัติงาน:</strong> <strong>${esc(nomineeStatusLabel(app))}</strong></div>
+            <div><strong>ตำแหน่ง/วิทยฐานะ:</strong> ${esc(app.position || '-')} ${app.academicRank ? `(${esc(app.academicRank)})` : ''} • ${esc(app.personnelType || '')} ${app.subCategory ? `(${esc(app.subCategory)})` : ''}</div>
+            <div><strong>สถานศึกษา/สังกัด:</strong> ${esc(app.schoolOrOrg || '-')} (${esc(app.agency || '-')})</div>
+            <div><strong>อายุงานถึง 25 ธ.ค. 2569:</strong> <span class="nowrap">${esc(app.serviceText || '-')}</span> ${app.startDate ? `(บรรจุ ${U.formatThaiDate(app.startDate)})` : ''}</div>
           </div>
           <div style="text-align:center; border:2px solid #4C1D95; padding:10px 14px; border-radius:8px; min-width:96px;">
             <div style="font-size:12pt;">คะแนนเฉลี่ย</div>
@@ -852,6 +996,21 @@ window.PortalViews = (() => {
             <div style="font-size:11pt;">(${app.evalCount || 0} กรรมการ)</div>
           </div>
         </div>
+        <table style="margin-bottom:12px; font-size:12pt;">
+          <tbody>
+            <tr>
+              <th style="width:22%;">เลขบัตร ปชช.</th><td style="width:28%;">${app.citizenId ? U.formatCitizenId(app.citizenId) : '-'}</td>
+              <th style="width:22%;">โทรศัพท์ / อีเมล</th><td style="width:28%;">${esc(app.phone || '-')} / ${esc(app.email || '-')}</td>
+            </tr>
+            <tr>
+              <th>วันดำรงตำแหน่งปัจจุบัน</th><td>${app.positionStartDate ? U.formatThaiDate(app.positionStartDate) : '-'}</td>
+              <th>วันที่ยื่นใบสมัคร</th><td>${U.formatThaiDateTime(app.createdAt)}</td>
+            </tr>
+            ${app.awardCode === 'PC' ? `<tr><th>ข้อมูลผู้เสนอชื่อ</th><td colspan="3">${esc(app.nominatorType || '')}: <strong>${esc(app.nominatorName || '-')}</strong> (${esc(app.nominatorPosition || '')} • ${esc(app.nominatorOrg || '')}) โทร. ${esc(app.nominatorPhone || '-')}</td></tr>` : ''}
+            ${app.awardCode === 'JR' ? `<tr><th>ผู้บังคับบัญชาผู้รับรอง</th><td colspan="3"><strong>${esc(app.supervisorName || '-')}</strong> (${esc(app.supervisorPosition || '')}) โทร. ${esc(app.supervisorPhone || '-')}</td></tr>` : ''}
+            <tr><th>สรุปความโดดเด่น</th><td colspan="3">${esc(app.summaryHighlight || '-')}</td></tr>
+          </tbody>
+        </table>
         <div class="staff-box">
           <div><strong>เจ้าหน้าที่ผู้ตรวจสอบเอกสาร:</strong> ${app.staffReviewer ? esc(app.staffReviewer) : 'ยังไม่มีเจ้าหน้าที่ตรวจสอบ'}${app.staffReviewedAt ? ` &nbsp; | &nbsp; <strong>ตรวจเมื่อ:</strong> <span class="nowrap">${U.formatThaiDateTime(app.staffReviewedAt)}</span>` : ''}</div>
           ${app.staffNote ? `<div><strong>หมายเหตุการตรวจเอกสาร:</strong> ${esc(app.staffNote)}</div>` : ''}
@@ -1073,7 +1232,10 @@ window.PortalViews = (() => {
                       </div>
                     </td>
                     <td><strong>${esc(D.getAwardByCode(a.awardCode).shortName)}</strong></td>
-                    <td class="tabular" style="font-size:0.84rem;">${esc(a.serviceText || '-')}</td>
+                    <td class="tabular" style="font-size:0.84rem;">
+                      <div>${esc(a.serviceText || '-')}</div>
+                      <div style="margin-top:4px;">${nomineeStatusBadge(a)}</div>
+                    </td>
                     <td>
                       <div style="display:flex; flex-direction:column; gap:3px; font-size:0.81rem;">
                         ${a.infographicUrl ? `<a href="${esc(a.infographicUrl)}" target="_blank" rel="noopener">Infographic 1 หน้า ↗</a>` : '<span style="color:var(--err-ink);">ขาด Infographic</span>'}
@@ -1432,11 +1594,11 @@ window.PortalViews = (() => {
         <div style="display:flex; gap:16px; align-items:flex-start; margin-bottom:16px; flex-wrap:wrap;">
           <img src="${esc(getPhotoSrc(app))}" alt="" class="sdc-avatar" onerror="this.src='${U.avatarPlaceholder(app.fullName)}'">
           <div style="flex:1; min-width:240px;">
-            <strong style="color:var(--purple-950); font-size:1.1rem;">${esc(app.fullName)}</strong><br>
+            <strong style="color:var(--purple-950); font-size:1.1rem;">${esc(app.fullName)}</strong> ${nomineeStatusBadge(app)}<br>
             <span style="color:var(--purple-800); font-weight:600;">${esc(app.awardName)}</span> • ${esc(app.personnelType || '')} ${app.subCategory ? `(${esc(app.subCategory)})` : ''}<br>
             <span style="font-size:0.88rem; color:var(--ink-secondary);">${esc(app.position)} ${esc(app.academicRank || '')} • ${esc(app.schoolOrOrg)} (${esc(app.agency)})</span><br>
             <span style="font-size:0.86rem;">
-              อายุงานถึง 25 ธ.ค.69: <strong class="tabular">${esc(app.serviceText || '-')}</strong> •
+              อายุงานถึง 25 ธ.ค.69: <strong class="tabular">${esc(app.serviceText || '-')}</strong> ${app.startDate ? `(บรรจุ ${U.formatThaiDate(app.startDate)})` : ''} •
               โทร. ${app.phone ? `<a href="tel:${esc(app.phone)}" style="font-weight:600;">${esc(app.phone)}</a>` : '-'} •
               อีเมล: ${hasEmail ? `<strong>${esc(app.email)}</strong>` : '<span class="badge badge-red">ไม่ได้กรอกอีเมล</span>'}
             </span>
@@ -1446,10 +1608,11 @@ window.PortalViews = (() => {
         <div class="table-wrap" style="margin-bottom:16px;">
           <table class="data-table">
             <tbody>
-              <tr><th style="width:28%;">เลขบัตร ปชช.</th><td class="tabular">${U.formatCitizenId(app.citizenId)}</td></tr>
-              ${app.awardCode === 'PC' ? `<tr><th>ข้อมูลผู้เสนอชื่อ (ปูชนียกร)</th><td>${esc(app.nominatorType)}: <strong>${esc(app.nominatorName)}</strong> (${esc(app.nominatorOrg)}) โทร. ${esc(app.nominatorPhone)} • สถานภาพ: ${esc(app.nomineeStatus)}</td></tr>` : ''}
-              ${app.awardCode === 'JR' ? `<tr><th>ผู้บังคับบัญชาผู้รับรอง (จริยากร)</th><td>${esc(app.supervisorName)} (${esc(app.supervisorPosition)}) โทร. ${esc(app.supervisorPhone)}</td></tr>` : ''}
-              <tr><th>สรุปความโดดเด่น</th><td>${esc(app.summaryHighlight || '-')}</td></tr>
+              <tr><th style="width:28%;">เลขบัตร ปชช. / สถานภาพ</th><td class="tabular">${U.formatCitizenId(app.citizenId)} &nbsp;•&nbsp; <strong>${esc(nomineeStatusLabel(app))}</strong></td></tr>
+              <tr><th>วันบรรจุ / วันดำรงตำแหน่งปัจจุบัน</th><td class="tabular">บรรจุ: ${app.startDate ? U.formatThaiDate(app.startDate) : '-'} &nbsp;•&nbsp; ตำแหน่งปัจจุบัน: ${app.positionStartDate ? U.formatThaiDate(app.positionStartDate) : '-'}</td></tr>
+              ${app.awardCode === 'PC' ? `<tr><th>ข้อมูลผู้เสนอชื่อ (ปูชนียกร)</th><td>${esc(app.nominatorType)}: <strong>${esc(app.nominatorName)}</strong> (${esc(app.nominatorPosition || '')} • ${esc(app.nominatorOrg)}) โทร. ${esc(app.nominatorPhone)} • บัตร ปชช. ${app.nominatorCitizenId ? U.formatCitizenId(app.nominatorCitizenId) : '-'}</td></tr>` : ''}
+              ${app.awardCode === 'JR' ? `<tr><th>ผู้บังคับบัญชาผู้รับรอง (จริยากร)</th><td><strong>${esc(app.supervisorName)}</strong> (${esc(app.supervisorPosition)}) โทร. ${esc(app.supervisorPhone)}</td></tr>` : ''}
+              <tr><th>สรุปความโดดเด่น</th><td style="white-space:pre-line;">${esc(app.summaryHighlight || '-')}</td></tr>
               <tr><th>เอกสารใน Google Drive</th><td>
                 <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
                   ${app.infographicUrl ? `<a href="${esc(app.infographicUrl)}" target="_blank" rel="noopener" class="btn btn-gold btn-sm">${U.icon('externalLink', 14)} Infographic 1 หน้า</a>` : '<span class="badge badge-red">ขาด Infographic</span>'}
@@ -2110,6 +2273,10 @@ window.PortalViews = (() => {
                       <span class="code-chip">${esc(a.appCode)}</span>
                       <div style="font-weight:700; margin-top:3px;">${esc(a.fullName)}</div>
                       <div style="font-size:0.78rem; color:var(--ink-muted);">${esc(D.getAwardByCode(a.awardCode).shortName)} • ${esc(a.schoolOrOrg)}</div>
+                      <div style="display:flex; gap:5px; flex-wrap:wrap; align-items:center; margin-top:4px;">
+                        ${nomineeStatusBadge(a)}
+                        <span class="tabular" style="font-size:0.76rem; color:var(--ink-secondary);">${esc(a.serviceText || '-')}</span>
+                      </div>
                     </td>
                     <td style="font-size:0.8rem; white-space:nowrap;">
                       ${a.infographicUrl ? `<div><a href="${esc(a.infographicUrl)}" target="_blank" rel="noopener">Infographic ↗</a></div>` : ''}
@@ -2124,7 +2291,12 @@ window.PortalViews = (() => {
                     <td>${annex === 1 ? `<input type="number" class="inline-score-input" min="0" max="25" step="0.5" placeholder="0-25" data-qk-d="d4" ${isLocked ? 'disabled' : ''}>` : '<span style="color:var(--ink-muted);">-</span>'}</td>
                     <td class="tabular" data-qk-sum><span style="color:var(--ink-muted);">รอกรอก</span></td>
                     <td><input type="text" class="inline-comment-input" placeholder="ความเห็น..." data-qk-comment ${isLocked ? 'disabled' : ''}></td>
-                    <td><button type="button" class="btn btn-secondary btn-sm" data-eval-detail="${a.appCode}" ${isLocked ? 'disabled' : ''}>20 ข้อ</button></td>
+                    <td>
+                      <div style="display:flex; flex-direction:column; gap:4px;">
+                        <button type="button" class="btn btn-secondary btn-sm" data-qk-card="${a.appCode}">การ์ดเต็ม</button>
+                        <button type="button" class="btn btn-primary btn-sm" data-eval-detail="${a.appCode}" ${isLocked ? 'disabled' : ''}>20 ข้อ</button>
+                      </div>
+                    </td>
                   </tr>
                 `;
               }).join('')}
@@ -2205,6 +2377,12 @@ window.PortalViews = (() => {
         }
       });
 
+      wrap.querySelectorAll('[data-qk-card]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const app = pendingMine.find(x => x.appCode === btn.getAttribute('data-qk-card'));
+          if (app) openScoreDetailCardModal(app, root, false);
+        });
+      });
       wrap.querySelectorAll('[data-eval-detail]').forEach(btn => {
         btn.addEventListener('click', () => {
           const app = pendingMine.find(x => x.appCode === btn.getAttribute('data-eval-detail'));
@@ -2411,19 +2589,34 @@ window.PortalViews = (() => {
           ` : ''}
 
           <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:14px; flex-wrap:wrap; padding:14px 16px; background:var(--bg-subtle); border:1px solid var(--border-hairline); border-radius:var(--radius-sm); margin-bottom:16px;">
-            <div style="display:flex; gap:14px; align-items:flex-start;">
-              <img src="${esc(getPhotoSrc(app))}" alt="" style="width:68px; height:84px; object-fit:cover; border-radius:8px; border:1.5px solid var(--gold-500);" onerror="this.src='${U.avatarPlaceholder(app.fullName)}'">
-              <div>
-                <strong style="color:var(--purple-950);">${esc(app.awardName)}</strong> • ${esc(app.personnelType || '')} ${app.subCategory ? `(${esc(app.subCategory)})` : ''}<br>
-                <span style="font-size:0.88rem; color:var(--ink-secondary);">${esc(app.position)} ${esc(app.academicRank || '')} • ${esc(app.schoolOrOrg)} (${esc(app.agency)})</span><br>
-                <span style="font-size:0.84rem; color:var(--ink-muted);">อายุงานถึง 25 ธ.ค. 2569: <strong class="tabular">${esc(app.serviceText || '-')}</strong></span>
-                <p style="margin:6px 0 0; font-size:0.85rem;"><strong>ผลงานเด่น:</strong> ${esc(app.summaryHighlight || '-')}</p>
+            <div style="display:flex; gap:14px; align-items:flex-start; flex:1; min-width:260px;">
+              <img src="${esc(getPhotoSrc(app))}" alt="" style="width:72px; height:90px; object-fit:cover; border-radius:8px; border:1.5px solid var(--gold-500);" onerror="this.src='${U.avatarPlaceholder(app.fullName)}'">
+              <div style="flex:1;">
+                <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:4px;">
+                  <strong style="color:var(--purple-950);">${esc(app.awardName)}</strong>
+                  ${nomineeStatusBadge(app)}
+                </div>
+                <div style="font-size:0.86rem; color:var(--ink-secondary); line-height:1.55;">
+                  <strong>ตำแหน่ง/วิทยฐานะ:</strong> ${esc(app.position || '-')} ${esc(app.academicRank || '')} • ${esc(app.personnelType || '')} ${app.subCategory ? `(${esc(app.subCategory)})` : ''}<br>
+                  <strong>สถานศึกษา/สังกัด:</strong> ${esc(app.schoolOrOrg || '-')} (${esc(app.agency || '-')})<br>
+                  <strong>อายุงานถึง 25 ธ.ค. 2569:</strong> <strong class="tabular">${esc(app.serviceText || '-')}</strong> ${app.startDate ? `(บรรจุ ${U.formatThaiDate(app.startDate)})` : ''}
+                  ${app.positionStartDate ? ` • ดำรงตำแหน่งปัจจุบัน ${U.formatThaiDate(app.positionStartDate)}` : ''}<br>
+                  <strong>ติดต่อ:</strong> โทร. ${esc(app.phone || '-')} • อีเมล: ${esc(app.email || '-')}<br>
+                  ${app.awardCode === 'PC' ? `<strong>ผู้เสนอชื่อ:</strong> ${esc(app.nominatorType || '')} ${esc(app.nominatorName || '-')} (${esc(app.nominatorOrg || '')}) โทร. ${esc(app.nominatorPhone || '-')}<br>` : ''}
+                  ${app.awardCode === 'JR' ? `<strong>ผู้บังคับบัญชาผู้รับรอง:</strong> ${esc(app.supervisorName || '-')} (${esc(app.supervisorPosition || '')}) โทร. ${esc(app.supervisorPhone || '-')}<br>` : ''}
+                  ${app.staffReviewer ? `<strong>ผู้ตรวจสอบเอกสาร:</strong> ${esc(app.staffReviewer)}${app.staffNote ? ` • หมายเหตุ: ${esc(app.staffNote)}` : ''}` : ''}
+                </div>
+                <p style="margin:6px 0 0; font-size:0.85rem; white-space:pre-line;"><strong>สรุปความโดดเด่น:</strong> ${esc(app.summaryHighlight || '-')}</p>
               </div>
             </div>
             <div style="display:flex; flex-direction:column; gap:6px; flex-shrink:0;">
+              <button type="button" class="btn btn-primary btn-sm" id="btnEvalOpenFullCard">${U.icon('eye', 14)} เปิดการ์ดข้อมูลเต็ม</button>
               ${app.infographicUrl ? `<a href="${esc(app.infographicUrl)}" target="_blank" rel="noopener" class="btn btn-gold btn-sm">${U.icon('externalLink', 14)} เปิด Infographic 1 หน้า</a>` : ''}
+              ${app.kp7Url ? `<a href="${esc(app.kp7Url)}" target="_blank" rel="noopener" class="btn btn-success btn-sm">${U.icon('externalLink', 14)} เปิด ก.พ.7 / รับรองงาน</a>` : ''}
               ${app.evidenceUrl ? `<a href="${esc(app.evidenceUrl)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${U.icon('externalLink', 14)} เปิด PDF หลักฐาน</a>` : ''}
               ${app.certFormUrl ? `<a href="${esc(app.certFormUrl)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${U.icon('externalLink', 14)} เปิดแบบรับรอง</a>` : ''}
+              ${app.extraUrl ? `<a href="${esc(app.extraUrl)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${U.icon('externalLink', 14)} เปิดไฟล์เพิ่มเติม</a>` : ''}
+              ${app.driveFolderUrl ? `<a href="${esc(app.driveFolderUrl)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">${U.icon('externalLink', 14)} โฟลเดอร์ Drive</a>` : ''}
             </div>
           </div>
 
@@ -2464,6 +2657,10 @@ window.PortalViews = (() => {
       `;
 
       window.App.openModal(html);
+
+      document.querySelector('#btnEvalOpenFullCard')?.addEventListener('click', () => {
+        openScoreDetailCardModal(app, root, false);
+      });
 
       const recalc = () => {
         const totalEl = document.querySelector('#evalTotalDisplay');
@@ -2694,6 +2891,7 @@ window.PortalViews = (() => {
         </div>
       `;
       window.App.openModal(html);
+
       document.querySelector('#btnSavePastPS')?.addEventListener('click', async () => {
         const r = await window.ApiClient.call('adminAddPastPhetSema', {
           prefix: document.querySelector('#ppPrefix').value.trim(),

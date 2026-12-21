@@ -614,6 +614,25 @@ window.PublicViews = (() => {
               ${renderThaiDateInputs('sc_startDate', prev.startDate || '', 'วันที่บรรจุ / เริ่มปฏิบัติงาน (พ.ศ.)', award.annex === 1 || isJR)}
             </div>
 
+            ${(isNom || isJR) ? `
+              <div class="field" style="margin-bottom:16px; background:var(--purple-50); border:1.5px solid var(--purple-100); border-radius:var(--radius-sm); padding:14px 16px;">
+                <label style="margin-bottom:8px; color:var(--purple-950);">
+                  สถานภาพการปฏิบัติงานปัจจุบัน ${isNom ? '(ของผู้ได้รับการเสนอชื่อ)' : '(ของผู้สมัคร)'} <span class="req">*</span>
+                  <span style="font-weight:400; font-size:0.84rem; color:var(--ink-muted);">— กรุณาติ๊กเลือกให้ชัดเจน (รางวัลนี้ไม่ได้บังคับแนบ ก.พ.7)</span>
+                </label>
+                <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(240px, 1fr)); gap:10px;">
+                  <label class="check-box-row" style="background:#FFFFFF; margin:0;">
+                    <input type="radio" name="sc_nomineeStatus" id="sc_statusActive" value="ปฏิบัติหน้าที่อยู่" ${prev.nomineeStatus === 'ปฏิบัติหน้าที่อยู่' ? 'checked' : ''}>
+                    <span><strong>ยังอยู่ในราชการ / ปฏิบัติหน้าที่อยู่</strong> (ยังไม่เกษียณอายุราชการ)</span>
+                  </label>
+                  <label class="check-box-row" style="background:#FFFFFF; margin:0;">
+                    <input type="radio" name="sc_nomineeStatus" id="sc_statusRetired" value="เกษียณอายุราชการ" ${prev.nomineeStatus === 'เกษียณอายุราชการ' ? 'checked' : ''}>
+                    <span><strong>เกษียณอายุราชการแล้ว</strong> (เคยปฏิบัติงานด้านการศึกษาใน จ.อุบลฯ)</span>
+                  </label>
+                </div>
+              </div>
+            ` : ''}
+
             <div id="sc_tenureBox" class="tenure-result" style="margin-bottom:20px;">
               <div>
                 <strong>อายุการทำงาน (นับจากวันบรรจุ ถึงวันที่ 25 ธันวาคม 2569):</strong>
@@ -824,7 +843,14 @@ window.PublicViews = (() => {
           applyState.selectedAward = alt;
           renderPreScreeningGate(root, D.getAwardByCode(alt), appState);
         });
+      } else if (res.years >= 40) {
+        box.className = 'tenure-result';
+        box.style.borderColor = 'var(--warn-border)';
+        box.style.background = 'var(--warn-bg)';
+        bdg.innerHTML = `<span class="badge badge-amber">อายุงาน ${res.years} ปี — โปรดตรวจว่ากรอก “พ.ศ. บรรจุ” ไม่ใช่ “พ.ศ. เกิด”</span>`;
       } else {
+        box.style.borderColor = '';
+        box.style.background = '';
         box.className = 'tenure-result ok';
         bdg.innerHTML = `<span class="badge badge-green">อายุงานผ่านเกณฑ์ ${award.minYears > 0 ? `(≥ ${award.minYears} ปี)` : '(ไม่จำกัดอายุงาน)'}</span>`;
       }
@@ -836,6 +862,14 @@ window.PublicViews = (() => {
     });
     updateScTenure();
 
+    const readScNomineeStatus = () => {
+      if (award.code === 'PC' || award.code === 'JR') {
+        const checked = root.querySelector('input[name="sc_nomineeStatus"]:checked');
+        return checked ? checked.value : '';
+      }
+      return 'ปฏิบัติหน้าที่อยู่';
+    };
+
     // Submit Pre-Screening Gate
     root.querySelector('#preScreenForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -845,6 +879,7 @@ window.PublicViews = (() => {
       const lastName = lnEl.value.trim();
       const citizenId = cidEl.value.replace(/\D/g, '');
       const startDate = readThaiDateIso('sc_startDate');
+      const nomineeStatus = readScNomineeStatus();
 
       if (!prefix || !firstName || !lastName) {
         window.App.toast('กรุณากรอกคำนำหน้า ชื่อ และนามสกุลให้ครบถ้วน', 'err');
@@ -857,6 +892,11 @@ window.PublicViews = (() => {
       }
       if (startDate === 'INVALID' || ((award.annex === 1 || award.code === 'JR') && !startDate)) {
         window.App.toast('กรุณาระบุวันที่บรรจุ/เริ่มปฏิบัติงานให้ถูกต้อง', 'err');
+        return;
+      }
+      if ((award.code === 'PC' || award.code === 'JR') && !nomineeStatus) {
+        window.App.toast('กรุณาติ๊กเลือกสถานภาพการปฏิบัติงาน (ยังอยู่ในราชการ หรือ เกษียณอายุราชการแล้ว) ก่อนดำเนินการต่อครับ', 'err');
+        root.querySelector('#sc_statusActive')?.focus();
         return;
       }
 
@@ -944,7 +984,7 @@ window.PublicViews = (() => {
         });
         host.querySelectorAll('[data-switch-alt]').forEach(b => {
           b.addEventListener('click', () => {
-            applyState.screenedData = { prefix, firstName, lastName, citizenId, startDate };
+            applyState.screenedData = { prefix, firstName, lastName, citizenId, startDate, nomineeStatus };
             applyState.selectedAward = b.getAttribute('data-switch-alt');
             renderPreScreeningGate(root, D.getAwardByCode(applyState.selectedAward), appState);
           });
@@ -953,20 +993,81 @@ window.PublicViews = (() => {
         return;
       }
 
-      // ผ่านการคัดกรอง 100%! เก็บข้อมูลแล้วเปิดด่านที่ 2 (ฟอร์มกรอกข้อมูลเต็ม + แนบเอกสาร)
-      applyState.screenedData = {
-        prefix,
-        firstName,
-        lastName,
-        citizenId,
-        startDate: startDate || '',
-        tenureText: res.tenure ? res.tenure.text : '-',
-        tenureYears: res.tenure ? res.tenure.years : 0,
-        tenureMonths: res.tenure ? res.tenure.months : 0
+      const proceedToStage2 = () => {
+        applyState.screenedData = {
+          prefix,
+          firstName,
+          lastName,
+          citizenId,
+          startDate: startDate || '',
+          nomineeStatus: nomineeStatus || 'ปฏิบัติหน้าที่อยู่',
+          tenureText: res.tenure ? res.tenure.text : '-',
+          tenureYears: res.tenure ? res.tenure.years : 0,
+          tenureMonths: res.tenure ? res.tenure.months : 0
+        };
+        applyState.stage = 'form';
+        window.App.toast(`ผ่านการคัดกรองคุณสมบัติเบื้องต้นสำหรับ${award.shortName}แล้ว`, 'ok');
+        renderFullApplicationForm(root, award, appState);
       };
-      applyState.stage = 'form';
-      window.App.toast(`ผ่านการคัดกรองคุณสมบัติเบื้องต้นสำหรับ${award.shortName}แล้ว`, 'ok');
-      renderFullApplicationForm(root, award, appState);
+
+      // ป๊อปอัปแจ้งเตือนให้ตรวจสอบความถูกต้องของปี พ.ศ. ที่กรอก (สำหรับรางวัลที่ไม่ได้บังคับ ก.พ.7 หรืออายุงานสูงผิดปกติ ≥ 40 ปี)
+      const isNoKp7Award = award.code === 'PC' || award.code === 'JR';
+      const tenureYears = res.tenure ? Number(res.tenure.years || 0) : 0;
+      const shouldConfirmYearPopup = (isNoKp7Award && !!startDate) || tenureYears >= 42;
+
+      if (shouldConfirmYearPopup) {
+        const beYear = Number(startDate.split('-')[0]) + 543;
+        const isHighTenure = tenureYears >= 40;
+        const statusLabel = nomineeStatus === 'เกษียณอายุราชการ'
+          ? 'เกษียณอายุราชการแล้ว'
+          : 'ปฏิบัติหน้าที่อยู่ (ยังอยู่ในราชการ / ยังไม่เกษียณ)';
+
+        const popupHtml = `
+          <div class="modal-header">
+            <h3>${U.icon('alertCircle', 19)} กรุณาตรวจสอบความถูกต้องของปี พ.ศ. บรรจุก่อนดำเนินการต่อ</h3>
+            <button type="button" class="modal-close" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
+          </div>
+          <div class="modal-body">
+            <div class="notice ${isHighTenure ? 'err' : 'warn'}" style="margin-bottom:14px;">
+              ${U.icon('alertCircle', 20)}
+              <div>
+                <strong>${isHighTenure ? `คำเตือนสำคัญ: อายุงานที่คำนวณได้สูงถึง ${tenureYears} ปี!` : `ตรวจสอบปี พ.ศ. บรรจุสำหรับ${esc(award.name)} (ไม่ได้บังคับแนบ ก.พ.7)`}</strong><br>
+                กรุณาตรวจสอบให้แน่ใจว่าปี <strong>พ.ศ. ${beYear}</strong> ที่ท่านกรอกคือ <strong>“ปี พ.ศ. บรรจุ/เริ่มปฏิบัติงานจริง”</strong> <span style="text-decoration:underline; font-weight:700;">ไม่ใช่ปี พ.ศ. เกิด</span> เพื่อไม่ให้เจ้าหน้าที่และคณะกรรมการเข้าใจคลาดเคลื่อนครับ
+              </div>
+            </div>
+            <div class="table-wrap" style="margin-bottom:14px;">
+              <table class="data-table">
+                <tbody>
+                  <tr><th style="width:42%;">วัน/เดือน/ปี พ.ศ. บรรจุที่ท่านกรอก</th><td><strong class="tabular" style="font-size:1.05rem; color:var(--purple-950);">${U.formatThaiDate(startDate)}</strong></td></tr>
+                  <tr><th>อายุงานที่ระบบคำนวณได้ (ถึง 25 ธ.ค. 2569)</th><td class="tabular"><strong style="color:${isHighTenure ? 'var(--err-ink)' : 'var(--purple-900)'};">${esc(res.tenure ? res.tenure.text : '-')}</strong></td></tr>
+                  <tr><th>สถานภาพการปฏิบัติงานที่ท่านเลือก</th><td><span class="badge ${nomineeStatus === 'เกษียณอายุราชการ' ? 'badge-gold' : 'badge-indigo'}">${esc(statusLabel)}</span></td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div style="font-size:0.86rem; color:var(--ink-secondary);">
+              หากท่านเผลอพิมพ์ <strong>พ.ศ. เกิด</strong> หรือเลือกสถานภาพผิด กรุณากดปุ่ม <strong>“กลับไปแก้ไข พ.ศ.”</strong> ด้านล่างเพื่อแก้ไขให้ถูกต้องก่อนครับ
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" id="btnFixBirthYear">${U.icon('edit', 15)} กลับไปแก้ไข พ.ศ. / สถานภาพ</button>
+            <button type="button" class="btn btn-gold" id="btnConfirmYearProceed">${U.icon('checkCircle', 16)} ยืนยันว่ากรอก พ.ศ. บรรจุ และสถานภาพถูกต้องแล้ว</button>
+          </div>
+        `;
+        window.App.openModal(popupHtml);
+        document.querySelector('#btnFixBirthYear')?.addEventListener('click', () => {
+          window.App.closeModal();
+          const yEl = root.querySelector('#sc_startDate_y');
+          yEl?.focus();
+          yEl?.select();
+        });
+        document.querySelector('#btnConfirmYearProceed')?.addEventListener('click', () => {
+          window.App.closeModal();
+          proceedToStage2();
+        });
+        return;
+      }
+
+      proceedToStage2();
     });
   }
 
@@ -1109,12 +1210,12 @@ window.PublicViews = (() => {
                 <label for="academicRank">วิทยฐานะ / ระดับ (ถ้ามี)</label>
                 <input type="text" id="academicRank" placeholder="เช่น ครูชำนาญการพิเศษ / เชี่ยวชาญ / ปฏิบัติการ">
               </div>
-              ${isNom ? `
+              ${(isNom || isJR) ? `
                 <div class="field">
-                  <label for="nomineeStatus">สถานภาพของผู้ได้รับการเสนอชื่อ <span class="req">*</span></label>
+                  <label for="nomineeStatus">สถานภาพการปฏิบัติงาน <span class="req">*</span></label>
                   <select id="nomineeStatus" required>
-                    <option value="ปฏิบัติหน้าที่อยู่">ปฏิบัติหน้าที่อยู่</option>
-                    <option value="เกษียณอายุราชการ">เกษียณอายุราชการ (เคยปฏิบัติงานด้านการศึกษาใน จ.อุบลฯ)</option>
+                    <option value="ปฏิบัติหน้าที่อยู่" ${sc.nomineeStatus !== 'เกษียณอายุราชการ' ? 'selected' : ''}>ปฏิบัติหน้าที่อยู่ (ยังอยู่ในราชการ / ยังไม่เกษียณ)</option>
+                    <option value="เกษียณอายุราชการ" ${sc.nomineeStatus === 'เกษียณอายุราชการ' ? 'selected' : ''}>เกษียณอายุราชการแล้ว (เคยปฏิบัติงานด้านการศึกษาใน จ.อุบลฯ)</option>
                   </select>
                 </div>
               ` : ''}
@@ -1438,7 +1539,7 @@ window.PublicViews = (() => {
       supervisorName: getVal('supervisorName'),
       supervisorPosition: getVal('supervisorPosition'),
       supervisorPhone: getVal('supervisorPhone'),
-      nomineeStatus: getVal('nomineeStatus') || 'ปฏิบัติหน้าที่อยู่',
+      nomineeStatus: getVal('nomineeStatus') || sc.nomineeStatus || 'ปฏิบัติหน้าที่อยู่',
       nominatorType: getVal('nominatorType'),
       nominatorName: getVal('nominatorName'),
       nominatorCitizenId: getVal('nominatorCitizenId').replace(/\D/g, ''),
