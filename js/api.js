@@ -97,13 +97,18 @@ window.ApiClient = (() => {
         announcementUnlockDate: '2026-12-29',
         announcementDateText: 'วันอังคารที่ 29 ธันวาคม 2569',
         ceremonyDateText: 'วันเสาร์ที่ 16 มกราคม 2570 ณ โรงแรมสุนีย์แกรนด์ จังหวัดอุบลราชธานี',
-        confirmationOpen: 'FALSE', // ปิดไว้ก่อนตามที่ผู้ใช้กำหนด (Admin กดเปิดได้ทันทีในหน้าตั้งค่า!)
-        plaqueOrderOpen: 'FALSE',  // ปิดโหมดโล่มีค่าใช้จ่ายไว้ก่อน (เกียรติบัตรฟรี)
-        plaqueFeeAmount: '850',
-        plaquePaymentInfo: 'เกียรติบัตรไม่มีค่าใช้จ่าย | หากประสงค์สั่งจองโล่รางวัลเพิ่มเติม (เมื่อเปิดรอบ) จะแจ้งอัตราและเลขบัญชีทางการของ สนง.ศธจ.อุบลราชธานี',
-        evalPassThreshold: '80',
+        confirmationOpen: 'TRUE', // เปิดอัตโนมัติพร้อมประกาศผลวันที่ 29 ธ.ค. 2569
+        plaqueOrderOpen: 'TRUE',
+        certFeeAmount: '100',
+        plaqueFeeAmount: '1000',
+        plaqueBoxFeeAmount: '1200',
+        shippingFeeAmount: '100',
+        plaquePaymentInfo: 'เกียรติบัตร 100 บาท | โล่รางวัล 1,000 บาท | โล่รางวัลพร้อมกล่อง 1,200 บาท | ค่าจัดส่งไปรษณีย์ 100 บาท (เฉพาะรางวัลอุบลคุรุคุณากรราชธานีและรางวัลอุบลเสมาคุณูปการ)',
+        evalPassThreshold: '95',
+        psFallbackThreshold: '85',
         evalMode: 'all',
         evaluationLocked: 'FALSE',
+        resultEmailAutoQueue: 'FALSE',
         telegramEnabled: 'FALSE',
         telegramBotToken: '',
         telegramChatId: '',
@@ -113,6 +118,7 @@ window.ApiClient = (() => {
         contactPhone: 'สำนักงานศึกษาธิการจังหวัดอุบลราชธานี โทร. 045-244-590',
         announcementNote: 'การพิจารณาตัดสินของคณะกรรมการให้ถือเป็นที่สุด'
       },
+      visits: { total: 1248, today: 86, date: new Date().toISOString().slice(0, 10) },
       users: [
         { username: 'admin', password: 'Ubn@2569', role: 'admin', fullName: 'ผู้ดูแลระบบหลัก (ศธจ.อุบลราชธานี)', position: 'ผู้ดูแลระบบ', org: 'สำนักงานศึกษาธิการจังหวัดอุบลราชธานี', assignedAwards: 'ALL', assignedPersonnelTypes: 'ALL', assignedSubjects: 'ALL', active: true },
         { username: 'staff01', password: 'Staff@2569', role: 'staff', fullName: 'นางสาวกัญญาพัชร วงศ์อุบล', position: 'นักทรัพยากรบุคคลชำนาญการ', org: 'สำนักงานศึกษาธิการจังหวัดอุบลราชธานี', assignedAwards: 'ALL', assignedPersonnelTypes: 'ALL', assignedSubjects: 'ALL', active: true },
@@ -356,6 +362,16 @@ window.ApiClient = (() => {
       };
     }
 
+    if (action === 'recordVisit') {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      if (!db.visits) db.visits = { total: 0, today: 0, date: todayStr };
+      db.visits.total = Number(db.visits.total || 0) + 1;
+      db.visits.today = (db.visits.date === todayStr) ? (Number(db.visits.today || 0) + 1) : 1;
+      db.visits.date = todayStr;
+      saveDb(db);
+      return { ok: true, visits: db.visits };
+    }
+
     if (action === 'getPublicBootstrap') {
       const active = db.applications.filter(a => a.status !== 'ยกเลิก');
       const byAward = { PS: 0, RT: 0, KN: 0, PC: 0, JR: 0 };
@@ -372,24 +388,32 @@ window.ApiClient = (() => {
         : 0;
       const deadlinePassed = window.Utils.isApplicationDeadlinePassed();
       const dateUnlocked = window.Utils.isAnnouncementDateReached();
+      const annActive = db.settings.announcementPublished === 'TRUE' && dateUnlocked;
       return {
         ok: true,
         settings: {
           applicationOpen: db.settings.applicationOpen === 'TRUE' && !deadlinePassed,
           deadlinePassed,
           applicationDeadline: db.settings.applicationDeadline,
-          announcementPublished: db.settings.announcementPublished === 'TRUE' && dateUnlocked,
+          announcementPublished: annActive,
           announcementDateUnlocked: dateUnlocked,
           announcementDateText: db.settings.announcementDateText,
           ceremonyDateText: db.settings.ceremonyDateText,
-          confirmationOpen: db.settings.confirmationOpen === 'TRUE',
-          plaqueOrderOpen: db.settings.plaqueOrderOpen === 'TRUE',
-          plaqueFeeAmount: Number(db.settings.plaqueFeeAmount || 0),
+          confirmationOpen: annActive && db.settings.confirmationOpen !== 'FALSE',
+          confirmationSettingEnabled: db.settings.confirmationOpen !== 'FALSE',
+          plaqueOrderOpen: true,
+          certFeeAmount: Number(db.settings.certFeeAmount || 100),
+          plaqueFeeAmount: Number(db.settings.plaqueFeeAmount || 1000),
+          plaqueBoxFeeAmount: Number(db.settings.plaqueBoxFeeAmount || 1200),
+          shippingFeeAmount: Number(db.settings.shippingFeeAmount || 100),
           plaquePaymentInfo: db.settings.plaquePaymentInfo,
+          evalPassThreshold: Number(db.settings.evalPassThreshold || 95),
+          psFallbackThreshold: Number(db.settings.psFallbackThreshold || 85),
           contactPhone: db.settings.contactPhone,
           announcementNote: db.settings.announcementNote
         },
-        stats: { totalApplications: active.length, byAward, byStatus, surveyCount: db.surveys.length, avgSatisfaction: avgSat }
+        stats: { totalApplications: active.length, byAward, byStatus, surveyCount: db.surveys.length, avgSatisfaction: avgSat },
+        visits: db.visits || { total: 1248, today: 86, date: new Date().toISOString().slice(0, 10) }
       };
     }
 
@@ -397,17 +421,29 @@ window.ApiClient = (() => {
       const dateUnlocked = window.Utils.isAnnouncementDateReached();
       const isPub = db.settings.announcementPublished === 'TRUE' && dateUnlocked;
       const confSet = new Set(db.confirmations.map(c => c.appCode));
+      const awardOrder = { PS: 1, RT: 2, KN: 3, PC: 4, JR: 5 };
       const winners = isPub
         ? db.applications.filter(a => a.published === 'TRUE' && a.status === 'ผ่านการคัดเลือก').map(a => {
             const info = window.AWARD_DATA.getAwardByCode(a.awardCode);
             return {
               appCode: a.appCode, awardCode: a.awardCode, awardName: a.awardName,
+              originalAwardCode: a.originalAwardCode || '', originalAwardName: a.originalAwardName || '',
               personnelType: a.personnelType, subCategory: a.subCategory,
               fullName: a.fullName, position: a.position, academicRank: a.academicRank,
               schoolOrOrg: a.schoolOrOrg, agency: a.agency,
+              serviceYears: Number(a.serviceYears || 0), serviceMonths: Number(a.serviceMonths || 0), serviceDays: Number(a.serviceDays || 0),
+              serviceText: a.serviceText || '-',
+              avgScore: a.avgScore !== '' && a.avgScore !== undefined ? Number(a.avgScore) : '',
               signer: info.signer, mustAttendSelf: info.mustAttendSelf,
               publishedAt: a.publishedAt, confirmed: confSet.has(a.appCode)
             };
+          }).sort((a, b) => {
+            const oa = awardOrder[a.awardCode] || 99, ob = awardOrder[b.awardCode] || 99;
+            if (oa !== ob) return oa - ob;
+            const da = a.serviceYears * 365 + a.serviceMonths * 30 + a.serviceDays;
+            const dbDays = b.serviceYears * 365 + b.serviceMonths * 30 + b.serviceDays;
+            if (dbDays !== da) return dbDays - da;
+            return String(a.appCode).localeCompare(String(b.appCode));
           })
         : [];
       return {
@@ -416,7 +452,7 @@ window.ApiClient = (() => {
         announcementDateUnlocked: dateUnlocked,
         announcementDateText: db.settings.announcementDateText,
         ceremonyDateText: db.settings.ceremonyDateText,
-        confirmationOpen: db.settings.confirmationOpen === 'TRUE',
+        confirmationOpen: isPub && db.settings.confirmationOpen !== 'FALSE',
         announcementNote: db.settings.announcementNote,
         winners
       };
@@ -429,19 +465,92 @@ window.ApiClient = (() => {
         a.status !== 'ยกเลิก' && (a.appCode.toUpperCase() === q.toUpperCase() || (digits.length === 13 && a.citizenId === digits))
       );
       if (!found) return { ok: false, error: 'ไม่พบข้อมูลใบสมัครจากรหัสหรือเลขประจำตัวประชาชนที่ระบุ' };
-      const isPub = db.settings.announcementPublished === 'TRUE' && window.Utils.isAnnouncementDateReached() && found.published === 'TRUE';
+      const dateUnlocked = window.Utils.isAnnouncementDateReached();
+      const isGlobalOpen = db.settings.announcementPublished === 'TRUE' && dateUnlocked;
+      const isWinnerPub = isGlobalOpen && found.status === 'ผ่านการคัดเลือก' && found.published === 'TRUE';
       let publicStatus = found.status;
-      if (!isPub && (found.status === 'ผ่านการคัดเลือก' || found.status === 'ไม่ผ่านการคัดเลือก')) {
+      if (!isGlobalOpen && (found.status === 'ผ่านการคัดเลือก' || found.status === 'ไม่ผ่านการคัดเลือก')) {
         publicStatus = 'อยู่ระหว่างการพิจารณาของคณะกรรมการ';
       }
       const conf = db.confirmations.find(c => c.appCode === found.appCode);
+      const passThreshold = Number(db.settings.evalPassThreshold || 95);
+      const psFallbackThreshold = Number(db.settings.psFallbackThreshold || 85);
+
+      let evaluationCard = null;
+      let psFallbackEligible = false;
+      if (isGlobalOpen && (found.status === 'ผ่านการคัดเลือก' || found.status === 'ไม่ผ่านการคัดเลือก')) {
+        const evs = db.evaluations.filter(e => e.appCode === found.appCode);
+        const isJR = found.awardCode === 'JR' || found.originalAwardCode === 'JR';
+        const dSums = {}, dCnts = {}, iSums = {}, iCnts = {};
+        let scoredCount = 0;
+        evs.forEach(ev => {
+          if (ev.evalMode !== 'passfail') {
+            scoredCount++;
+            try {
+              const d = JSON.parse(ev.domainScoresJson || '{}');
+              Object.keys(d).forEach(k => { if (!isNaN(Number(d[k]))) { dSums[k] = (dSums[k] || 0) + Number(d[k]); dCnts[k] = (dCnts[k] || 0) + 1; } });
+            } catch (e) {}
+            try {
+              const it = JSON.parse(ev.scoresJson || '{}');
+              Object.keys(it).forEach(k => { if (!isNaN(Number(it[k]))) { iSums[k] = (iSums[k] || 0) + Number(it[k]); iCnts[k] = (iCnts[k] || 0) + 1; } });
+            } catch (e) {}
+          }
+        });
+        const domainAverages = {};
+        Object.keys(dSums).forEach(k => { domainAverages[k] = Number((dSums[k] / dCnts[k]).toFixed(2)); });
+        const itemAverages = {};
+        Object.keys(iSums).forEach(k => { itemAverages[k] = Number((iSums[k] / iCnts[k]).toFixed(2)); });
+        if (evs.length > 0 || found.avgScore !== '') {
+          evaluationCard = {
+            awardCode: found.awardCode,
+            evaluatedAwardCode: found.originalAwardCode || found.awardCode,
+            awardAnnex: window.AWARD_DATA.getAwardByCode(found.originalAwardCode || found.awardCode).annex,
+            isPassFailOnly: isJR,
+            evalCount: evs.length,
+            scoredCount,
+            avgScore: (!isJR && found.avgScore !== '') ? Number(found.avgScore) : null,
+            passThreshold,
+            psFallbackThreshold,
+            committeeResult: found.committeeResult || '',
+            passCount: Number(found.evalPassCount || 0),
+            failCount: Number(found.evalFailCount || 0),
+            domainAverages,
+            itemAverages,
+            hasDetailedItems: Object.keys(itemAverages).length > 0,
+            anonymousEvaluations: evs.map((ev, idx) => {
+              let dObj = {};
+              try { dObj = JSON.parse(ev.domainScoresJson || '{}'); } catch (e) {}
+              return {
+                judgeLabel: `กรรมการคนที่ ${idx + 1}`,
+                evalMode: ev.evalMode || 'domain',
+                domainScores: dObj,
+                totalScore: ev.evalMode === 'passfail' ? '' : Number(ev.totalScore || 0),
+                maxScore: ev.evalMode === 'passfail' ? '' : Number(ev.maxScore || 100),
+                percentage: ev.evalMode === 'passfail' ? '' : Number(ev.percentage || 0),
+                decision: ev.decision || '',
+                comment: ev.comment || ''
+              };
+            })
+          };
+        }
+        const avgNum = found.avgScore !== '' && found.avgScore !== undefined ? Number(found.avgScore) : -1;
+        if (found.awardCode === 'PS' && found.status === 'ไม่ผ่านการคัดเลือก' && avgNum >= psFallbackThreshold && avgNum < passThreshold) {
+          psFallbackEligible = true;
+        }
+      }
+
       return {
         ok: true,
         application: {
           appCode: found.appCode, awardCode: found.awardCode, awardName: found.awardName,
+          originalAwardCode: found.originalAwardCode || '', originalAwardName: found.originalAwardName || '',
+          psFallbackAcceptedAt: found.psFallbackAcceptedAt || '',
           personnelType: found.personnelType, subCategory: found.subCategory,
-          fullName: found.fullName, position: found.position, schoolOrOrg: found.schoolOrOrg,
-          agency: found.agency, serviceText: found.serviceText, createdAt: found.createdAt,
+          fullName: found.fullName, position: found.position, academicRank: found.academicRank || '',
+          schoolOrOrg: found.schoolOrOrg, agency: found.agency, serviceText: found.serviceText,
+          startDate: found.startDate || '', positionStartDate: found.positionStartDate || '',
+          nomineeStatus: found.nomineeStatus || '', summaryHighlight: found.summaryHighlight || '',
+          photoUrl: found.photoUrl || '', createdAt: found.createdAt,
           status: publicStatus,
           staffNote: (found.status === 'ขอเอกสารเพิ่มเติม' || found.status === 'ไม่ผ่านคุณสมบัติ') ? found.staffNote : '',
           hasInfographic: !!found.infographicFileId,
@@ -454,17 +563,44 @@ window.ApiClient = (() => {
           deadlinePassed: window.Utils.isApplicationDeadlinePassed(),
           lastApplicantNotifAt: found.lastApplicantNotifAt || '',
           staffChecklistJson: found.staffChecklistJson || '',
-          isWinnerPublished: isPub && found.status === 'ผ่านการคัดเลือก',
-          confirmationOpen: db.settings.confirmationOpen === 'TRUE',
+          announcementDateUnlocked: dateUnlocked,
+          announcementPublished: isGlobalOpen,
+          evaluationCard,
+          psFallbackEligible,
+          psFallbackThreshold,
+          passThreshold,
+          isWinnerPublished: isWinnerPub,
+          confirmationOpen: isGlobalOpen && db.settings.confirmationOpen !== 'FALSE',
           confirmed: !!conf,
           confirmationSummary: conf || null
         }
       };
     }
 
+    if (action === 'acceptPhetSemaFallback') {
+      const code = String(data.appCode || '').trim().toUpperCase();
+      const cid = String(data.citizenId || '').replace(/\D/g, '');
+      const found = db.applications.find(a => a.appCode === code && a.citizenId === cid);
+      if (!found) return { ok: false, error: 'ไม่พบใบสมัครหรือเลขประจำตัวประชาชนไม่ตรงกัน' };
+      const now = nowStr();
+      found.originalAwardCode = 'PS';
+      found.originalAwardName = 'รางวัลอุบลคุรุคุณากรเพชรเสมา';
+      found.awardCode = 'RT';
+      found.awardName = 'รางวัลอุบลคุรุคุณากรราชธานี';
+      found.status = 'ผ่านการคัดเลือก';
+      found.committeeResult = 'ผ่านเกณฑ์ (โอนสิทธิ์จากเพชรเสมา)';
+      found.psFallbackEligible = 'ACCEPTED';
+      found.psFallbackAcceptedAt = now;
+      found.published = 'TRUE';
+      found.publishedAt = now;
+      found.updatedAt = now;
+      saveDb(db);
+      return { ok: true, appCode: code, newAwardCode: 'RT', newAwardName: 'รางวัลอุบลคุรุคุณากรราชธานี', confirmationOpen: db.settings.confirmationOpen !== 'FALSE' };
+    }
+
     if (action === 'precheckEligibility') {
       if (window.Utils.isApplicationDeadlinePassed()) {
-        return { ok: false, closed: true, error: 'ปิดรับการยื่นใบสมัครแล้ว (สิ้นสุดเวลา 24.00 น. ของวันศุกร์ที่ 25 ธันวาคม 2569)' };
+        return { ok: false, closed: true, error: 'ปิดรับการยื่นใบสมัครแล้ว (สิ้นสุดเวลา 23.59 น. ของวันศุกร์ที่ 25 ธันวาคม 2569)' };
       }
       if (db.settings.applicationOpen !== 'TRUE') {
         return { ok: false, closed: true, error: 'ขณะนี้ปิดรับการยื่นใบสมัคร/เสนอชื่อแล้ว' };
@@ -531,7 +667,7 @@ window.ApiClient = (() => {
 
     if (action === 'createApplication') {
       if (window.Utils.isApplicationDeadlinePassed()) {
-        return { ok: false, error: 'ปิดรับการยื่นใบสมัครแล้ว (สิ้นสุดเวลา 24.00 น. ของวันศุกร์ที่ 25 ธันวาคม 2569)' };
+        return { ok: false, error: 'ปิดรับการยื่นใบสมัครแล้ว (สิ้นสุดเวลา 23.59 น. ของวันศุกร์ที่ 25 ธันวาคม 2569)' };
       }
       if (db.settings.applicationOpen !== 'TRUE') return { ok: false, error: 'ขณะนี้ปิดรับการยื่นใบสมัครแล้ว' };
       const award = window.AWARD_DATA.getAwardByCode(data.awardCode);
@@ -643,7 +779,7 @@ window.ApiClient = (() => {
 
     if (action === 'uploadSupplementDocument') {
       if (window.Utils.isApplicationDeadlinePassed()) {
-        return { ok: false, error: 'เลยกำหนดส่งเอกสารแล้ว (สิ้นสุดเวลา 24.00 น. ของวันศุกร์ที่ 25 ธันวาคม 2569)' };
+        return { ok: false, error: 'เลยกำหนดส่งเอกสารแล้ว (สิ้นสุดเวลา 23.59 น. ของวันศุกร์ที่ 25 ธันวาคม 2569)' };
       }
       const code = String(data.appCode || '').trim().toUpperCase();
       const cid = String(data.citizenId || '').replace(/\D/g, '');
@@ -686,8 +822,8 @@ window.ApiClient = (() => {
       if (!window.Utils.isAnnouncementDateReached()) {
         return { ok: false, closed: true, error: 'หน้าประกาศผลและระบบตอบรับการเข้ารับรางวัลถูกล็อกไว้จนถึงวันอังคารที่ 29 ธันวาคม 2569' };
       }
-      if (db.settings.confirmationOpen !== 'TRUE') {
-        return { ok: false, closed: true, error: 'ขณะนี้ยังไม่เปิดระบบตอบรับการเข้ารับรางวัล (จะเปิดหลังประกาศผลวันที่ 29 ธ.ค. 2569 — สามารถทดลองเปิดสวิตช์ได้ในหน้าแอดมิน)' };
+      if (db.settings.announcementPublished !== 'TRUE' || db.settings.confirmationOpen === 'FALSE') {
+        return { ok: false, closed: true, error: 'ขณะนี้ยังไม่เปิดระบบตอบรับการเข้ารับรางวัล (จะเปิดพร้อมประกาศผลวันที่ 29 ธ.ค. 2569)' };
       }
       const code = String(data.appCode || '').trim().toUpperCase();
       const cid = String(data.citizenId || '').replace(/\D/g, '');
@@ -697,18 +833,31 @@ window.ApiClient = (() => {
         return { ok: false, error: 'ท่านยังไม่มีรายชื่อในประกาศผลผู้ผ่านการคัดเลือก จึงยังไม่สามารถตอบรับการเข้ารับรางวัลได้' };
       }
       const info = window.AWARD_DATA.getAwardByCode(found.awardCode);
+      const allowShipping = found.awardCode === 'RT' || found.awardCode === 'KN';
       return {
         ok: true,
         winner: {
           appCode: found.appCode, awardCode: found.awardCode, awardName: found.awardName,
+          originalAwardName: found.originalAwardName || '',
           fullName: found.fullName, position: found.position, academicRank: found.academicRank,
           schoolOrOrg: found.schoolOrOrg, agency: found.agency, phone: found.phone,
           nominatorName: found.nominatorName || '', nominatorPhone: found.nominatorPhone || '',
-          signer: info.signer, mustAttendSelf: info.mustAttendSelf, attendanceRule: info.attendanceRule
+          signer: info.signer, mustAttendSelf: info.mustAttendSelf, attendanceRule: info.attendanceRule,
+          allowShipping
+        },
+        feeConfig: {
+          certFee: Number(db.settings.certFeeAmount || 100),
+          plaqueFee: Number(db.settings.plaqueFeeAmount || 1000),
+          plaqueBoxFee: Number(db.settings.plaqueBoxFeeAmount || 1200),
+          shippingFee: Number(db.settings.shippingFeeAmount || 100),
+          allowShipping,
+          allowOfficePickup: allowShipping,
+          paymentInfo: db.settings.plaquePaymentInfo || ''
         },
         plaqueConfig: {
-          plaqueOrderOpen: db.settings.plaqueOrderOpen === 'TRUE',
-          plaqueFeeAmount: Number(db.settings.plaqueFeeAmount || 0),
+          plaqueOrderOpen: true,
+          plaqueFeeAmount: Number(db.settings.plaqueFeeAmount || 1000),
+          plaqueBoxFeeAmount: Number(db.settings.plaqueBoxFeeAmount || 1200),
           plaquePaymentInfo: db.settings.plaquePaymentInfo
         },
         existingConfirmation: db.confirmations.find(c => c.appCode === code) || null
@@ -718,37 +867,52 @@ window.ApiClient = (() => {
     if (action === 'submitConfirmation') {
       const verify = await demoCall('verifyWinnerForConfirmation', data);
       if (!verify.ok) return verify;
-      if (verify.winner.attendanceRule === 'self_only' && (data.attendanceType === 'มอบผู้แทนรับ' || data.attendanceType === 'ผู้เสนอชื่อมารับแทน')) {
-        return { ok: false, error: `ตามข้อกำหนดผู้จัดงาน ผู้ได้รับ${verify.winner.awardName} จะต้องเข้ารับรางวัลด้วยตนเอง` };
-      }
-      if (verify.winner.attendanceRule === 'self_or_nominator' && data.attendanceType === 'มอบผู้แทนรับ') {
-        return { ok: false, error: 'ตามข้อกำหนดรางวัลอุบลเสมาปูชนียกร สามารถมารับด้วยตนเอง หรือให้ผู้เสนอชื่อมารับแทนเท่านั้น' };
-      }
-      const plaqueOpen = db.settings.plaqueOrderOpen === 'TRUE';
-      const wantPlaque = (plaqueOpen && data.wantPlaque === 'ประสงค์สั่งจองโล่รางวัลเพิ่มเติม') ? 'ประสงค์สั่งจองโล่รางวัลเพิ่มเติม' : 'ไม่รับโล่เพิ่มเติม';
+      const w = verify.winner;
+      const f = verify.feeConfig;
+      const att = String(data.attendanceType || '').trim();
+      const isPostal = att === 'ประสงค์ให้จัดส่งรางวัลทางไปรษณีย์';
+      const isOffice = att === 'ประสงค์รับรางวัลที่สำนักงานศึกษาธิการจังหวัดอุบลราชธานี';
+      const isNom = att.includes('ผู้ที่เสนอชื่อ');
+      const wantCertBool = !!data.wantCert;
+      const wantPlaqueBool = !!data.wantPlaque;
+      const wantPlaqueBoxBool = !!data.wantPlaqueBox;
+      if (!wantCertBool && !wantPlaqueBool && !wantPlaqueBoxBool) return { ok: false, error: 'กรุณาเลือกอย่างน้อย 1 รายการ (เกียรติบัตร / โล่รางวัล / โล่รางวัลพร้อมกล่อง)' };
+      if ((w.awardCode === 'PS' || w.awardCode === 'JR') && (isPostal || isOffice || isNom)) return { ok: false, error: `ผู้ได้รับ${w.awardName} ต้องเข้ารับรางวัลด้วยตนเองเท่านั้น` };
+      if (w.awardCode === 'PC' && (isPostal || isOffice)) return { ok: false, error: 'รางวัลอุบลเสมาปูชนียกร ผู้รับรางวัลหรือผู้เสนอชื่อต้องเข้ารับด้วยตนเอง' };
+      if (isPostal && !String(data.shippingAddress || '').trim()) return { ok: false, error: 'กรุณาระบุที่อยู่จัดส่งทางไปรษณีย์' };
+      if (isPostal && !String(data.shippingPhone || data.phone || '').trim()) return { ok: false, error: 'กรุณาระบุเบอร์โทรศัพท์สำหรับจัดส่งทางไปรษณีย์' };
+      const certFee = wantCertBool ? f.certFee : 0;
+      const plaqueFee = wantPlaqueBool ? f.plaqueFee : 0;
+      const plaqueBoxFee = wantPlaqueBoxBool ? f.plaqueBoxFee : 0;
+      const shippingFee = (isPostal && w.allowShipping) ? f.shippingFee : 0;
+      const totalAmount = certFee + plaqueFee + plaqueBoxFee + shippingFee;
       const now = nowStr();
+      const existing = db.confirmations.find(c => c.appCode === w.appCode);
       const rec = {
-        confirmId: 'CNF-' + verify.winner.appCode,
-        appCode: verify.winner.appCode,
+        confirmId: existing ? existing.confirmId : 'CNF-' + w.appCode,
+        appCode: w.appCode,
         citizenId: String(data.citizenId).replace(/\D/g, ''),
-        awardCode: verify.winner.awardCode,
-        awardName: verify.winner.awardName,
-        confirmedFullName: data.confirmedFullName || verify.winner.fullName,
-        confirmedPosition: data.confirmedPosition || verify.winner.position,
-        confirmedOrg: data.confirmedOrg || verify.winner.schoolOrOrg,
-        phone: data.phone || verify.winner.phone,
-        attendanceType: data.attendanceType,
-        proxyName: data.proxyName || '',
-        proxyPhone: data.proxyPhone || '',
-        wantCertificate: 'รับเกียรติบัตร (ฟรี ไม่มีค่าใช้จ่าย)',
-        wantPlaque,
-        payerType: wantPlaque === 'ประสงค์สั่งจองโล่รางวัลเพิ่มเติม' ? (data.payerType || 'ผู้ได้รับรางวัล') : 'ไม่มีค่าใช้จ่าย (เกียรติบัตรฟรี)',
-        plaqueAmount: wantPlaque === 'ประสงค์สั่งจองโล่รางวัลเพิ่มเติม' ? Number(db.settings.plaqueFeeAmount || 0) : 0,
-        slipUrl: '', note: data.note || '', confirmedAt: now, updatedAt: now
+        awardCode: w.awardCode, awardName: w.awardName,
+        confirmedFullName: data.confirmedFullName || w.fullName,
+        confirmedPosition: data.confirmedPosition || w.position,
+        confirmedOrg: data.confirmedOrg || w.schoolOrOrg,
+        phone: data.phone || w.phone,
+        attendanceType: att,
+        proxyName: isNom ? (data.proxyName || '') : '',
+        proxyPhone: isNom ? (data.proxyPhone || '') : '',
+        shippingAddress: isPostal ? String(data.shippingAddress || '').trim() : '',
+        shippingPhone: isPostal ? String(data.shippingPhone || data.phone || '').trim() : '',
+        wantCertificate: wantCertBool ? `ประสงค์รับเกียรติบัตร (${certFee} บาท)` : 'ไม่รับเกียรติบัตร',
+        wantPlaque: wantPlaqueBool ? `ประสงค์รับโล่รางวัล (${plaqueFee.toLocaleString()} บาท)` : 'ไม่รับโล่รางวัล',
+        wantPlaqueBox: wantPlaqueBoxBool ? `ประสงค์รับโล่รางวัลพร้อมกล่อง (${plaqueBoxFee.toLocaleString()} บาท)` : 'ไม่รับโล่รางวัลพร้อมกล่อง',
+        payerType: data.payerType || 'ผู้ได้รับรางวัล',
+        certFee, plaqueFee, plaqueBoxFee, shippingFee, totalAmount, plaqueAmount: totalAmount,
+        slipUrl: existing ? (existing.slipUrl || '') : '',
+        note: data.note || '', confirmedAt: existing ? existing.confirmedAt : now, updatedAt: now
       };
       const idx = db.confirmations.findIndex(c => c.appCode === rec.appCode);
       if (idx > -1) db.confirmations[idx] = rec; else db.confirmations.push(rec);
-      addLog(db, rec.appCode, 'winner', 'SUBMIT_CONFIRMATION', rec.appCode, `${rec.attendanceType} | ${rec.wantPlaque}`);
+      addLog(db, rec.appCode, 'winner', 'SUBMIT_CONFIRMATION', rec.appCode, `${rec.attendanceType} | รวม ${totalAmount} บาท`);
       saveDb(db);
       return { ok: true, confirmation: rec };
     }
@@ -824,6 +988,7 @@ window.ApiClient = (() => {
       const res = {
         ok: true, user, settings: db.settings, applications: enriched,
         confirmations: (user.role === 'admin' || user.role === 'staff') ? db.confirmations : [],
+        visits: db.visits || { total: 1248, today: 86, date: new Date().toISOString().slice(0, 10) },
         emailQuotaRemaining: (user.role === 'admin' || user.role === 'staff') ? 98 : -1
       };
       if (user.role === 'admin') {
@@ -1032,12 +1197,14 @@ window.ApiClient = (() => {
       }
 
       const appEvs = db.evaluations.filter(e => e.appCode === app.appCode);
-      const threshold = Number(db.settings.evalPassThreshold || 80);
-      const scored = appEvs.filter(e => e.evalMode !== 'passfail');
+      const threshold = Number(db.settings.evalPassThreshold || 95);
+      const psFallbackTh = Number(db.settings.psFallbackThreshold || 85);
+      const isJR = app.awardCode === 'JR';
+      const scored = isJR ? [] : appEvs.filter(e => e.evalMode !== 'passfail');
       const passCount = appEvs.filter(e => e.decision === 'ผ่านเกณฑ์').length;
       const failCount = appEvs.length - passCount;
       const avgScore = scored.length ? Number((scored.reduce((s, x) => s + Number(x.percentage), 0) / scored.length).toFixed(2)) : '';
-      const passed = scored.length ? (avgScore >= threshold && passCount >= failCount) : (passCount >= failCount && passCount > 0);
+      const passed = isJR ? (passCount >= failCount && passCount > 0) : (scored.length ? avgScore >= threshold : (passCount >= failCount && passCount > 0));
 
       app.avgScore = avgScore;
       app.evalCount = appEvs.length;
@@ -1045,6 +1212,7 @@ window.ApiClient = (() => {
       app.evalFailCount = failCount;
       app.committeeResult = passed ? 'ผ่านเกณฑ์' : 'ไม่ผ่านเกณฑ์';
       app.status = passed ? 'ผ่านการคัดเลือก' : 'ไม่ผ่านการคัดเลือก';
+      app.psFallbackEligible = (app.awardCode === 'PS' && !passed && avgScore !== '' && avgScore >= psFallbackTh) ? 'TRUE' : 'FALSE';
       app.updatedAt = now;
       addLog(db, user.username, user.role, existing ? 'REVISE_EVALUATION' : 'SAVE_EVALUATION', app.appCode,
         (existing ? `แก้ไขครั้งที่ ${revCount} (${existing.totalScore}->${totalScore}) เหตุผล: ${editReason} | ` : '') + `${totalScore}/${maxScore} | ${data.decision}`);
@@ -1058,7 +1226,8 @@ window.ApiClient = (() => {
         return { ok: false, error: 'แอดมินได้ปิดและล็อกรอบการให้คะแนนแล้ว' };
       }
       const items = Array.isArray(data.evaluations) ? data.evaluations : [];
-      const threshold = Number(db.settings.evalPassThreshold || 80);
+      const threshold = Number(db.settings.evalPassThreshold || 95);
+      const psFallbackTh = Number(db.settings.psFallbackThreshold || 85);
       const aw = splitScope(user.assignedAwards);
       const pt = splitScope(user.assignedPersonnelTypes);
       const now = nowStr();
@@ -1200,6 +1369,72 @@ window.ApiClient = (() => {
       if (app.status !== 'ผ่านการคัดเลือก') { app.published = 'FALSE'; app.publishedAt = ''; }
       saveDb(db);
       return { ok: true };
+    }
+
+    if (action === 'adminGetEmailQueueStatus') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      const evaluated = db.applications.filter(a => a.status === 'ผ่านการคัดเลือก' || a.status === 'ไม่ผ่านการคัดเลือก');
+      let priorityPending = 0, prioritySent = 0, passedPending = 0, fallbackPending = 0, otherPending = 0, otherSent = 0;
+      evaluated.forEach(a => {
+        const isPassed = a.status === 'ผ่านการคัดเลือก' && a.published === 'TRUE';
+        const isFallback = a.status === 'ไม่ผ่านการคัดเลือก' && a.awardCode === 'PS' && a.psFallbackEligible === 'TRUE';
+        if (isPassed || isFallback) {
+          if (a.resultEmailSentAt) prioritySent++;
+          else { priorityPending++; if (isPassed) passedPending++; if (isFallback) fallbackPending++; }
+        } else {
+          if (a.resultEmailSentAt) otherSent++; else otherPending++;
+        }
+      });
+      return { ok: true, remainingDailyQuota: 95, autoQueueActive: db.settings.resultEmailAutoQueue === 'TRUE', stats: { priorityPending, prioritySent, passedPending, fallbackPending, otherPending, otherSent, noEmailCount: 0 } };
+    }
+
+    if (action === 'adminSendResultEmailBatch') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      const now = nowStr();
+      let sent = 0;
+      db.applications.forEach(a => {
+        if (a.resultEmailSentAt) return;
+        const isPassed = a.status === 'ผ่านการคัดเลือก' && a.published === 'TRUE';
+        const isFallback = a.status === 'ไม่ผ่านการคัดเลือก' && a.awardCode === 'PS' && a.psFallbackEligible === 'TRUE';
+        if ((data.scope === 'all_evaluated' && (a.status === 'ผ่านการคัดเลือก' || a.status === 'ไม่ผ่านการคัดเลือก')) || isPassed || isFallback) {
+          a.resultEmailSentAt = now;
+          a.resultEmailStatus = 'ส่งแล้ว (Demo)';
+          sent++;
+        }
+      });
+      saveDb(db);
+      return { ok: true, sentCount: sent, failedCount: 0, remainingInQueue: 0, remainingDailyQuota: Math.max(0, 95 - sent) };
+    }
+
+    if (action === 'adminToggleAutoEmailQueue') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      db.settings.resultEmailAutoQueue = data.enable ? 'TRUE' : 'FALSE';
+      saveDb(db);
+      return { ok: true, autoQueueActive: !!data.enable };
+    }
+
+    if (action === 'adminRecalculateAllEvaluations') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      const th = Number(db.settings.evalPassThreshold || 95);
+      const fbTh = Number(db.settings.psFallbackThreshold || 85);
+      let cnt = 0;
+      db.applications.forEach(a => {
+        const evs = db.evaluations.filter(e => e.appCode === a.appCode);
+        if (!evs.length || (a.originalAwardCode === 'PS' && a.awardCode === 'RT')) return;
+        const isJR = a.awardCode === 'JR';
+        const passC = evs.filter(e => e.decision === 'ผ่านเกณฑ์').length;
+        const failC = evs.length - passC;
+        const scored = isJR ? [] : evs.filter(e => e.evalMode !== 'passfail');
+        const avg = scored.length ? Number((scored.reduce((s, x) => s + Number(x.percentage), 0) / scored.length).toFixed(2)) : '';
+        const passed = isJR ? (passC >= failC && passC > 0) : (scored.length ? avg >= th : passC >= failC);
+        a.avgScore = avg; a.evalPassCount = passC; a.evalFailCount = failC;
+        a.committeeResult = passed ? 'ผ่านเกณฑ์' : 'ไม่ผ่านเกณฑ์';
+        a.status = passed ? 'ผ่านการคัดเลือก' : 'ไม่ผ่านการคัดเลือก';
+        a.psFallbackEligible = (a.awardCode === 'PS' && !passed && avg !== '' && avg >= fbTh) ? 'TRUE' : 'FALSE';
+        cnt++;
+      });
+      saveDb(db);
+      return { ok: true, updatedCount: cnt };
     }
 
     if (action === 'adminGetAuditLogs') {

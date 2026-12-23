@@ -166,6 +166,9 @@ window.PublicViews = (() => {
     clearCountdown();
     const settings = appState.bootstrap?.settings || {};
     const stats = appState.bootstrap?.stats || { totalApplications: 0, byAward: {}, byStatus: {}, surveyCount: 0, avgSatisfaction: 0 };
+    const visits = appState.bootstrap?.visits || { total: 0, today: 0 };
+    const visitTotal = Number(visits.total ?? visits.totalVisits ?? 0);
+    const visitToday = Number(visits.today ?? visits.todayVisits ?? 0);
     const deadlinePassed = U.isApplicationDeadlinePassed() || !settings.applicationOpen;
     const isResultsReady = settings.announcementPublished && U.isAnnouncementDateReached();
     const pdfAnn = U.getOfficialFormPdf('ANNOUNCEMENT');
@@ -197,7 +200,7 @@ window.PublicViews = (() => {
 
             <div class="hero-event-strip">
               <span class="hero-event-item">${U.icon('calendar', 17)}<span>กำหนดมอบรางวัล: <strong><span class="nowrap">วันเสาร์ที่ 16 มกราคม 2570</span> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span> <span class="nowrap">จังหวัดอุบลราชธานี</span></strong></span></span>
-              <span class="hero-event-item">${U.icon('shield', 17)}<span>${deadlinePassed ? 'ปิดรับการยื่นใบสมัครแล้ว (ครบกำหนดเวลา 24.00 น. วันที่ 25 ธันวาคม 2569)' : 'ปิดรับยื่นใบสมัครอัตโนมัติ <strong class="nowrap">25 ธันวาคม 2569 เวลา 24.00 น.</strong> • ไม่ต้องส่งรูปเล่มฉบับจริง'}</span></span>
+              <span class="hero-event-item">${U.icon('shield', 17)}<span>${deadlinePassed ? 'ปิดรับการยื่นใบสมัครแล้ว (ครบกำหนดเวลา 23.59 น. วันที่ 25 ธันวาคม 2569)' : 'ปิดรับยื่นใบสมัครอัตโนมัติ <strong class="nowrap">25 ธันวาคม 2569 เวลา 23.59 น.</strong> • ไม่ต้องส่งรูปเล่มฉบับจริง'}</span></span>
             </div>
 
             <div class="hero-actions">
@@ -227,7 +230,7 @@ window.PublicViews = (() => {
               <span class="schedule-badge tabular">1</span>
               <div class="schedule-body">
                 <strong>คัดกรองและยื่นใบสมัคร</strong>
-                <span class="schedule-desc">ภายใน <span class="nowrap">25 ธันวาคม 2569</span> <span class="nowrap">เวลา 24.00 น.</span><br>(<span class="nowrap">รับรหัสใบสมัครทันที</span>)</span>
+                <span class="schedule-desc">ภายใน <span class="nowrap">25 ธันวาคม 2569</span> <span class="nowrap">เวลา 23.59 น.</span><br>(<span class="nowrap">รับรหัสใบสมัครทันที</span>)</span>
               </div>
             </div>
             <div class="schedule-step">
@@ -263,7 +266,7 @@ window.PublicViews = (() => {
               <div class="bento-box primary-accent">
                 <span class="b-label">จำนวนผู้ยื่นใบสมัคร / เสนอชื่อทั้งหมด</span>
                 <span class="b-val tabular"><span data-stat-total>${(stats.totalApplications || 0).toLocaleString()}</span> <small style="font-size:0.95rem; font-weight:500;">ราย</small></span>
-                <span class="b-sub">${deadlinePassed ? 'ปิดรับสมัครแล้วเมื่อ <span class="nowrap">25 ธ.ค. 2569</span> เวลา <span class="nowrap">24.00 น.</span>' : 'ไม่จำกัดจำนวนผู้ได้รับรางวัล • <span id="homeDeadlineCountdown" class="tabular">กำลังคำนวณเวลา...</span>'}</span>
+                <span class="b-sub">${deadlinePassed ? 'ปิดรับสมัครแล้วเมื่อ <span class="nowrap">25 ธ.ค. 2569</span> เวลา <span class="nowrap">23.59 น.</span>' : 'ไม่จำกัดจำนวนผู้ได้รับรางวัล • <span id="homeDeadlineCountdown" class="tabular">กำลังคำนวณเวลา...</span>'}</span>
               </div>
               <div class="bento-box">
                 <span class="b-label">สถานะการประกาศผลรางวัล</span>
@@ -271,9 +274,14 @@ window.PublicViews = (() => {
                 <span class="b-sub">${isResultsReady ? 'ตรวจสอบรายชื่อได้ที่เมนูประกาศผล' : 'กำหนดประกาศรายชื่อภายใน <span class="nowrap">วันอังคารที่ 29 ธันวาคม 2569</span>'}</span>
               </div>
               <div class="bento-box">
-                <span class="b-label">ความพึงพอใจในการใช้งานระบบ</span>
+                <span class="b-label">ความพึงพอใจ &amp; สถิติผู้เข้าชมเว็บไซต์</span>
                 <span class="b-val tabular" data-stat-sat>${stats.avgSatisfaction ? stats.avgSatisfaction + ' / 5' : '-'}</span>
-                <span class="b-sub">จากผู้ร่วมประเมินทั้งหมด <strong class="tabular" data-stat-satcount>${(stats.surveyCount || 0).toLocaleString()}</strong> คน</span>
+                <span class="b-sub">
+                  ผู้ร่วมประเมิน <strong class="tabular" data-stat-satcount>${(stats.surveyCount || 0).toLocaleString()}</strong> คน
+                  <span style="display:block; margin-top:4px; color:var(--purple-900); font-weight:600;">
+                    ผู้เข้าชมเว็บไซต์ <strong class="tabular" data-stat-visits>${visitTotal.toLocaleString()}</strong> ครั้ง (วันนี้ <span class="tabular" data-stat-visits-today>${visitToday.toLocaleString()}</span>)
+                  </span>
+                </span>
               </div>
             </div>
 
@@ -406,7 +414,7 @@ window.PublicViews = (() => {
               <div class="notice info" style="margin-bottom:0;">
                 ${U.icon('checkCircle', 18)}
                 <div>
-                  <strong>กำหนดการสำคัญ:</strong> ปิดรับใบสมัครอัตโนมัติ <span class="nowrap">25 ธันวาคม 2569</span> เวลา <span class="nowrap">24.00 น.</span> • ประกาศผลภายใน <span class="nowrap">29 ธันวาคม 2569</span> (การตัดสินของคณะกรรมการถือเป็นที่สุด)
+                  <strong>กำหนดการสำคัญ:</strong> ปิดรับใบสมัครอัตโนมัติ <span class="nowrap">25 ธันวาคม 2569</span> เวลา <span class="nowrap">23.59 น.</span> • ประกาศผลภายใน <span class="nowrap">29 ธันวาคม 2569</span> (การตัดสินของคณะกรรมการถือเป็นที่สุด)
                 </div>
               </div>
             </div>
@@ -438,6 +446,17 @@ window.PublicViews = (() => {
     if (sat) sat.textContent = stats.avgSatisfaction ? `${stats.avgSatisfaction} / 5` : '-';
     const satCnt = root.querySelector('[data-stat-satcount]');
     if (satCnt) satCnt.textContent = (stats.surveyCount || 0).toLocaleString();
+    const visits = appState.bootstrap?.visits;
+    if (visits) {
+      const vTot = Number(visits.total ?? visits.totalVisits ?? 0);
+      const vTod = Number(visits.today ?? visits.todayVisits ?? 0);
+      root.querySelectorAll('[data-stat-visits]').forEach(el => {
+        el.textContent = vTot.toLocaleString();
+      });
+      root.querySelectorAll('[data-stat-visits-today]').forEach(el => {
+        el.textContent = vTod.toLocaleString();
+      });
+    }
     ['PS', 'RT', 'KN', 'PC', 'JR'].forEach(code => {
       root.querySelectorAll(`[data-stat-award="${code}"]`).forEach(el => {
         el.textContent = (stats.byAward?.[code] || 0).toLocaleString();
@@ -487,7 +506,7 @@ window.PublicViews = (() => {
             <h2 style="margin:0 0 8px; color:var(--purple-950);">ปิดรับการยื่นใบสมัคร / เสนอชื่อแล้ว</h2>
             <p style="color:var(--ink-secondary); margin:0 0 20px;">
               ${deadlinePassed
-                ? 'ระบบได้ปิดรับการยื่นใบสมัครโดยอัตโนมัติตามกำหนดการ <strong>เวลา 24.00 น. ของวันศุกร์ที่ 25 ธันวาคม 2569</strong>'
+                ? 'ระบบได้ปิดรับการยื่นใบสมัครโดยอัตโนมัติตามกำหนดการ <strong>เวลา 23.59 น. ของวันศุกร์ที่ 25 ธันวาคม 2569</strong>'
                 : 'ขณะนี้ระบบปิดรับการยื่นใบสมัคร/เสนอชื่อชั่วคราวตามการตั้งค่าของสำนักงานฯ'}
               <br>หากท่านได้ยื่นใบสมัครไว้แล้ว สามารถตรวจสอบสถานะการพิจารณาได้ที่เมนู “ตรวจสถานะ”
             </p>
@@ -527,7 +546,7 @@ window.PublicViews = (() => {
       <div class="page-band">
         <div class="container">
           <h1>คัดกรองคุณสมบัติและตรวจสอบสิทธิ์ก่อนยื่นใบสมัคร ประจำปี 2569</h1>
-          <p>ระบบจะตรวจสอบคุณสมบัติเบื้องต้น รายชื่อผู้เคยได้รับรางวัลเพชรเสมา 2568 (48 ราย) และอายุการทำงานก่อน • ปิดรับสมัครอัตโนมัติ <strong class="nowrap">25 ธันวาคม 2569 เวลา 24.00 น.</strong> (<span id="applyDeadlineInline" class="tabular"></span>)</p>
+          <p>ระบบจะตรวจสอบคุณสมบัติเบื้องต้น รายชื่อผู้เคยได้รับรางวัลเพชรเสมา 2568 (48 ราย) และอายุการทำงานก่อน • ปิดรับสมัครอัตโนมัติ <strong class="nowrap">25 ธันวาคม 2569 เวลา 23.59 น.</strong> (<span id="applyDeadlineInline" class="tabular"></span>)</p>
         </div>
       </div>
 
@@ -772,9 +791,9 @@ window.PublicViews = (() => {
               </div>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap; padding-left:32px;">
-              <button type="button" class="btn btn-primary btn-sm" data-alt-award="RT">สลับไปยื่น "อุบลคุรุคุณากรราชธานี"</button>
-              <button type="button" class="btn btn-secondary btn-sm" data-alt-award="KN">สลับไปยื่น "อุบลเสมาคุณูปการ"</button>
-              <button type="button" class="btn btn-secondary btn-sm" data-alt-award="JR">สลับไปยื่น "อุบลเสมาจริยากร"</button>
+              <button type="button" class="btn btn-primary btn-sm" data-alt-award="RT">สลับไปยื่น "รางวัลอุบลคุรุคุณากรราชธานี"</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-alt-award="KN">สลับไปยื่น "รางวัลอุบลเสมาคุณูปการ"</button>
+              <button type="button" class="btn btn-secondary btn-sm" data-alt-award="JR">สลับไปยื่น "รางวัลอุบลเสมาจริยากร"</button>
             </div>
           </div>
         `;
@@ -1796,8 +1815,223 @@ window.PublicViews = (() => {
     });
   }
 
+  function formatPublicDomainScores(dObj, awardCode) {
+    const ds = dObj || {};
+    const keys = Object.keys(ds);
+    if (!keys.length) return '-';
+    if (keys.includes('d3') || keys.includes('d4') || ['PS', 'RT', 'KN'].includes(awardCode)) {
+      return `5.1 ความรู้ความสามารถฯ: ${ds.d1 ?? '-'}/25 | 5.2 การครองตน: ${ds.d2 ?? '-'}/25 | 5.3 การครองคน: ${ds.d3 ?? '-'}/25 | 5.4 การครองงาน: ${ds.d4 ?? '-'}/25`;
+    }
+    if (awardCode === 'PC') {
+      return `4.1 สร้างการเปลี่ยนแปลงชีวิตผู้เรียน: ${ds.d1 ?? '-'}/50 | 4.2 คุณูปการและความทุ่มเทเสียสละ: ${ds.d2 ?? '-'}/50`;
+    }
+    return `ด้านที่ 1: ${ds.d1 ?? '-'} | ด้านที่ 2: ${ds.d2 ?? '-'}`;
+  }
+
+  function printApplicantEvaluationCardA4(app) {
+    const card = app.evaluationCard;
+    if (!card) return;
+    const anonEvals = Array.isArray(card.anonymousEvaluations) ? card.anonymousEvaluations : [];
+    const evalAwardCode = card.evaluatedAwardCode || app.awardCode;
+    const photoSrc = app.photoUrl || U.avatarPlaceholder(app.fullName);
+    const win = window.open('', '_blank', 'width=900,height=1050');
+    if (!win) { window.App.toast('กรุณาอนุญาต Pop-up เพื่อพิมพ์การ์ดสรุปผลการพิจารณา', 'err'); return; }
+    win.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><title>แบบสรุปผลการพิจารณา ${esc(app.appCode)}</title>
+      <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+      <style>
+        @page { size: A4; margin: 16mm; }
+        body { font-family: 'Sarabun', sans-serif; font-size: 14pt; color: #111; padding: 20px; background: #f4f2ee; }
+        .card { background: #fff; max-width: 210mm; margin: 0 auto; padding: 18mm; border: 1.5px solid #4C1D95; }
+        .head { display: flex; gap: 18px; align-items: flex-start; border-bottom: 2px solid #D4AF37; padding-bottom: 14px; margin-bottom: 14px; }
+        .photo { width: 105px; height: 132px; object-fit: cover; border: 1.5px solid #D4AF37; border-radius: 6px; }
+        .nowrap { white-space: nowrap; }
+        table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12.5pt; }
+        th, td { border: 1px solid #bbb; padding: 6px 8px; text-align: left; vertical-align: top; }
+        th { background: #f3effb; }
+        .toolbar { text-align: center; margin-bottom: 14px; }
+        button { background: #4C1D95; color: #fff; border: none; padding: 8px 24px; border-radius: 6px; font-family: inherit; font-size: 14pt; cursor: pointer; }
+        @media print { body { background: #fff; padding: 0; } .toolbar { display: none; } .card { border: none; padding: 0; } }
+      </style></head><body>
+      <div class="toolbar"><button onclick="window.print()">พิมพ์การ์ดแบบสรุปผลการพิจารณา (A4)</button></div>
+      <div class="card">
+        <div style="text-align:center; font-weight:700; font-size:16pt; color:#2D1063;">แบบสรุปผลการพิจารณาคัดเลือกรางวัลบุคลากรดีเด่น ประจำปี 2569</div>
+        <div style="text-align:center; font-size:13pt; margin-bottom:14px;">สำนักงานเลขาธิการคุรุสภา ร่วมกับ สำนักงานศึกษาธิการจังหวัดอุบลราชธานี และจังหวัดอุบลราชธานี</div>
+        <div class="head">
+          <img class="photo" src="${esc(photoSrc)}" onerror="this.style.display='none'">
+          <div style="flex:1;">
+            <div><strong>รหัสใบสมัคร:</strong> <span class="nowrap">${esc(app.appCode)}</span> &nbsp; | &nbsp; <strong>ผลคัดเลือก:</strong> <span class="nowrap">${esc(app.status)}</span></div>
+            <div style="font-size:16pt; font-weight:700; margin:4px 0;">${esc(app.fullName)}</div>
+            <div><strong>ประเภทรางวัล:</strong> ${esc(app.awardName)}${app.originalAwardName ? ` (โอนสิทธิ์จาก ${esc(app.originalAwardName)})` : ''}</div>
+            <div><strong>ตำแหน่ง/วิทยฐานะ:</strong> ${esc(app.position || '-')} ${app.academicRank ? `(${esc(app.academicRank)})` : ''} • ${esc(app.personnelType || '')} ${app.subCategory ? `(${esc(app.subCategory)})` : ''}</div>
+            <div><strong>สถานศึกษา/สังกัด:</strong> ${esc(app.schoolOrOrg || '-')} (${esc(app.agency || '-')})</div>
+            <div><strong>อายุงานถึง 25 ธ.ค. 2569:</strong> <span class="nowrap">${esc(app.serviceText || '-')}</span></div>
+          </div>
+          <div style="text-align:center; border:2px solid #4C1D95; padding:10px 14px; border-radius:8px; min-width:100px;">
+            <div style="font-size:11.5pt;">${card.isPassFailOnly ? 'ผลการพิจารณา' : 'คะแนนเฉลี่ย'}</div>
+            <div style="font-size:20pt; font-weight:700; color:#4C1D95;">${card.isPassFailOnly ? (app.status === 'ผ่านการคัดเลือก' ? 'ผ่าน' : 'ไม่ผ่าน') : (card.avgScore !== null ? Number(card.avgScore).toFixed(2) : '-')}</div>
+            <div style="font-size:10.5pt;">(${card.evalCount || 0} กรรมการ)</div>
+          </div>
+        </div>
+        <strong>รายละเอียดคะแนนแยกตามกรรมการผู้ประเมิน (ฉบับผู้สมัคร — สงวนนามคณะกรรมการผู้ประเมิน)</strong>
+        <table>
+          <thead><tr><th style="width:18%;">คณะกรรมการผู้ประเมิน</th><th>คะแนนรายด้าน</th><th style="width:13%;">รวม</th><th style="width:14%;">มติ</th><th style="width:20%;">ความเห็น</th></tr></thead>
+          <tbody>
+            ${anonEvals.length
+              ? anonEvals.map((ev, idx) => `<tr>
+                  <td><strong>${esc(ev.judgeLabel || `กรรมการคนที่ ${idx + 1}`)}</strong></td>
+                  <td>${ev.evalMode === 'passfail' ? 'พิจารณาตามหนังสือรับรองผู้บังคับบัญชา (หน้า 13)' : esc(formatPublicDomainScores(ev.domainScores, evalAwardCode))}</td>
+                  <td>${ev.evalMode === 'passfail' ? 'ผ่าน/ไม่ผ่าน' : `${ev.totalScore}/${ev.maxScore}`}</td>
+                  <td>${esc(ev.decision || '-')}</td>
+                  <td>${esc(ev.comment || '-')}</td>
+                </tr>`).join('')
+              : '<tr><td colspan="5" style="text-align:center; color:#666; padding:12px;">ยังไม่มีผลการประเมินจากคณะกรรมการ</td></tr>'}
+          </tbody>
+        </table>
+        <div style="margin-top:14px; font-size:11.5pt; color:#555;">* การพิจารณาตัดสินของคณะกรรมการให้ถือเป็นที่สุด (สงวนนามคณะกรรมการผู้ประเมินตามระเบียบทางราชการ)</div>
+      </div></body></html>`);
+    win.document.close();
+  }
+
+  function renderPublicEvaluationCardHtml(app) {
+    const card = app.evaluationCard;
+    if (!card) return '';
+    const evalAwardCode = card.evaluatedAwardCode || app.awardCode;
+    const rubric = D.getRubricByAwardCode(evalAwardCode);
+    const isPass = app.status === 'ผ่านการคัดเลือก';
+    const isFallback = !!app.psFallbackEligible;
+    const photoSrc = U.getSafeImageUrl ? U.getSafeImageUrl(app.photoUrl) : (app.photoUrl || '');
+    const anonEvals = Array.isArray(card.anonymousEvaluations) ? card.anonymousEvaluations : [];
+
+    const domainsHtml = card.isPassFailOnly
+      ? `
+        <div class="notice ${isPass ? 'ok' : 'err'}" style="margin:0;">
+          ${U.icon(isPass ? 'checkCircle' : 'alertCircle', 20)}
+          <div>
+            <strong>ผลการพิจารณาตามแนบท้ายประกาศ 3 (รางวัลอุบลเสมาจริยากร):</strong>
+            ${isPass ? 'ผ่านเกณฑ์การพิจารณาตามหนังสือรับรองความประพฤติปลอดอบายมุขจากผู้บังคับบัญชา (หน้า 13) และหลักฐานเชิงประจักษ์' : 'ไม่ผ่านเกณฑ์การพิจารณาตามประกาศแนบท้าย 3'}
+            <div style="font-size:0.84rem; margin-top:4px; opacity:0.9;">
+              มติคณะกรรมการคัดเลือก: ผ่านเกณฑ์ ${card.passCount} เสียง • ไม่ผ่านเกณฑ์ ${card.failCount} เสียง (สงวนนามคณะกรรมการผู้ประเมิน)
+            </div>
+          </div>
+        </div>
+      `
+      : `
+        <div class="eval-domain-list">
+          ${(rubric.domains || []).map(dom => {
+            const avgDom = card.domainAverages && card.domainAverages[dom.id] !== undefined ? Number(card.domainAverages[dom.id]) : null;
+            const pctDom = (avgDom !== null && dom.maxScore > 0) ? Math.min(100, Math.round((avgDom / dom.maxScore) * 100)) : 0;
+            const subItemsHtml = card.hasDetailedItems
+              ? `
+                <div class="eval-subitems">
+                  ${(dom.items || []).map(it => {
+                    const itVal = card.itemAverages && card.itemAverages[it.id] !== undefined ? Number(card.itemAverages[it.id]) : null;
+                    return `
+                      <div class="eval-subitem-row">
+                        <span>${esc(it.label)}</span>
+                        <strong class="tabular">${itVal !== null ? `${itVal.toFixed(2)} / ${it.max}` : '-'}</strong>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              `
+              : '';
+            return `
+              <div class="eval-domain-item">
+                <div class="eval-domain-head">
+                  <div>
+                    <span class="badge badge-purple" style="margin-right:6px;">ข้อ ${esc(dom.code)}</span>
+                    <strong>${esc(dom.name)}</strong>
+                  </div>
+                  <div class="tabular" style="font-weight:700; color:var(--purple-950); font-size:0.98rem;">
+                    ${avgDom !== null ? `${avgDom.toFixed(2)} / ${dom.maxScore} คะแนน` : `- / ${dom.maxScore}`}
+                  </div>
+                </div>
+                <div class="eval-bar-track"><div class="eval-bar-fill" style="width:${pctDom}%;"></div></div>
+                ${subItemsHtml}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+    const anonTableHtml = anonEvals.length
+      ? `
+        <div style="margin-top:18px;">
+          <div style="font-weight:700; color:var(--purple-950); margin-bottom:8px; font-size:0.93rem;">
+            รายละเอียดคะแนนแยกตามคณะกรรมการผู้ประเมิน (${anonEvals.length} ท่าน — สงวนนามคณะกรรมการ)
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th style="width:18%;">คณะกรรมการผู้ประเมิน</th>
+                  <th>คะแนนรายด้าน</th>
+                  <th style="width:14%;">รวม</th>
+                  <th style="width:15%;">มติ</th>
+                  <th style="width:20%;">ความเห็น</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${anonEvals.map((ev, idx) => `
+                  <tr>
+                    <td><strong>${esc(ev.judgeLabel || `กรรมการคนที่ ${idx + 1}`)}</strong></td>
+                    <td class="tabular" style="font-size:0.83rem;">${ev.evalMode === 'passfail' ? 'พิจารณาตามหนังสือรับรองผู้บังคับบัญชา (หน้า 13)' : esc(formatPublicDomainScores(ev.domainScores, evalAwardCode))}</td>
+                    <td class="tabular"><strong>${ev.evalMode === 'passfail' ? 'ผ่าน/ไม่ผ่าน' : `${ev.totalScore}/${ev.maxScore}`}</strong></td>
+                    <td><span class="badge ${ev.decision === 'ผ่านเกณฑ์' ? 'badge-green' : 'badge-red'}">${esc(ev.decision || '-')}</span></td>
+                    <td style="font-size:0.83rem;">${esc(ev.comment || '-')}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `
+      : '';
+
+    return `
+      <div class="eval-public-card" id="publicEvalCardBox">
+        <div class="eval-public-head">
+          <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
+            ${photoSrc ? `<img src="${esc(photoSrc)}" alt="รูปผู้สมัคร" class="eval-public-photo" onerror="this.style.display='none'">` : ''}
+            <div>
+              <div style="font-size:0.8rem; color:#FDE047; font-weight:700; margin-bottom:2px;">แบบสรุปผลการพิจารณาคัดเลือกรางวัลบุคลากรดีเด่น ประจำปี 2569</div>
+              <h3 style="margin:0; color:#FFFFFF; font-size:1.22rem;">${esc(app.fullName)}</h3>
+              <div style="font-size:0.88rem; color:#E9E2F8; margin-top:2px;">
+                รหัส <strong class="tabular">${esc(app.appCode)}</strong> • ${esc(app.awardName)}
+              </div>
+              ${app.originalAwardName ? `<div style="margin-top:4px;"><span class="badge badge-gold">โอนสิทธิ์จาก ${esc(app.originalAwardName)}</span></div>` : ''}
+            </div>
+          </div>
+          <div style="text-align:right;">
+            ${!card.isPassFailOnly ? `
+              <div style="font-size:0.78rem; color:#E9E2F8;">คะแนนเฉลี่ยรวม (เกณฑ์ผ่าน ≥ ${card.passThreshold}%)</div>
+              <div class="tabular" style="font-size:1.85rem; font-weight:800; color:#FDE047; line-height:1.15;">
+                ${card.avgScore !== null ? `${Number(card.avgScore).toFixed(2)}%` : '-'}
+              </div>
+            ` : ''}
+            <span class="badge ${isPass ? 'badge-green' : (isFallback ? 'badge-amber' : 'badge-red')}" style="margin-top:4px; font-size:0.84rem;">
+              ${isPass ? 'ผ่านการคัดเลือก ✓' : (isFallback ? 'ไม่ถึงเกณฑ์ 95% — มีสิทธิ์รับรางวัลอุบลคุรุคุณากรราชธานีแทน' : 'ไม่ผ่านเกณฑ์การคัดเลือก')}
+            </span>
+          </div>
+        </div>
+        <div class="eval-public-body">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:14px; font-size:0.88rem; color:var(--ink-secondary);">
+            <span><strong>หัวข้อเกณฑ์การประเมิน:</strong> ${esc(rubric.title)}</span>
+            <span class="badge badge-muted">เฉลี่ยจากคณะกรรมการ ${card.evalCount} ท่าน (สงวนนามกรรมการ)</span>
+          </div>
+          ${domainsHtml}
+          ${anonTableHtml}
+          <div class="no-print" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-top:16px; padding-top:12px; border-top:1px solid var(--border-hairline);">
+            <span style="font-size:0.8rem; color:var(--ink-muted);">* แสดงผลในนาม กรรมการคนที่ 1, กรรมการคนที่ 2, ... (สงวนนามคณะกรรมการผู้ประเมินตามระเบียบฯ และถือมติคณะกรรมการเป็นที่สิ้นสุด)</span>
+            <button type="button" class="btn btn-gold btn-sm" id="btnPrintPublicEvalA4">${U.icon('printer', 15)} พิมพ์การ์ดแบบสรุปผลการพิจารณา (A4)</button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   // ==========================================================================
-  // 3. หน้าตรวจสอบสถานะใบสมัคร & ส่งเอกสารเพิ่มเติม (STATUS + SUPPLEMENT UPLOAD)
+  // 3. หน้าตรวจสอบสถานะใบสมัคร การ์ดผลประเมิน & ส่งเอกสารเพิ่มเติม (STATUS)
   // ==========================================================================
   function renderStatus(root, appState, params = {}) {
     clearCountdown();
@@ -1806,19 +2040,19 @@ window.PublicViews = (() => {
     root.innerHTML = `
       <div class="page-band">
         <div class="container">
-          <h1>ตรวจสอบสถานะใบสมัคร และส่งเอกสารเพิ่มเติม</h1>
-          <p>กรอกรหัสใบสมัคร (เช่น UBN69-PS-0001) หรือเลขประจำตัวประชาชน 13 หลัก เพื่อติดตามขั้นตอนการตรวจสอบและอัปโหลดเอกสารเพิ่มเติมกรณีเจ้าหน้าที่แจ้งขอ</p>
+          <h1>ตรวจสอบสถานะใบสมัคร การ์ดผลประเมิน และส่งเอกสารเพิ่มเติม</h1>
+          <p>กรอกรหัสใบสมัคร (เช่น UBN69-PS-0001) หรือเลขประจำตัวประชาชน 13 หลัก เพื่อติดตามสถานะ อัปโหลดเอกสารเพิ่มเติม และดูการ์ดรายละเอียดผลคะแนนรายหัวข้อหลังประกาศผลวันที่ 29 ธันวาคม 2569</p>
         </div>
       </div>
       <section class="page-section">
         <div class="container">
-          <div class="panel" style="max-width:820px; margin:0 auto;">
+          <div class="panel" style="max-width:880px; margin:0 auto;">
             <form id="statusSearchForm" class="filter-bar" style="margin-bottom:0;">
               <input type="text" id="statusQueryInput" value="${esc(prefillCode)}" placeholder="กรอกรหัสใบสมัคร (เช่น UBN69-PS-0001) หรือเลขบัตรประชาชน 13 หลัก" required>
-              <button type="submit" class="btn btn-primary">${U.icon('search', 17)} ตรวจสอบสถานะ</button>
+              <button type="submit" class="btn btn-primary">${U.icon('search', 17)} ตรวจสอบสถานะ / ผลคะแนน</button>
             </form>
             <div style="margin-top:10px; font-size:0.83rem; color:var(--ink-muted);">
-              ${window.ApiClient.isDemoMode() ? 'รหัสตัวอย่างสำหรับทดลองค้นหา: <strong>UBN69-PS-0001</strong>, <strong>UBN69-RT-0001</strong>, <strong>UBN69-KN-0001</strong>, <strong>UBN69-PC-0001</strong>, <strong>UBN69-JR-0001</strong>' : 'ตรวจสอบสถานะและส่งเอกสารเพิ่มเติมได้ตลอด 24 ชั่วโมง (ก่อน 25 ธันวาคม 2569 เวลา 24.00 น.)'}
+              ${window.ApiClient.isDemoMode() ? 'รหัสตัวอย่างสำหรับทดลองค้นหา: <strong>UBN69-PS-0001</strong>, <strong>UBN69-RT-0001</strong>, <strong>UBN69-KN-0001</strong>, <strong>UBN69-PC-0001</strong>, <strong>UBN69-JR-0001</strong>' : 'ตรวจสอบสถานะและส่งเอกสารเพิ่มเติมได้ตลอด 24 ชั่วโมง (ส่งเอกสารเพิ่มเติมภายใน 25 ธันวาคม 2569 เวลา 23.59 น. • การ์ดผลคะแนนเปิดดูหลังประกาศผลวันที่ 29 ธันวาคม 2569)'}
             </div>
             <div id="statusResultArea" style="margin-top:24px;"></div>
           </div>
@@ -1904,7 +2138,7 @@ window.PublicViews = (() => {
                   <h3 style="margin:0; color:var(--purple-950); display:flex; align-items:center; gap:8px;">
                     ${U.icon('upload', 18)} อัปโหลดเอกสารเพิ่มเติมส่งเจ้าหน้าที่ตรวจสอบอีกครั้ง
                   </h3>
-                  <span class="badge badge-amber">ส่งได้ถึง 25 ธ.ค. 2569 เวลา 24.00 น.</span>
+                  <span class="badge badge-amber">ส่งได้ถึง 25 ธ.ค. 2569 เวลา 23.59 น.</span>
                 </div>
                 <p style="margin:0 0 14px; font-size:0.88rem; color:var(--ink-secondary);">
                   กรุณายืนยัน <strong>เลขประจำตัวประชาชน 13 หลัก</strong> ของผู้สมัคร แล้วเลือกไฟล์เอกสารที่ขาดอย่างน้อย 1 รายการ (ระบบจะบันทึกเข้าโฟลเดอร์ Google Drive เดิมของรหัส <strong>${esc(app.appCode)}</strong> และแจ้งเตือนเจ้าหน้าที่ทาง Telegram ทันที)
@@ -1945,27 +2179,90 @@ window.PublicViews = (() => {
             ` : `
               <div class="notice err">
                 ${U.icon('lock', 18)}
-                <div>เลยกำหนดเวลาส่งเอกสารเพิ่มเติมแล้ว (สิ้นสุด 25 ธันวาคม 2569 เวลา 24.00 น.) กรุณาติดต่อสำนักงานศึกษาธิการจังหวัดอุบลราชธานีโดยตรง</div>
+                <div>เลยกำหนดเวลาส่งเอกสารเพิ่มเติมแล้ว (สิ้นสุด 25 ธันวาคม 2569 เวลา 23.59 น.) กรุณาติดต่อสำนักงานศึกษาธิการจังหวัดอุบลราชธานีโดยตรง</div>
               </div>
             `
           ) : ''}
 
+          ${app.evaluationCard ? renderPublicEvaluationCardHtml(app) : (!app.announcementPublished && (app.status === 'ผ่านคุณสมบัติ-รอคัดเลือก' || app.status === 'อยู่ระหว่างการพิจารณาของคณะกรรมการ') ? `
+            <div class="notice info" style="margin-top:14px;">
+              ${U.icon('lock', 18)}
+              <div><strong>การ์ดรายละเอียดผลคะแนนรายหัวข้อ (ไม่ระบุชื่อกรรมการ):</strong> ระบบจะเปิดแสดงรายละเอียดผลคะแนนประเมินให้ผู้สมัครตรวจสอบได้ตั้งแต่วันอังคารที่ <strong>29 ธันวาคม 2569</strong> ภายหลังประกาศผลอย่างเป็นทางการครับ</div>
+            </div>
+          ` : '')}
+
+          ${app.psFallbackEligible ? `
+            <div class="fallback-offer-card" style="margin-top:18px;">
+              <div style="display:flex; align-items:flex-start; gap:12px; margin-bottom:14px;">
+                <div style="color:var(--gold-700); flex-shrink:0;">${U.icon('award', 28)}</div>
+                <div>
+                  <span class="badge badge-gold" style="margin-bottom:6px;">สิทธิ์พิเศษตามมติคณะกรรมการคัดเลือก</span>
+                  <h3 style="margin:0 0 6px; color:var(--purple-950);">ขอเสนอสิทธิ์รับ “รางวัลอุบลคุรุคุณากรราชธานี” แทนโดยไม่ต้องยื่นเอกสารใหม่</h3>
+                  <p style="margin:0; font-size:0.92rem; color:var(--ink-secondary); line-height:1.6;">
+                    คะแนนเฉลี่ยของท่านสำหรับรางวัลอุบลคุรุคุณากรเพชรเสมาคือ <strong class="tabular">${app.evaluationCard?.avgScore !== null ? Number(app.evaluationCard.avgScore).toFixed(2) + '%' : '-'}</strong>
+                    (เกณฑ์ผ่านรางวัลเพชรเสมา ≥ ${app.passThreshold || 95}%) แต่ผ่านเกณฑ์สิทธิ์โอนรับรางวัล (≥ ${app.psFallbackThreshold || 85}%)
+                    ท่านสามารถกดยืนยันเพื่อรับ <strong>“รางวัลอุบลคุรุคุณากรราชธานี”</strong> แทนได้ทันที <strong>โดยไม่ต้องยื่นเอกสารหรือเข้ารับการประเมินใหม่</strong> และใช้รหัสใบสมัครเดิม <strong>${esc(app.appCode)}</strong> ในการตอบรับรางวัลได้เลยครับ
+                  </p>
+                </div>
+              </div>
+              <form id="psFallbackForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
+                <div class="field" style="flex:1; min-width:240px;">
+                  <label for="fbCitizenId">ยืนยันเลขประจำตัวประชาชน 13 หลัก <span class="req">*</span></label>
+                  <input type="text" id="fbCitizenId" maxlength="17" inputmode="numeric" placeholder="X-XXXX-XXXXX-XX-X" required>
+                </div>
+                <button type="submit" class="btn btn-gold" id="btnAcceptPsFallback">
+                  ${U.icon('checkCircle', 17)} ยืนยันขอรับ “รางวัลอุบลคุรุคุณากรราชธานี” แทนทันที
+                </button>
+              </form>
+            </div>
+          ` : ''}
+
           ${app.isWinnerPublished ? `
-            <div class="notice ok">
+            <div class="notice ok" style="margin-top:18px;">
               ${U.icon('award', 20)}
               <div>
-                <strong>ขอแสดงความยินดี! ท่านมีรายชื่อในประกาศผลผู้ได้รับรางวัล</strong><br>
+                <strong>ขอแสดงความยินดี! ท่านมีรายชื่อในประกาศผลผู้ได้รับ${esc(app.awardName)}</strong><br>
                 ${app.confirmed
-                  ? `ท่านได้ตอบรับการเข้ารับรางวัลเรียบร้อยแล้ว (${esc(app.confirmationSummary?.attendanceType || '')} • ${esc(app.confirmationSummary?.wantCertificate || '')})`
+                  ? `ท่านได้ตอบรับการเข้ารับรางวัลเรียบร้อยแล้ว (${esc(app.confirmationSummary?.attendanceType || '')} • ${esc(app.confirmationSummary?.wantCertificate || '')} • ${esc(app.confirmationSummary?.wantPlaque || '')}${app.confirmationSummary?.totalAmount ? ` • ยอดชำระ ${Number(app.confirmationSummary.totalAmount).toLocaleString()} บาท` : ''})`
                   : (app.confirmationOpen
-                      ? 'ระบบเปิดให้ตอบรับการเข้ารับรางวัลแล้ว กรุณายืนยันการเข้าร่วมพิธีรับรางวัลในงานวันครู ครั้งที่ 71'
-                      : 'กรุณารอสำนักงานศึกษาธิการจังหวัดอุบลราชธานีเปิดระบบตอบรับการเข้ารับรางวัล')}
+                      ? 'ระบบเปิดให้ตอบรับการเข้ารับรางวัล พร้อมคำนวณค่าจัดทำเกียรติบัตร/โล่รางวัลและแนบสลิปแล้ว กรุณาดำเนินการยืนยันการตอบรับ'
+                      : 'ระบบตอบรับการเข้ารับรางวัลจะเปิดใช้งานในวันอังคารที่ 29 ธันวาคม 2569')}
               </div>
             </div>
-            ${app.confirmationOpen ? `<a href="#confirm" class="btn btn-gold" data-route="confirm">${U.icon('checkCircle', 17)} ไปหน้าตอบรับการเข้ารับรางวัล</a>` : ''}
+            ${app.confirmationOpen ? `<a href="#confirm" class="btn btn-gold" data-route="confirm">${U.icon('checkCircle', 17)} ${app.confirmed ? 'ดู/แก้ไขแบบตอบรับการเข้ารับรางวัล' : 'ไปหน้าตอบรับการเข้ารับรางวัล (พร้อมชำระเงิน/แนบสลิป)'}</a>` : ''}
           ` : ''}
         </div>
       `;
+
+      // Bind A4 Print button for Applicant Evaluation Card (กรรมการคนที่ 1, 2, ...)
+      resArea.querySelector('#btnPrintPublicEvalA4')?.addEventListener('click', () => {
+        printApplicantEvaluationCardA4(app);
+      });
+
+      // Bind PS -> RT Fallback Accept Form
+      const fbCidEl = resArea.querySelector('#fbCitizenId');
+      fbCidEl?.addEventListener('input', () => { fbCidEl.value = U.formatCitizenId(fbCidEl.value); });
+      resArea.querySelector('#psFallbackForm')?.addEventListener('submit', async (ev) => {
+        ev.preventDefault();
+        const cid = (fbCidEl?.value || '').replace(/\D/g, '');
+        if (!U.isValidThaiId(cid)) {
+          window.App.toast('กรุณากรอกเลขประจำตัวประชาชน 13 หลักให้ถูกต้อง', 'err');
+          fbCidEl?.focus();
+          return;
+        }
+        const btn = resArea.querySelector('#btnAcceptPsFallback');
+        btn.disabled = true;
+        btn.textContent = 'กำลังยืนยันโอนสิทธิ์เป็นรางวัลอุบลคุรุคุณากรราชธานี...';
+        const fbRes = await window.ApiClient.call('acceptPhetSemaFallback', { appCode: app.appCode, citizenId: cid });
+        if (!fbRes.ok) {
+          window.App.toast(fbRes.error || 'ไม่สามารถยืนยันสิทธิ์ได้', 'err');
+          btn.disabled = false;
+          btn.innerHTML = `${U.icon('checkCircle', 17)} ยืนยันขอรับ “รางวัลอุบลคุรุคุณากรราชธานี” แทนทันที`;
+          return;
+        }
+        window.App.toast('ยืนยันขอรับรางวัลอุบลคุรุคุณากรราชธานีเรียบร้อยแล้ว! ท่านสามารถเข้าหน้าตอบรับรางวัลได้ทันที', 'ok');
+        await runLookup(app.appCode);
+      });
 
       // Bind Supplement Upload Form events
       const suppCidEl = resArea.querySelector('#suppCitizenId');
@@ -2152,9 +2449,15 @@ window.PublicViews = (() => {
       <div class="panel">
         <div class="panel-head">
           <h2>${U.icon('award', 20)} รายชื่อผู้ผ่านการคัดเลือกและมีชื่อในประกาศผล (${winners.length} รายการ)</h2>
-          ${res.confirmationOpen
-            ? `<a href="#confirm" class="btn btn-gold btn-sm" data-route="confirm">${U.icon('checkCircle', 16)} ตอบรับการเข้ารับรางวัล</a>`
-            : `<span class="badge badge-amber">ระบบตอบรับการเข้ารับรางวัลจะเปิดหลังประกาศผลครบถ้วน</span>`}
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <a href="#status" class="btn btn-secondary btn-sm" data-route="status">${U.icon('search', 15)} ค้นหาการ์ดผลคะแนนรายหัวข้อ</a>
+            ${res.confirmationOpen
+              ? `<a href="#confirm" class="btn btn-gold btn-sm" data-route="confirm">${U.icon('checkCircle', 16)} ตอบรับการเข้ารับรางวัล</a>`
+              : `<span class="badge badge-amber">ระบบตอบรับเปิดวันที่ 29 ธ.ค. 2569</span>`}
+          </div>
+        </div>
+        <div style="font-size:0.84rem; color:var(--ink-muted); margin-bottom:14px;">
+          * จัดเรียงลำดับรายชื่อในแต่ละประเภทรางวัลตามเกณฑ์ <strong>อายุราชการ / อายุการทำงาน (นับถึงวันที่ 25 ธันวาคม 2569) จากมากไปน้อย</strong>
         </div>
 
         <div class="filter-bar">
@@ -2173,11 +2476,12 @@ window.PublicViews = (() => {
           <table class="data-table">
             <thead>
               <tr>
+                <th style="width:62px;">ลำดับ</th>
                 <th>รหัสใบสมัคร</th>
                 <th>ประเภทรางวัล</th>
                 <th>ชื่อ–สกุล / ตำแหน่ง</th>
                 <th>สถานศึกษา / หน่วยงานต้นสังกัด</th>
-                <th>ประเภท / กลุ่มสาระฯ</th>
+                <th>อายุงาน (ถึง 25 ธ.ค. 69)</th>
                 <th>ผู้ลงนามเกียรติบัตร</th>
                 <th>สถานะตอบรับ</th>
               </tr>
@@ -2205,36 +2509,39 @@ window.PublicViews = (() => {
 
       const tbody = body.querySelector('#resTableBody');
       if (!filtered.length) {
-        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:28px; color:var(--ink-muted);">ไม่พบรายชื่อตามเงื่อนไขที่ค้นหา</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:28px; color:var(--ink-muted);">ไม่พบรายชื่อตามเงื่อนไขที่ค้นหา</td></tr>';
         return;
       }
 
+      const rankCounters = {};
       tbody.innerHTML = filtered.map(w => {
+        rankCounters[w.awardCode] = (rankCounters[w.awardCode] || 0) + 1;
+        const seqNo = rankCounters[w.awardCode];
         const awInfo = D.getAwardByCode(w.awardCode);
         const attendBadge = awInfo.attendanceRule === 'self_only'
-          ? '<div style="margin-top:4px;"><span class="badge badge-gold">มารับรางวัลด้วยตนเอง</span></div>'
+          ? '<div style="margin-top:4px;"><span class="badge badge-gold">มารับด้วยตนเองเท่านั้น</span></div>'
           : (awInfo.attendanceRule === 'self_or_nominator'
               ? '<div style="margin-top:4px;"><span class="badge badge-purple">ผู้รับรางวัลหรือผู้เสนอชื่อมารับ</span></div>'
-              : '');
+              : '<div style="margin-top:4px;"><span class="badge badge-indigo">รับเอง / รับที่ ศธจ. / จัดส่งไปรษณีย์</span></div>');
         return `
           <tr>
+            <td class="tabular" style="font-weight:700; text-align:center; color:var(--purple-900);">${seqNo}</td>
             <td><span class="code-chip">${esc(w.appCode)}</span></td>
             <td>
               <strong><span class="nowrap">${esc(w.awardName)}</span></strong>
+              ${w.originalAwardCode === 'PS' ? '<div style="margin-top:3px;"><span class="badge badge-amber">โอนสิทธิ์จากรางวัลอุบลคุรุคุณากรเพชรเสมา</span></div>' : ''}
               ${attendBadge}
             </td>
             <td>
               <strong>${esc(w.fullName)}</strong>
               <div style="font-size:0.83rem; color:var(--ink-muted);">${esc(w.position)} ${w.academicRank ? esc(w.academicRank) : ''}</div>
+              <div style="font-size:0.79rem; color:var(--ink-muted);">${esc(w.personnelType || '')} ${w.subCategory ? '• ' + esc(w.subCategory) : ''}</div>
             </td>
             <td>
               <div>${esc(w.schoolOrOrg)}</div>
               <div style="font-size:0.81rem; color:var(--ink-muted);">${esc(w.agency)}</div>
             </td>
-            <td>
-              <div>${esc(w.personnelType || '-')}</div>
-              <div style="font-size:0.81rem; color:var(--ink-muted);">${esc(w.subCategory || '')}</div>
-            </td>
+            <td class="tabular" style="font-size:0.86rem; white-space:nowrap;">${esc(w.serviceText || '-')}</td>
             <td style="font-size:0.84rem;">${esc(w.signer)}</td>
             <td>
               ${w.confirmed
@@ -2253,11 +2560,16 @@ window.PublicViews = (() => {
   }
 
   // ==========================================================================
-  // 5. หน้าตอบรับการเข้ารับรางวัล (CONFIRM — เงื่อนไขมารับด้วยตนเอง PS/JR/PC เคร่งครัด)
+  // 5. หน้าตอบรับการเข้ารับรางวัล (CONFIRM — ครบ 5 รางวัล + โล่พร้อมกล่อง 1,200 + รับที่ ศธจ. + โหมดแอดมินทดลองใช้)
   // ==========================================================================
-  function renderConfirm(root, appState) {
+  function renderConfirm(root, appState, params = {}) {
     clearCountdown();
     const settings = appState.bootstrap?.settings || {};
+    const dateUnlocked = U.isAnnouncementDateReached() && settings.announcementDateUnlocked !== false;
+    const isConfirmReady = dateUnlocked && !!settings.announcementPublished && !!settings.confirmationOpen;
+    const storedUser = window.ApiClient.getStoredUser ? window.ApiClient.getStoredUser() : null;
+    const isAdminLoggedIn = !!(storedUser && storedUser.role === 'admin');
+    const startPreview = isAdminLoggedIn && String(params.preview || '') === '1';
 
     root.innerHTML = `
       <div class="page-band">
@@ -2269,35 +2581,37 @@ window.PublicViews = (() => {
 
       <section class="page-section">
         <div class="container">
-          ${!settings.confirmationOpen ? `
-            <div class="panel" style="max-width:780px; margin:0 auto;">
+          ${!isConfirmReady ? `
+            <div class="panel" style="max-width:900px; margin:0 auto;">
               <div class="notice gold">
                 ${U.icon('lock', 20)}
                 <div>
-                  <strong>ระบบตอบรับการเข้ารับรางวัลยังไม่เปิดใช้งานในขณะนี้</strong><br>
-                  สำนักงานศึกษาธิการจังหวัดอุบลราชธานีจะเปิดให้ผู้ที่ผ่านการคัดเลือกและมีรายชื่อในประกาศเข้ามายืนยันการตอบรับการเข้ารับรางวัล
-                  ภายหลังการประกาศผลใน<strong>${esc(settings.announcementDateText || 'วันอังคารที่ 29 ธันวาคม 2569')}</strong>
+                  <strong>ระบบตอบรับการเข้ารับรางวัลจะเปิดใช้งานในวันอังคารที่ 29 ธันวาคม 2569 (พร้อมการประกาศผล)</strong><br>
+                  สงวนสิทธิ์เฉพาะผู้ที่ผ่านการคัดเลือกและมีรายชื่อในประกาศผลอย่างเป็นทางการเท่านั้น
                 </div>
               </div>
               <div class="notice info" style="margin-bottom:20px;">
                 ${U.icon('award', 18)}
-                <div>
-                  <strong>ข้อกำหนดการเข้ารับรางวัลในงานวันครู ครั้งที่ 71 (<span class="nowrap">16 มกราคม 2570</span> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span>):</strong><br>
-                  • <strong><span class="nowrap">รางวัลอุบลคุรุคุณากรเพชรเสมา</span>:</strong> ต้องเข้ารับเกียรติบัตรจากผู้ว่าราชการ<span class="nowrap">จังหวัดอุบลราชธานี</span>ด้วยตนเอง<br>
-                  • <strong><span class="nowrap">รางวัลอุบลเสมาจริยากร</span>:</strong> ผู้ได้รับรางวัลต้องเข้ารับรางวัลด้วยตนเอง<br>
-                  • <strong><span class="nowrap">รางวัลอุบลเสมาปูชนียกร</span>:</strong> ผู้ได้รับรางวัลมารับด้วยตนเอง หรือผู้ที่เสนอชื่อมารับแทนก็ได้<br>
-                  • <strong>เกียรติบัตรและโล่รางวัลเพิ่มเติม:</strong> เป็นไปตามหมายเหตุและช่องทางที่สำนักงานศึกษาธิการ<span class="nowrap">จังหวัดอุบลราชธานี</span>กำหนด
+                <div style="line-height:1.75;">
+                  <strong>เงื่อนไขการรับรางวัลและอัตราค่าจัดทำ (งานวันครู ครั้งที่ 71 • <span class="nowrap">16 มกราคม 2570</span> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span>):</strong><br>
+                  • <strong><span class="nowrap">รางวัลอุบลคุรุคุณากรเพชรเสมา</span></strong> และ <strong><span class="nowrap">รางวัลอุบลเสมาจริยากร</span>:</strong> ต้องเข้ารับรางวัลด้วยตนเองเท่านั้น (เลือกได้มากกว่า 1 รายการ: เกียรติบัตร 100 บาท / โล่รางวัล 1,000 บาท / โล่รางวัลพร้อมกล่อง 1,200 บาท)<br>
+                  • <strong><span class="nowrap">รางวัลอุบลเสมาปูชนียกร</span>:</strong> ผู้ได้รับรางวัลหรือผู้ที่เสนอชื่อต้องเข้ารับรางวัลด้วยตนเอง (เกียรติบัตร 100 บาท / โล่รางวัล 1,000 บาท / โล่รางวัลพร้อมกล่อง 1,200 บาท)<br>
+                  • <strong><span class="nowrap">รางวัลอุบลคุรุคุณากรราชธานี</span></strong> และ <strong><span class="nowrap">รางวัลอุบลเสมาคุณูปการ</span>:</strong> เลือกได้ 3 ช่องทาง คือ (1) เข้ารับด้วยตนเองในงานวันครู ครั้งที่ 71 (2) รับรางวัลที่สำนักงานศึกษาธิการจังหวัดอุบลราชธานี หรือ (3) จัดส่งทางไปรษณีย์ (+ ค่าจัดส่ง 100 บาท) พร้อมเลือกเกียรติบัตร 100 / โล่รางวัล 1,000 / โล่รางวัลพร้อมกล่อง 1,200 บาท<br>
+                  • <strong>การชำระเงิน:</strong> ระบบคำนวณยอดอัตโนมัติ พร้อมแสดง QR Code พร้อมเพย์ และช่องอัปโหลดสลิปในหน้านี้ทันทีเมื่อเปิดระบบ
                 </div>
               </div>
-              <div style="display:flex; gap:10px; flex-wrap:wrap;">
+              <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
                 <a href="#results" class="btn btn-primary" data-route="results">ตรวจสอบประกาศผลรางวัล</a>
-                <a href="#portal" class="btn btn-secondary" data-route="portal">แอดมิน: เปิดสวิตช์รับตอบรับในหน้าตั้งค่า</a>
+                <a href="#status" class="btn btn-secondary" data-route="status">ตรวจสอบสถานะ / การ์ดผลประเมิน</a>
+                ${isAdminLoggedIn ? `<button type="button" class="btn btn-gold" id="btnOpenAdminConfirmPreview">${U.icon('eye', 16)} ทดลองใช้งานแบบตอบรับ (สำหรับแอดมิน — ครบ 5 รางวัล)</button>` : ''}
               </div>
+              <div id="adminConfirmPreviewHost" style="margin-top:24px;"></div>
             </div>
           ` : `
-            <div class="panel" style="max-width:820px; margin:0 auto;">
+            <div class="panel" style="max-width:900px; margin:0 auto;">
               <div class="panel-head">
                 <h2>${U.icon('shield', 20)} ยืนยันตัวตนผู้มีรายชื่อในประกาศผล</h2>
+                ${isAdminLoggedIn ? `<button type="button" class="btn btn-secondary btn-sm" id="btnOpenAdminConfirmPreview">${U.icon('eye', 15)} ทดลองใช้งาน (โหมดแอดมิน)</button>` : ''}
               </div>
               <form id="verifyWinnerForm" class="form-grid" style="align-items:end;">
                 <div class="field">
@@ -2314,11 +2628,21 @@ window.PublicViews = (() => {
                 </div>
               </form>
               <div id="confirmFormHost" style="margin-top:24px;"></div>
+              <div id="adminConfirmPreviewHost" style="margin-top:24px;"></div>
             </div>
           `}
         </div>
       </section>
     `;
+
+    const launchAdminPreview = () => {
+      const pHost = root.querySelector('#adminConfirmPreviewHost');
+      if (!pHost) return;
+      renderAdminConfirmPreviewMode(pHost, settings);
+      pHost.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    root.querySelector('#btnOpenAdminConfirmPreview')?.addEventListener('click', launchAdminPreview);
+    if (startPreview) launchAdminPreview();
 
     const cnfIdInput = root.querySelector('#cnfCitizenId');
     cnfIdInput?.addEventListener('input', () => {
@@ -2339,87 +2663,160 @@ window.PublicViews = (() => {
         return;
       }
 
-      renderWinnerConfirmationForm(host, res.winner, res.plaqueConfig, res.existingConfirmation, citizenId);
+      const defaultFeeCfg = {
+        certFee: Number(settings.certFeeAmount) > 0 ? Number(settings.certFeeAmount) : 100,
+        plaqueFee: Number(settings.plaqueFeeAmount) > 0 ? Number(settings.plaqueFeeAmount) : 1000,
+        plaqueBoxFee: Number(settings.plaqueBoxFeeAmount) > 0 ? Number(settings.plaqueBoxFeeAmount) : 1200,
+        shippingFee: Number(settings.shippingFeeAmount) > 0 ? Number(settings.shippingFeeAmount) : 100,
+        allowShipping: (res.winner.awardCode === 'RT' || res.winner.awardCode === 'KN')
+      };
+      renderWinnerConfirmationForm(host, res.winner, Object.assign(defaultFeeCfg, res.feeConfig || {}), res.existingConfirmation, citizenId, false);
     });
   }
 
-  function renderWinnerConfirmationForm(host, winner, plaqueCfg, existing, citizenId) {
-    const awInfo = D.getAwardByCode(winner.awardCode);
-    const rule = winner.attendanceRule || awInfo.attendanceRule || 'flexible';
-    const att = existing?.attendanceType || 'มารับด้วยตนเอง';
-    const wantPlaque = existing?.wantPlaque === 'ประสงค์สั่งจองโล่รางวัลเพิ่มเติม';
+  function renderAdminConfirmPreviewMode(container, settings) {
+    container.innerHTML = `
+      <div style="border:2px dashed var(--purple-800); border-radius:var(--radius-md); padding:18px 20px; background:#FAF8FE;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:14px;">
+          <div>
+            <span class="badge badge-purple">โหมดแอดมินทดลองใช้งาน (Preview Mode — ไม่บันทึกลง Google Sheet จริง)</span>
+            <h3 style="margin:6px 0 2px; color:var(--purple-950);">ทดลองใช้งานแบบตอบรับการเข้ารับรางวัล (จำลองครบทั้ง 5 รางวัล)</h3>
+            <div style="font-size:0.84rem; color:var(--ink-muted);">เลือกเปลี่ยนประเภทรางวัลด้านล่าง เพื่อตรวจสอบเงื่อนไขแต่ละรางวัล ระบบคำนวณค่าใช้จ่าย QR พร้อมเพย์ และหน้าใบยืนยันได้ทันที</div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnCloseAdminPreview">ปิดโหมดทดลอง</button>
+        </div>
+        <div class="field" style="max-width:460px; margin-bottom:16px;">
+          <label for="previewAwardSelect" style="font-weight:700; color:var(--purple-950);">เลือกประเภทรางวัลที่ต้องการจำลองทดสอบ:</label>
+          <select id="previewAwardSelect" style="font-family:var(--font-main); padding:9px 12px; border:1.5px solid var(--purple-800); border-radius:8px; background:#FFFFFF; font-weight:600;">
+            ${D.AWARDS.map(a => `<option value="${a.code}">${esc(a.name)}</option>`).join('')}
+          </select>
+        </div>
+        <div id="previewConfirmInnerHost" style="background:#FFFFFF; border-radius:var(--radius-md); padding:16px 20px; border:1px solid var(--border-hairline);"></div>
+      </div>
+    `;
+
+    const paintAward = (awardCode) => {
+      const aw = D.getAwardByCode(awardCode);
+      const inner = container.querySelector('#previewConfirmInnerHost');
+      const mockWinner = {
+        appCode: `UBN69-${aw.code}-TEST`,
+        awardCode: aw.code,
+        awardName: aw.name,
+        fullName: 'นายตัวอย่าง ทดสอบระบบ',
+        position: 'ครูชำนาญการพิเศษ',
+        schoolOrOrg: 'โรงเรียนตัวอย่างอุบลราชธานี',
+        agency: 'สพป.อุบลราชธานี เขต 1',
+        phone: '081-234-5678',
+        nominatorName: aw.code === 'PC' ? 'นางสมหญิง ผู้เสนอชื่อ' : '',
+        nominatorPhone: aw.code === 'PC' ? '089-876-5432' : '',
+        signer: aw.signer,
+        attendanceRule: aw.attendanceRule,
+        allowShipping: aw.code === 'RT' || aw.code === 'KN'
+      };
+      const feeCfg = {
+        certFee: Number(settings.certFeeAmount) > 0 ? Number(settings.certFeeAmount) : 100,
+        plaqueFee: Number(settings.plaqueFeeAmount) > 0 ? Number(settings.plaqueFeeAmount) : 1000,
+        plaqueBoxFee: Number(settings.plaqueBoxFeeAmount) > 0 ? Number(settings.plaqueBoxFeeAmount) : 1200,
+        shippingFee: Number(settings.shippingFeeAmount) > 0 ? Number(settings.shippingFeeAmount) : 100,
+        allowShipping: aw.code === 'RT' || aw.code === 'KN'
+      };
+      renderWinnerConfirmationForm(inner, mockWinner, feeCfg, null, '1100800123457', true);
+    };
+
+    container.querySelector('#btnCloseAdminPreview')?.addEventListener('click', () => { container.innerHTML = ''; });
+    const sel = container.querySelector('#previewAwardSelect');
+    sel?.addEventListener('change', () => paintAward(sel.value));
+    paintAward('RT');
+    if (sel) sel.value = 'RT';
+  }
+
+  function renderWinnerConfirmationForm(host, winner, feeCfg, existing, citizenId, isPreview = false) {
+    const code = winner.awardCode;
+    const allowMultiChannel = code === 'RT' || code === 'KN';
+    const isPC = code === 'PC';
+    const isSelfOnly = code === 'PS' || code === 'JR';
+
+    const certFeeVal = Number(feeCfg.certFee) > 0 ? Number(feeCfg.certFee) : 100;
+    const plaqueFeeVal = Number(feeCfg.plaqueFee) > 0 ? Number(feeCfg.plaqueFee) : 1000;
+    const plaqueBoxFeeVal = Number(feeCfg.plaqueBoxFee) > 0 ? Number(feeCfg.plaqueBoxFee) : 1200;
+    const shippingFeeVal = Number(feeCfg.shippingFee) > 0 ? Number(feeCfg.shippingFee) : 100;
+
+    const prevAtt = existing?.attendanceType || 'ประสงค์เข้ารับรางวัลด้วยตนเอง (งานวันครู ครั้งที่ 71)';
+    const normAtt = (prevAtt === 'มารับด้วยตนเอง' || prevAtt === 'ประสงค์เข้ารับรางวัลด้วยตนเอง')
+      ? 'ประสงค์เข้ารับรางวัลด้วยตนเอง (งานวันครู ครั้งที่ 71)'
+      : prevAtt;
+    const prevWantCert = existing ? String(existing.wantCertificate || '').includes('ประสงค์รับเกียรติบัตร') : true;
+    const prevWantPlaque = existing ? String(existing.wantPlaque || '').includes('ประสงค์รับโล่รางวัล') : false;
+    const prevWantPlaqueBox = existing ? String(existing.wantPlaqueBox || '').includes('ประสงค์รับโล่รางวัลพร้อมกล่อง') : false;
 
     let attendanceOptionsHtml = '';
-    if (rule === 'self_only') {
+    if (isSelfOnly) {
       attendanceOptionsHtml = `
-        <div class="notice gold">
+        <div class="notice gold" style="margin-bottom:10px;">
           ${U.icon('alertCircle', 18)}
-          <div><strong>ข้อกำหนดตามประกาศและผู้จัดงาน:</strong> ผู้ได้รับ${esc(winner.awardName)} <strong>จะต้องเข้ารับรางวัลด้วยตนเอง</strong> ในงานวันครู ครั้งที่ 71 (ไม่สามารถมอบผู้แทนรับแทนได้)</div>
+          <div><strong>ข้อกำหนดตามประกาศและผู้จัดงาน:</strong> ผู้ได้รับ<strong>${esc(winner.awardName)}</strong> <strong>ต้องเข้ารับรางวัลด้วยตนเองเท่านั้น</strong> ในงานวันครู ครั้งที่ 71 (ไม่สามารถรับที่ ศธจ. จัดส่งทางไปรษณีย์ หรือมอบผู้อื่นรับแทนได้)</div>
         </div>
-        <label class="check-box-row">
-          <input type="radio" name="attendanceType" value="มารับด้วยตนเอง" ${att === 'มารับด้วยตนเอง' ? 'checked' : ''}>
-          <span><strong>ยืนยันเข้ารับรางวัลด้วยตนเอง</strong> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span> <span class="nowrap">จังหวัดอุบลราชธานี</span> (<span class="nowrap">วันเสาร์ที่ 16 มกราคม 2570</span>)</span>
-        </label>
-        <label class="check-box-row">
-          <input type="radio" name="attendanceType" value="ไม่สามารถมาร่วมงาน" ${att === 'ไม่สามารถมาร่วมงาน' ? 'checked' : ''}>
-          <span>ไม่สามารถเดินทางมารับด้วยตนเองได้ (แจ้งเหตุจำเป็น / สละสิทธิ์ขึ้นรับบนเวที)</span>
+        <label class="check-box-row" style="background:var(--purple-50); border-color:var(--purple-600);">
+          <input type="radio" name="attendanceType" value="ประสงค์เข้ารับรางวัลด้วยตนเอง (งานวันครู ครั้งที่ 71)" checked>
+          <span><strong>ประสงค์เข้ารับรางวัลด้วยตนเอง (งานวันครู ครั้งที่ 71)</strong> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span> <span class="nowrap">จังหวัดอุบลราชธานี</span> (<span class="nowrap">วันเสาร์ที่ 16 มกราคม 2570</span>)</span>
         </label>
       `;
-    } else if (rule === 'self_or_nominator') {
+    } else if (isPC) {
+      const isNomChecked = normAtt.includes('ผู้ที่เสนอชื่อ');
       attendanceOptionsHtml = `
-        <div class="notice info">
+        <div class="notice info" style="margin-bottom:10px;">
           ${U.icon('alertCircle', 18)}
-          <div><strong>ข้อกำหนดรางวัลอุบลเสมาปูชนียกร:</strong> ผู้จัดงานประสงค์ให้ <strong>ผู้ได้รับรางวัลมารับด้วยตนเอง หรือผู้ที่เสนอชื่อมารับแทน</strong> ในงานวันครู ครั้งที่ 71</div>
+          <div><strong>ข้อกำหนดรางวัลอุบลเสมาปูชนียกร:</strong> ผู้ได้รับรางวัลหรือผู้ที่เสนอชื่อจะต้องเข้ารับรางวัลด้วยตนเองในงานวันครู ครั้งที่ 71</div>
         </div>
         <label class="check-box-row">
-          <input type="radio" name="attendanceType" value="มารับด้วยตนเอง" ${att === 'มารับด้วยตนเอง' ? 'checked' : ''}>
-          <span><strong>ผู้ได้รับรางวัลเข้ารับด้วยตนเอง</strong> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span> <span class="nowrap">จังหวัดอุบลราชธานี</span></span>
+          <input type="radio" name="attendanceType" value="ประสงค์เข้ารับรางวัลด้วยตนเอง (งานวันครู ครั้งที่ 71)" ${!isNomChecked ? 'checked' : ''}>
+          <span><strong>ผู้ได้รับรางวัลเข้ารับรางวัลด้วยตนเอง (งานวันครู ครั้งที่ 71)</strong> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span> <span class="nowrap">จังหวัดอุบลราชธานี</span></span>
         </label>
         <label class="check-box-row">
-          <input type="radio" name="attendanceType" value="ผู้เสนอชื่อมารับแทน" ${att === 'ผู้เสนอชื่อมารับแทน' ? 'checked' : ''}>
-          <span><strong>ผู้เสนอชื่อเข้ารับรางวัลแทน</strong> ในงานวันครู ครั้งที่ 71</span>
-        </label>
-        <label class="check-box-row">
-          <input type="radio" name="attendanceType" value="ไม่สามารถมาร่วมงาน" ${att === 'ไม่สามารถมาร่วมงาน' ? 'checked' : ''}>
-          <span>ไม่สามารถมาร่วมงานได้ (ติดต่อรับภายหลังที่สำนักงานศึกษาธิการจังหวัดอุบลราชธานี)</span>
+          <input type="radio" name="attendanceType" value="ผู้ที่เสนอชื่อเข้ารับรางวัลแทนด้วยตนเอง (งานวันครู ครั้งที่ 71)" ${isNomChecked ? 'checked' : ''}>
+          <span><strong>ผู้ที่เสนอชื่อเข้ารับรางวัลแทนด้วยตนเอง (งานวันครู ครั้งที่ 71)</strong></span>
         </label>
       `;
     } else {
+      const isOfficeChecked = normAtt === 'ประสงค์รับรางวัลที่สำนักงานศึกษาธิการจังหวัดอุบลราชธานี';
+      const isPostalChecked = normAtt === 'ประสงค์ให้จัดส่งรางวัลทางไปรษณีย์';
       attendanceOptionsHtml = `
         <label class="check-box-row">
-          <input type="radio" name="attendanceType" value="มารับด้วยตนเอง" ${att === 'มารับด้วยตนเอง' ? 'checked' : ''}>
-          <span><strong>ยืนยันเข้ารับรางวัลด้วยตนเอง</strong> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span> <span class="nowrap">จังหวัดอุบลราชธานี</span> (<span class="nowrap">วันเสาร์ที่ 16 มกราคม 2570</span>)</span>
+          <input type="radio" name="attendanceType" value="ประสงค์เข้ารับรางวัลด้วยตนเอง (งานวันครู ครั้งที่ 71)" ${!isOfficeChecked && !isPostalChecked ? 'checked' : ''}>
+          <span><strong>ประสงค์เข้ารับรางวัลด้วยตนเอง (งานวันครู ครั้งที่ 71)</strong> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span> <span class="nowrap">จังหวัดอุบลราชธานี</span> (<span class="nowrap">วันเสาร์ที่ 16 มกราคม 2570</span>) — <em>ไม่มีค่าจัดส่ง</em></span>
         </label>
-        <label class="check-box-row">
-          <input type="radio" name="attendanceType" value="มอบผู้แทนรับ" ${att === 'มอบผู้แทนรับ' ? 'checked' : ''}>
-          <span><strong>มอบหมายผู้แทนเข้ารับรางวัลแทน</strong> ในงานวันครู ครั้งที่ 71</span>
+        <label class="check-box-row" style="background:var(--purple-50); border-color:var(--purple-100);">
+          <input type="radio" name="attendanceType" value="ประสงค์รับรางวัลที่สำนักงานศึกษาธิการจังหวัดอุบลราชธานี" ${isOfficeChecked ? 'checked' : ''}>
+          <span><strong>ประสงค์รับรางวัลที่สำนักงานศึกษาธิการจังหวัดอุบลราชธานี</strong> — <em>ไม่มีค่าจัดส่ง (ติดต่อรับตามกำหนดการที่สำนักงานฯ)</em></span>
         </label>
-        <label class="check-box-row">
-          <input type="radio" name="attendanceType" value="รับภายหลังที่ ศธจ." ${att === 'รับภายหลังที่ ศธจ.' ? 'checked' : ''}>
-          <span><strong>ไม่สามารถมาร่วมงานได้</strong> ขอติดต่อรับเกียรติบัตรภายหลังที่สำนักงานศึกษาธิการจังหวัดอุบลราชธานี</span>
+        <label class="check-box-row" style="background:var(--info-bg); border-color:var(--info-border);">
+          <input type="radio" name="attendanceType" value="ประสงค์ให้จัดส่งรางวัลทางไปรษณีย์" ${isPostalChecked ? 'checked' : ''}>
+          <span><strong>ประสงค์ให้จัดส่งรางวัลทางไปรษณีย์</strong> — <em>ค่าจัดส่ง ${shippingFeeVal.toLocaleString()} บาท (กรุณากรอกที่อยู่และเบอร์โทรศัพท์ด้านล่าง)</em></span>
         </label>
       `;
     }
 
-    const showProxyInit = (att === 'มอบผู้แทนรับ' || att === 'ผู้เสนอชื่อมารับแทน');
+    const showProxyInit = isPC && normAtt.includes('ผู้ที่เสนอชื่อ');
+    const showShipInit = allowMultiChannel && normAtt === 'ประสงค์ให้จัดส่งรางวัลทางไปรษณีย์';
 
     host.innerHTML = `
-      <div style="border-top:2px solid var(--gold-500); padding-top:22px;">
-        <div class="notice ok">
+      <div style="border-top:2px solid var(--gold-500); padding-top:20px;">
+        <div class="notice ${isPreview ? 'info' : 'ok'}">
           ${U.icon('award', 20)}
           <div>
-            <strong>ตรวจสอบสิทธิ์ผ่านเรียบร้อย!</strong> ท่านมีรายชื่อในประกาศผลผู้ได้รับ <strong>${esc(winner.awardName)}</strong><br>
+            <strong>${isPreview ? '[จำลองทดสอบแอดมิน]' : 'ตรวจสอบสิทธิ์ผ่านเรียบร้อย!'}</strong> ${esc(winner.awardName)}<br>
             รหัสใบสมัคร: <span class="code-chip">${esc(winner.appCode)}</span> • เกียรติบัตรลงนามโดย: ${esc(winner.signer)}
+            ${winner.originalAwardName ? `<br><span class="badge badge-gold" style="margin-top:4px;">โอนสิทธิ์จาก ${esc(winner.originalAwardName)}</span>` : ''}
           </div>
         </div>
 
-        ${existing ? `<div class="notice info">${U.icon('checkCircle', 18)}<div>ท่านได้บันทึกการตอบรับไว้แล้วเมื่อ ${U.formatThaiDateTime(existing.updatedAt)} สามารถแก้ไขข้อมูลและกดบันทึกใหม่ได้</div></div>` : ''}
+        ${existing ? `<div class="notice info">${U.icon('checkCircle', 18)}<div>ท่านได้บันทึกการตอบรับไว้แล้วเมื่อ ${U.formatThaiDateTime(existing.updatedAt)} (ยอดชำระ ${Number(existing.totalAmount || existing.plaqueAmount || 0).toLocaleString()} บาท) — สามารถตรวจสอบหรือแก้ไขข้อมูลแล้วกดบันทึกใหม่ได้</div></div>` : ''}
 
-        <form id="winnerConfirmSubmitForm">
-          <h3 style="margin:12px 0 14px; color:var(--purple-950);">1. ตรวจสอบความถูกต้องของข้อมูลที่จะพิมพ์บนเกียรติบัตร</h3>
+        <form id="winnerConfirmSubmitForm" novalidate>
+          <h3 style="margin:12px 0 14px; color:var(--purple-950);">1. ตรวจสอบข้อมูลสำหรับพิมพ์บนเกียรติบัตร / โล่รางวัล</h3>
           <div class="form-grid" style="margin-bottom:20px;">
             <div class="field">
-              <label for="wFullName">ชื่อ–สกุล (สำหรับพิมพ์ลงเกียรติบัตร) <span class="req">*</span></label>
+              <label for="wFullName">ชื่อ–สกุล (สำหรับพิมพ์ลงเกียรติบัตร/โล่รางวัล) <span class="req">*</span></label>
               <input type="text" id="wFullName" value="${esc(existing?.confirmedFullName || winner.fullName)}" required>
             </div>
             <div class="field">
@@ -2431,113 +2828,288 @@ window.PublicViews = (() => {
               <input type="text" id="wOrg" value="${esc(existing?.confirmedOrg || winner.schoolOrOrg)}" required>
             </div>
             <div class="field">
-              <label for="wPhone">เบอร์โทรศัพท์ติดต่อวันงาน <span class="req">*</span></label>
+              <label for="wPhone">เบอร์โทรศัพท์ที่ติดต่อได้ <span class="req">*</span></label>
               <input type="tel" id="wPhone" value="${esc(existing?.phone || winner.phone)}" required>
             </div>
           </div>
 
-          <h3 style="margin:18px 0 12px; color:var(--purple-950);">2. การเข้าร่วมพิธีมอบรางวัล <span class="nowrap">วันเสาร์ที่ 16 มกราคม 2570</span> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span></h3>
-          <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:18px;">
+          <h3 style="margin:18px 0 12px; color:var(--purple-950);">2. รูปแบบการรับรางวัล</h3>
+          <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px;">
             ${attendanceOptionsHtml}
           </div>
 
-          <div id="proxyFields" class="form-grid ${showProxyInit ? '' : 'hidden'}" style="margin-bottom:20px;">
+          <div id="proxyFields" class="form-grid ${showProxyInit ? '' : 'hidden'}" style="margin-bottom:18px;">
             <div class="field">
-              <label for="proxyName">${rule === 'self_or_nominator' ? 'ชื่อ–สกุล ผู้เสนอชื่อที่จะมารับแทน' : 'ชื่อ–สกุล ผู้รับแทน'}</label>
-              <input type="text" id="proxyName" value="${esc(existing?.proxyName || winner.nominatorName || '')}" placeholder="ระบุชื่อ-สกุล">
+              <label for="proxyName">ชื่อ–สกุล ผู้ที่เสนอชื่อที่จะมารับแทน <span class="req">*</span></label>
+              <input type="text" id="proxyName" value="${esc(existing?.proxyName || winner.nominatorName || '')}" placeholder="ระบุชื่อ–สกุลผู้เสนอชื่อ">
             </div>
             <div class="field">
-              <label for="proxyPhone">${rule === 'self_or_nominator' ? 'เบอร์โทรศัพท์ผู้เสนอชื่อ' : 'เบอร์โทรศัพท์ผู้รับแทน'}</label>
+              <label for="proxyPhone">เบอร์โทรศัพท์ผู้ที่เสนอชื่อ <span class="req">*</span></label>
               <input type="tel" id="proxyPhone" value="${esc(existing?.proxyPhone || winner.nominatorPhone || '')}" placeholder="08X-XXX-XXXX">
             </div>
           </div>
 
-          <h3 style="margin:18px 0 12px; color:var(--purple-950);">3. เกียรติบัตรและโล่รางวัล (ตามหมายเหตุท้ายประกาศฯ)</h3>
-          <div class="notice ok" style="margin-bottom:12px;">
-            ${U.icon('checkCircle', 18)}
-            <div><strong>เกียรติบัตร:</strong> รับเกียรติบัตร (ไม่มีค่าใช้จ่ายตามนโยบายรอบตอบรับนี้)</div>
-          </div>
-
-          ${plaqueCfg.plaqueOrderOpen ? `
-            <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:16px;">
-              <label class="check-box-row">
-                <input type="radio" name="wantPlaque" value="ไม่รับโล่เพิ่มเติม" ${!wantPlaque ? 'checked' : ''}>
-                <span>รับเฉพาะเกียรติบัตร (ไม่มีค่าใช้จ่าย)</span>
-              </label>
-              <label class="check-box-row" style="background:var(--gold-50); border-color:var(--gold-400);">
-                <input type="radio" name="wantPlaque" value="ประสงค์สั่งจองโล่รางวัลเพิ่มเติม" ${wantPlaque ? 'checked' : ''}>
-                <span><strong>ประสงค์สั่งจองโล่รางวัลเพิ่มเติม</strong> ${plaqueCfg.plaqueFeeAmount > 0 ? `(ค่าจัดทำโล่รางวัล ${plaqueCfg.plaqueFeeAmount.toLocaleString()} บาท)` : '(มีค่าใช้จ่ายตามอัตราที่ ศธจ. กำหนด)'}</span>
-              </label>
-            </div>
-            <div id="plaqueExtraBox" class="${wantPlaque ? '' : 'hidden'}" style="margin-bottom:18px; padding:16px; background:var(--bg-subtle); border:1px solid var(--border-hairline); border-radius:var(--radius-sm);">
-              <p style="margin:0 0 12px; font-size:0.89rem;">${esc(plaqueCfg.plaquePaymentInfo)}</p>
-              <div class="form-grid">
-                <div class="field">
-                  <label for="payerType">ผู้รับผิดชอบค่าจัดทำโล่รางวัล</label>
-                  <select id="payerType">
-                    <option value="ผู้ได้รับรางวัล" ${existing?.payerType === 'ผู้ได้รับรางวัล' ? 'selected' : ''}>ผู้ได้รับรางวัล</option>
-                    <option value="หน่วยงานต้นสังกัด" ${existing?.payerType === 'หน่วยงานต้นสังกัด' ? 'selected' : ''}>หน่วยงานต้นสังกัด</option>
-                  </select>
-                </div>
-                <div class="field">
-                  <label for="slipFile">แนบสลิปการโอนเงินค่าโล่รางวัล (ถ้าโอนแล้ว)</label>
-                  <input type="file" id="slipFile" accept=".jpg,.jpeg,.png,.pdf">
-                </div>
+          <div id="shippingFields" class="${showShipInit ? '' : 'hidden'}" style="margin-bottom:18px; padding:16px; background:var(--info-bg); border:1.5px solid var(--info-border); border-radius:var(--radius-sm);">
+            <div class="form-grid">
+              <div class="field full">
+                <label for="shippingAddress">ที่อยู่ในการจัดส่งทางไปรษณีย์ (ระบุชื่อผู้รับ บ้านเลขที่ หมู่ ตำบล อำเภอ จังหวัด และรหัสไปรษณีย์) <span class="req">*</span></label>
+                <textarea id="shippingAddress" rows="3" placeholder="เช่น นายสมชาย ใจดี โรงเรียน... เลขที่ ... หมู่ ... ต. ... อ. ... จ.อุบลราชธานี 34000">${esc(existing?.shippingAddress || '')}</textarea>
+              </div>
+              <div class="field">
+                <label for="shippingPhone">เบอร์โทรศัพท์ที่ติดต่อได้สำหรับจัดส่งไปรษณีย์ <span class="req">*</span></label>
+                <input type="tel" id="shippingPhone" value="${esc(existing?.shippingPhone || existing?.phone || winner.phone || '')}" placeholder="08X-XXX-XXXX">
+                <span class="field-hint">สำหรับเจ้าหน้าที่ไปรษณีย์ติดต่อวันนำส่งพัสดุ</span>
               </div>
             </div>
-          ` : `
-            <div class="notice info" style="margin-bottom:18px;">
-              ${U.icon('alertCircle', 18)}
-              <div><strong>โล่รางวัลเพิ่มเติม (มีค่าใช้จ่าย):</strong> ระบบรองรับการสั่งจองไว้แล้ว ขณะนี้ยังไม่เปิดรอบสั่งจองโล่รางวัล (รับเฉพาะเกียรติบัตร)</div>
-            </div>
-          `}
+          </div>
 
-          <div class="field full" style="margin-bottom:20px;">
+          <h3 style="margin:18px 0 8px; color:var(--purple-950);">3. ตัวเลือกย่อยรายการรางวัลที่ประสงค์รับ (สามารถเลือกได้มากกว่า 1 ตัวเลือก)</h3>
+          <p style="margin:0 0 12px; font-size:0.86rem; color:var(--ink-muted);">กรุณาติ๊กเลือกอย่างน้อย 1 รายการ ระบบจะคำนวณยอดชำระทั้งหมดให้อัตโนมัติ</p>
+          <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:20px;">
+            <label class="check-box-row" style="background:#FFFFFF;">
+              <input type="checkbox" id="chkWantCert" ${prevWantCert ? 'checked' : ''}>
+              <span><strong>ประสงค์รับเกียรติบัตร</strong> — ค่าใช้จ่าย <strong class="tabular" style="color:var(--purple-900);">${certFeeVal.toLocaleString()} บาท</strong></span>
+            </label>
+            <label class="check-box-row" style="background:var(--gold-50); border-color:var(--gold-400);">
+              <input type="checkbox" id="chkWantPlaque" ${prevWantPlaque ? 'checked' : ''}>
+              <span><strong>ประสงค์รับโล่รางวัล</strong> — ค่าใช้จ่าย <strong class="tabular" style="color:var(--purple-900);">${plaqueFeeVal.toLocaleString()} บาท</strong></span>
+            </label>
+            <label class="check-box-row" style="background:#FFF8E7; border-color:var(--gold-500);">
+              <input type="checkbox" id="chkWantPlaqueBox" ${prevWantPlaqueBox ? 'checked' : ''}>
+              <span><strong>ประสงค์รับโล่รางวัลพร้อมกล่อง</strong> — ค่าใช้จ่าย <strong class="tabular" style="color:var(--purple-900);">${plaqueBoxFeeVal.toLocaleString()} บาท</strong></span>
+            </label>
+          </div>
+
+          <!-- ส่วนสรุปยอดเงินอัตโนมัติ + QR Code พร้อมเพย์ + อัปโหลดสลิป -->
+          <h3 style="margin:18px 0 12px; color:var(--purple-950);">4. สรุปค่าใช้จ่าย ชำระเงินผ่าน QR Code พร้อมเพย์ และอัปโหลดสลิป</h3>
+          <div class="payment-calc-grid">
+            <div class="payment-qr-card">
+              <div style="font-size:0.84rem; font-weight:700; color:var(--purple-950); margin-bottom:8px;">สแกน QR Code พร้อมเพย์เพื่อชำระเงิน</div>
+              <a href="assets/payment-qr.jpg" target="_blank" rel="noopener" title="คลิกเพื่อเปิดภาพ QR ขนาดเต็ม">
+                <img src="assets/payment-qr.jpg" alt="QR Code พร้อมเพย์ นางสาว ตรงกมล บุตรโท" class="payment-qr-img">
+              </a>
+              <div style="margin-top:8px; font-size:0.85rem; color:var(--ink-secondary); line-height:1.5;">
+                <strong>ชื่อบัญชี: นางสาว ตรงกมล บุตรโท</strong><br>
+                พร้อมเพย์: xxx-xxx-6354 • บัญชี 0200xxxx9757
+              </div>
+              <a href="assets/payment-qr.jpg" download="QR_PromptPay_Award2569.jpg" class="btn btn-secondary btn-sm" style="margin-top:8px;">
+                ${U.icon('download', 14)} บันทึกภาพ QR Code
+              </a>
+            </div>
+
+            <div class="payment-summary-card">
+              <div style="font-weight:700; color:var(--purple-950); margin-bottom:10px; font-size:0.96rem;">สรุปรายการค่าใช้จ่ายอัตโนมัติ</div>
+              <div id="feeBreakdownList" class="fee-breakdown"></div>
+              <div class="fee-total-bar">
+                <span>รวมยอดที่ต้องชำระทั้งสิ้น</span>
+                <strong id="feeTotalDisplay" class="tabular">0 บาท</strong>
+              </div>
+
+              <div class="field" style="margin-top:14px;">
+                <label for="payerType">ผู้รับผิดชอบค่าใช้จ่าย</label>
+                <select id="payerType">
+                  <option value="ผู้ได้รับรางวัล" ${existing?.payerType === 'ผู้ได้รับรางวัล' ? 'selected' : ''}>ผู้ได้รับรางวัล</option>
+                  <option value="หน่วยงานต้นสังกัด" ${existing?.payerType === 'หน่วยงานต้นสังกัด' ? 'selected' : ''}>หน่วยงานต้นสังกัด / สถานศึกษา</option>
+                </select>
+              </div>
+
+              <div class="field" style="margin-top:12px;">
+                <label for="slipFile">อัปโหลดสลิปหลักฐานการชำระเงิน (JPG / PNG / PDF) <span class="req">${isPreview ? '(โหมดทดลอง — ไม่บังคับแนบ)' : (existing?.slipUrl ? '(แนบเดิมไว้แล้ว — เลือกใหม่หากต้องการเปลี่ยน)' : '*')}</span></label>
+                <input type="file" id="slipFile" accept=".jpg,.jpeg,.png,.pdf" style="font-family:var(--font-main);">
+                ${existing?.slipUrl ? `<span class="field-hint"><a href="${esc(existing.slipUrl)}" target="_blank" rel="noopener" style="color:var(--purple-800); font-weight:700;">ดูสลิปเดิมที่อัปโหลดไว้แล้ว ↗</a></span>` : '<span class="field-hint">กรุณาโอนเงินตามยอดรวมด้านบน แล้วแนบภาพสลิปให้เห็นยอดเงินและวันเวลาชัดเจน</span>'}
+                <div id="slipPreviewWrap" style="margin-top:8px;"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="field full" style="margin:18px 0 20px;">
             <label for="wNote">หมายเหตุเพิ่มเติม (ถ้ามี)</label>
-            <input type="text" id="wNote" value="${esc(existing?.note || '')}" placeholder="เช่น ข้อมูลเพิ่มเติมสำหรับวันงาน">
+            <input type="text" id="wNote" value="${esc(existing?.note || '')}" placeholder="เช่น ข้อมูลเพิ่มเติมสำหรับวันงานหรือการจัดส่ง">
+          </div>
+
+          <div id="confirmUploadProgress" class="upload-progress hidden" style="margin-bottom:16px;">
+            <strong id="confirmProgLabel">กำลังบันทึกแบบตอบรับและอัปโหลดสลิป...</strong>
+            <div class="progress-track"><div class="progress-fill" id="confirmProgBar"></div></div>
           </div>
 
           <div style="display:flex; justify-content:flex-end;">
-            <button type="submit" class="btn btn-gold" id="btnSaveConfirm">${U.icon('checkCircle', 18)} ยืนยันการตอบรับการเข้ารับรางวัล</button>
+            <button type="submit" class="btn btn-gold" id="btnSaveConfirm">${U.icon('checkCircle', 18)} ${isPreview ? 'ทดสอบจำลองการกดยืนยันแบบตอบรับ (ไม่บันทึกจริง)' : 'ยืนยันการตอบรับและส่งสลิปการชำระเงิน'}</button>
           </div>
         </form>
       </div>
     `;
 
-    host.querySelectorAll('input[name="attendanceType"]').forEach(r => {
-      r.addEventListener('change', () => {
-        const proxyBox = host.querySelector('#proxyFields');
-        if (proxyBox) proxyBox.classList.toggle('hidden', r.value !== 'มอบผู้แทนรับ' && r.value !== 'ผู้เสนอชื่อมารับแทน');
-      });
-    });
+    const calcAndRenderFees = () => {
+      const att = host.querySelector('input[name="attendanceType"]:checked')?.value || 'ประสงค์เข้ารับรางวัลด้วยตนเอง (งานวันครู ครั้งที่ 71)';
+      const isPostal = allowMultiChannel && att === 'ประสงค์ให้จัดส่งรางวัลทางไปรษณีย์';
+      const isNom = isPC && att.includes('ผู้ที่เสนอชื่อ');
+      host.querySelector('#proxyFields')?.classList.toggle('hidden', !isNom);
+      host.querySelector('#shippingFields')?.classList.toggle('hidden', !isPostal);
 
-    host.querySelectorAll('input[name="wantPlaque"]').forEach(r => {
-      r.addEventListener('change', () => {
-        const box = host.querySelector('#plaqueExtraBox');
-        if (box) box.classList.toggle('hidden', r.value !== 'ประสงค์สั่งจองโล่รางวัลเพิ่มเติม');
-      });
+      const wantCert = !!host.querySelector('#chkWantCert')?.checked;
+      const wantPlaque = !!host.querySelector('#chkWantPlaque')?.checked;
+      const wantPlaqueBox = !!host.querySelector('#chkWantPlaqueBox')?.checked;
+      const cFee = wantCert ? certFeeVal : 0;
+      const pFee = wantPlaque ? plaqueFeeVal : 0;
+      const pbFee = wantPlaqueBox ? plaqueBoxFeeVal : 0;
+      const sFee = isPostal ? shippingFeeVal : 0;
+      const total = cFee + pFee + pbFee + sFee;
+
+      const listEl = host.querySelector('#feeBreakdownList');
+      const totalEl = host.querySelector('#feeTotalDisplay');
+      const lines = [];
+      if (wantCert) lines.push(`<div class="fee-line"><span>เกียรติบัตร</span><strong class="tabular">${cFee.toLocaleString()} บาท</strong></div>`);
+      if (wantPlaque) lines.push(`<div class="fee-line"><span>โล่รางวัล</span><strong class="tabular">${pFee.toLocaleString()} บาท</strong></div>`);
+      if (wantPlaqueBox) lines.push(`<div class="fee-line"><span>โล่รางวัลพร้อมกล่อง</span><strong class="tabular">${pbFee.toLocaleString()} บาท</strong></div>`);
+      if (isPostal) lines.push(`<div class="fee-line"><span>ค่าจัดส่งทางไปรษณีย์</span><strong class="tabular">${sFee.toLocaleString()} บาท</strong></div>`);
+      if (!lines.length) lines.push('<div class="fee-line" style="color:var(--err-ink);"><span>กรุณาติ๊กเลือกอย่างน้อย 1 รายการ (เกียรติบัตร / โล่รางวัล / โล่รางวัลพร้อมกล่อง)</span><strong>-</strong></div>');
+      if (listEl) listEl.innerHTML = lines.join('');
+      if (totalEl) totalEl.textContent = `${total.toLocaleString()} บาท`;
+      return { att, isPostal, isNom, wantCert, wantPlaque, wantPlaqueBox, cFee, pFee, pbFee, sFee, total };
+    };
+
+    host.querySelectorAll('input[name="attendanceType"]').forEach(r => r.addEventListener('change', calcAndRenderFees));
+    host.querySelector('#chkWantCert')?.addEventListener('change', calcAndRenderFees);
+    host.querySelector('#chkWantPlaque')?.addEventListener('change', calcAndRenderFees);
+    host.querySelector('#chkWantPlaqueBox')?.addEventListener('change', calcAndRenderFees);
+    calcAndRenderFees();
+
+    host.querySelector('#slipFile')?.addEventListener('change', (ev) => {
+      const f = ev.target.files?.[0];
+      const wrap = host.querySelector('#slipPreviewWrap');
+      if (!wrap) return;
+      if (!f) { wrap.innerHTML = ''; return; }
+      if (f.type.startsWith('image/')) {
+        wrap.innerHTML = `<img src="${URL.createObjectURL(f)}" alt="ตัวอย่างสลิป" style="max-height:130px; border-radius:8px; border:1px solid var(--border-strong);">`;
+      } else {
+        wrap.innerHTML = `<span class="badge badge-green">เลือกไฟล์ PDF แล้ว: ${esc(f.name)}</span>`;
+      }
     });
 
     host.querySelector('#winnerConfirmSubmitForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const btn = host.querySelector('#btnSaveConfirm');
-      btn.disabled = true;
-      btn.textContent = 'กำลังบันทึกการตอบรับ...';
+      const state = calcAndRenderFees();
+      const fullName = host.querySelector('#wFullName').value.trim();
+      const pos = host.querySelector('#wPosition').value.trim();
+      const org = host.querySelector('#wOrg').value.trim();
+      const phone = host.querySelector('#wPhone').value.trim();
+      const shipAddr = host.querySelector('#shippingAddress')?.value.trim() || '';
+      const shipPhone = host.querySelector('#shippingPhone')?.value.trim() || '';
+      const proxyName = host.querySelector('#proxyName')?.value.trim() || '';
+      const proxyPhone = host.querySelector('#proxyPhone')?.value.trim() || '';
+      const slipFile = host.querySelector('#slipFile')?.files?.[0];
 
-      const attendanceType = host.querySelector('input[name="attendanceType"]:checked')?.value || 'มารับด้วยตนเอง';
-      const wantPlaqueVal = host.querySelector('input[name="wantPlaque"]:checked')?.value || 'ไม่รับโล่เพิ่มเติม';
+      if (!fullName || !pos || !org || !phone) {
+        window.App.toast('กรุณากรอกข้อมูลชื่อ-สกุล ตำแหน่ง สถานศึกษา และเบอร์โทรศัพท์ให้ครบถ้วน', 'err');
+        return;
+      }
+      if (!state.wantCert && !state.wantPlaque && !state.wantPlaqueBox) {
+        window.App.toast('กรุณาติ๊กเลือกอย่างน้อย 1 รายการ (เกียรติบัตร / โล่รางวัล / โล่รางวัลพร้อมกล่อง)', 'err');
+        return;
+      }
+      if (state.isNom && !proxyName) {
+        window.App.toast('กรุณาระบุชื่อ–สกุล ของผู้ที่เสนอชื่อที่จะมารับรางวัลแทน', 'err');
+        host.querySelector('#proxyName')?.focus();
+        return;
+      }
+      if (state.isPostal && !shipAddr) {
+        window.App.toast('กรุณากรอกที่อยู่สำหรับจัดส่งรางวัลทางไปรษณีย์พร้อมรหัสไปรษณีย์ให้ครบถ้วน', 'err');
+        host.querySelector('#shippingAddress')?.focus();
+        return;
+      }
+      if (state.isPostal && !shipPhone) {
+        window.App.toast('กรุณากรอกเบอร์โทรศัพท์ที่ติดต่อได้สำหรับจัดส่งรางวัลทางไปรษณีย์', 'err');
+        host.querySelector('#shippingPhone')?.focus();
+        return;
+      }
+      if (!isPreview && !slipFile && !existing?.slipUrl) {
+        window.App.toast('กรุณาแนบไฟล์สลิปหลักฐานการชำระเงินก่อนกดยืนยันการตอบรับครับ', 'err');
+        host.querySelector('#slipFile')?.focus();
+        return;
+      }
+
+      const renderReceipt = (c, finalSlipUrl) => {
+        const itemsList = [
+          state.wantCert ? `เกียรติบัตร (${state.cFee.toLocaleString()} บาท)` : '',
+          state.wantPlaque ? `โล่รางวัล (${state.pFee.toLocaleString()} บาท)` : '',
+          state.wantPlaqueBox ? `โล่รางวัลพร้อมกล่อง (${state.pbFee.toLocaleString()} บาท)` : '',
+          state.isPostal ? `ค่าจัดส่งไปรษณีย์ (${state.sFee.toLocaleString()} บาท)` : ''
+        ].filter(Boolean).join(' • ');
+
+        host.innerHTML = `
+          <div class="receipt-box" style="margin-top:10px;">
+            <div class="notice ${isPreview ? 'info' : 'ok'}" style="margin-bottom:16px;">
+              ${U.icon('checkCircle', 22)}
+              <div>
+                <strong>${isPreview ? '[ตัวอย่างใบยืนยันจากโหมดทดลอง — ไม่ได้บันทึกลง Google Sheet จริง]' : 'บันทึกแบบตอบรับการเข้ารับรางวัลและสลิปชำระเงินเรียบร้อยแล้ว'}</strong><br>
+                ท่านสามารถพิมพ์หรือบันทึกหน้านี้ไว้เป็นหลักฐานได้ทันที
+              </div>
+            </div>
+            <div class="table-wrap" style="margin-bottom:16px;">
+              <table class="data-table">
+                <tbody>
+                  <tr><th style="width:36%;">รหัสใบสมัคร</th><td><span class="code-chip">${esc(winner.appCode)}</span></td></tr>
+                  <tr><th>ประเภทรางวัล</th><td><strong>${esc(winner.awardName)}</strong></td></tr>
+                  <tr><th>ชื่อ–สกุล บนเกียรติบัตร/โล่</th><td><strong>${esc(c.confirmedFullName)}</strong> (${esc(c.confirmedPosition)} • ${esc(c.confirmedOrg)})</td></tr>
+                  <tr><th>รูปแบบการรับรางวัล</th><td><strong>${esc(c.attendanceType)}</strong>${c.proxyName ? ` (ผู้เสนอชื่อมารับแทน: ${esc(c.proxyName)})` : ''}</td></tr>
+                  ${c.shippingAddress ? `<tr><th>ที่อยู่และเบอร์โทรจัดส่งไปรษณีย์</th><td>${esc(c.shippingAddress)}<br><strong>โทร. ${esc(c.shippingPhone || c.phone)}</strong></td></tr>` : ''}
+                  <tr><th>รายการที่เลือก</th><td>${esc(itemsList)}</td></tr>
+                  <tr><th>ยอดชำระรวมทั้งสิ้น</th><td class="tabular"><strong style="font-size:1.15rem; color:var(--purple-900);">${Number(c.totalAmount || 0).toLocaleString()} บาท</strong></td></tr>
+                  <tr><th>สลิปหลักฐานการโอนเงิน</th><td>${finalSlipUrl ? `<a href="${esc(finalSlipUrl)}" target="_blank" rel="noopener" style="color:var(--purple-800); font-weight:700;">แนบสลิปเรียบร้อยแล้ว (เปิดดู ↗)</a>` : (isPreview ? 'โหมดทดลอง (ไม่ได้อัปโหลดเข้า Drive)' : 'บันทึกในระบบแล้ว')}</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="no-print" style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
+              ${isPreview ? `<button type="button" class="btn btn-primary" id="btnRetryPreviewForm">กลับไปลองเลือกตัวเลือกอื่นอีกครั้ง</button>` : `
+                <button type="button" class="btn btn-gold" onclick="window.print()">${U.icon('printer', 16)} พิมพ์ใบยืนยันการตอบรับ</button>
+                <a href="#survey" class="btn btn-primary" data-route="survey">${U.icon('star', 16)} ร่วมประเมินความพึงพอใจระบบ</a>
+                <a href="#results" class="btn btn-secondary" data-route="results">กลับไปหน้าประกาศผล</a>
+              `}
+            </div>
+          </div>
+        `;
+        host.querySelector('#btnRetryPreviewForm')?.addEventListener('click', () => {
+          renderWinnerConfirmationForm(host, winner, feeCfg, existing, citizenId, true);
+        });
+      };
+
+      // หากเป็นโหมดแอดมินทดลองใช้ ให้แสดงผลลัพธ์จำลองทันทีโดยไม่เขียนลง Google Sheet จริง!
+      if (isPreview) {
+        window.App.toast('จำลองการบันทึกแบบตอบรับสำเร็จ (ไม่ได้เขียนลงฐานข้อมูลจริง)', 'ok');
+        renderReceipt({
+          confirmedFullName: fullName, confirmedPosition: pos, confirmedOrg: org, phone,
+          attendanceType: state.att, proxyName, proxyPhone,
+          shippingAddress: state.isPostal ? shipAddr : '',
+          shippingPhone: state.isPostal ? shipPhone : '',
+          totalAmount: state.total
+        }, '');
+        return;
+      }
+
+      const btn = host.querySelector('#btnSaveConfirm');
+      const progWrap = host.querySelector('#confirmUploadProgress');
+      const progBar = host.querySelector('#confirmProgBar');
+      const progLabel = host.querySelector('#confirmProgLabel');
+      btn.disabled = true;
+      progWrap.classList.remove('hidden');
+      progBar.style.width = '30%';
+      progLabel.textContent = 'ขั้นตอนที่ 1/2: กำลังบันทึกแบบตอบรับและยอดค่าใช้จ่าย...';
 
       const res = await window.ApiClient.call('submitConfirmation', {
         appCode: winner.appCode,
         citizenId,
-        confirmedFullName: host.querySelector('#wFullName').value.trim(),
-        confirmedPosition: host.querySelector('#wPosition').value.trim(),
-        confirmedOrg: host.querySelector('#wOrg').value.trim(),
-        phone: host.querySelector('#wPhone').value.trim(),
-        attendanceType,
-        proxyName: host.querySelector('#proxyName')?.value.trim() || '',
-        proxyPhone: host.querySelector('#proxyPhone')?.value.trim() || '',
-        wantPlaque: wantPlaqueVal,
+        confirmedFullName: fullName,
+        confirmedPosition: pos,
+        confirmedOrg: org,
+        phone,
+        attendanceType: state.att,
+        proxyName,
+        proxyPhone,
+        shippingAddress: shipAddr,
+        shippingPhone: shipPhone,
+        wantCert: state.wantCert,
+        wantPlaque: state.wantPlaque,
+        wantPlaqueBox: state.wantPlaqueBox,
         payerType: host.querySelector('#payerType')?.value || 'ผู้ได้รับรางวัล',
         note: host.querySelector('#wNote').value.trim()
       });
@@ -2545,41 +3117,35 @@ window.PublicViews = (() => {
       if (!res.ok) {
         window.App.toast(res.error || 'บันทึกการตอบรับไม่สำเร็จ', 'err');
         btn.disabled = false;
-        btn.innerHTML = `${U.icon('checkCircle', 18)} ยืนยันการตอบรับการเข้ารับรางวัล`;
+        progWrap.classList.add('hidden');
         return;
       }
 
-      const slipFile = host.querySelector('#slipFile')?.files?.[0];
-      if (plaqueCfg.plaqueOrderOpen && wantPlaqueVal === 'ประสงค์สั่งจองโล่รางวัลเพิ่มเติม' && slipFile) {
+      let finalSlipUrl = existing?.slipUrl || '';
+      if (slipFile) {
         try {
+          progBar.style.width = '68%';
+          progLabel.textContent = 'ขั้นตอนที่ 2/2: กำลังอัปโหลดสลิปหลักฐานการชำระเงินเข้าสู่ Google Drive...';
           const prep = await U.prepareFileForUpload(slipFile, 'slip');
-          await window.ApiClient.call('uploadConfirmationSlip', {
+          const upRes = await window.ApiClient.call('uploadConfirmationSlip', {
             appCode: winner.appCode,
             citizenId,
             mimeType: prep.mimeType,
             base64Data: prep.base64Data
           });
+          if (!upRes.ok) throw new Error(upRes.error || 'อัปโหลดสลิปไม่สำเร็จ');
+          finalSlipUrl = upRes.slipUrl || '';
         } catch (err) {
-          window.App.toast('บันทึกตอบรับแล้ว แต่อัปโหลดสลิปไม่สำเร็จ: ' + err.message, 'err');
+          window.App.toast('บันทึกตอบรับแล้ว แต่อัปโหลดสลิปไม่สำเร็จ: ' + err.message + ' (กรุณากดแนบสลิปและส่งใหม่อีกครั้ง)', 'err');
+          btn.disabled = false;
+          progWrap.classList.add('hidden');
+          return;
         }
       }
 
-      window.App.toast('บันทึกการตอบรับการเข้ารับรางวัลเรียบร้อยแล้วค่ะ', 'ok');
-      host.innerHTML = `
-        <div class="notice ok" style="margin-top:16px;">
-          ${U.icon('checkCircle', 22)}
-          <div>
-            <strong>บันทึกการตอบรับการเข้ารับรางวัลเรียบร้อยแล้ว</strong><br>
-            รหัสใบสมัคร: <strong>${esc(winner.appCode)}</strong> • ชื่อบนเกียรติบัตร: <strong>${esc(res.confirmation.confirmedFullName)}</strong><br>
-            รูปแบบการเข้าร่วม: <strong>${esc(res.confirmation.attendanceType)}</strong> • ${esc(res.confirmation.wantCertificate)} (${esc(res.confirmation.wantPlaque)})<br>
-            พบกันในงานวันครู ครั้งที่ 71 พ.ศ. 2570 <span class="nowrap">วันเสาร์ที่ 16 มกราคม 2570</span> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span> <span class="nowrap">จังหวัดอุบลราชธานี</span>
-          </div>
-        </div>
-        <div style="display:flex; gap:10px; flex-wrap:wrap;">
-          <a href="#survey" class="btn btn-primary" data-route="survey">${U.icon('star', 16)} ร่วมประเมินความพึงพอใจระบบ</a>
-          <a href="#results" class="btn btn-secondary" data-route="results">กลับไปหน้าประกาศผล</a>
-        </div>
-      `;
+      progBar.style.width = '100%';
+      window.App.toast('บันทึกการตอบรับและหลักฐานการชำระเงินเรียบร้อยแล้วครับ', 'ok');
+      renderReceipt(res.confirmation, finalSlipUrl);
     });
   }
 

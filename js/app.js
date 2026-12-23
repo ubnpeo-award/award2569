@@ -39,6 +39,41 @@ window.App = (() => {
   }
 
   const BOOT_CACHE_KEY = 'ubn_award2569_boot_cache_v1';
+  const VISIT_SESSION_KEY = 'ubn_award2569_visit_recorded_v1';
+
+  function updateVisitDisplays(visits) {
+    if (!visits) return;
+    const vObj = visits.visits || visits;
+    if (state.bootstrap) state.bootstrap.visits = vObj;
+    const tot = Number(vObj.total ?? vObj.totalVisits ?? 0);
+    const tod = Number(vObj.today ?? vObj.todayVisits ?? 0);
+    const footEl = document.getElementById('siteVisitFooterStat');
+    if (footEl && tot > 0) {
+      footEl.textContent = `ผู้เข้าชมเว็บไซต์ ${tot.toLocaleString()} ครั้ง (วันนี้ ${tod.toLocaleString()} ครั้ง)`;
+    }
+    document.querySelectorAll('[data-stat-visits]').forEach(el => {
+      el.textContent = tot.toLocaleString();
+    });
+    document.querySelectorAll('[data-stat-visits-today]').forEach(el => {
+      el.textContent = tod.toLocaleString();
+    });
+  }
+
+  async function recordSiteVisitOnce() {
+    try {
+      if (sessionStorage.getItem(VISIT_SESSION_KEY)) return;
+      sessionStorage.setItem(VISIT_SESSION_KEY, '1');
+    } catch (e) {}
+    try {
+      const r = await window.ApiClient.call('recordVisit', {}, 'GET');
+      if (r && r.ok) {
+        updateVisitDisplays(r.visits || r);
+        if (state.bootstrap) {
+          try { localStorage.setItem(BOOT_CACHE_KEY, JSON.stringify(state.bootstrap)); } catch (e) {}
+        }
+      }
+    } catch (e) {}
+  }
 
   function loadCachedBootstrap() {
     try {
@@ -77,6 +112,9 @@ window.App = (() => {
       const phoneEl = document.getElementById('footerContactPhone');
       if (phoneEl && res.settings?.contactPhone) {
         phoneEl.textContent = res.settings.contactPhone;
+      }
+      if (res.visits) {
+        updateVisitDisplays(res.visits);
       }
       // อัปเดตตัวเลขสถิติหน้าหลักแบบนุ่มนวลโดยไม่ทำให้หน้ากระตุกหรือล้างข้อมูลที่กำลังกรอก
       if (updateLiveHome && state.route === 'home') {
@@ -282,7 +320,7 @@ window.App = (() => {
         await window.PublicViews.renderResults(root, state);
         break;
       case 'confirm':
-        window.PublicViews.renderConfirm(root, state);
+        window.PublicViews.renderConfirm(root, state, params);
         break;
       case 'survey':
         window.PublicViews.renderSurvey(root, state);
@@ -391,8 +429,10 @@ window.App = (() => {
     updateNavAuth();
     // แสดงหน้าเว็บทันที (<50ms) ด้วยข้อมูลแคช แล้วค่อยอัปเดตตัวเลขล่าสุดจาก Google Sheet เบื้องหลังแบบไม่ค้างหน้าจอ!
     state.bootstrap = loadCachedBootstrap();
+    if (state.bootstrap?.visits) updateVisitDisplays(state.bootstrap.visits);
     await renderRoute();
     refreshBootstrap(true);
+    recordSiteVisitOnce();
   }
 
   document.addEventListener('DOMContentLoaded', init);

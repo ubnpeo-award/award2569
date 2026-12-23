@@ -2,13 +2,18 @@
  * ============================================================================
  * เครื่องมือสร้างไฟล์ Excel (.xlsx) / CSV เฉพาะผู้สมัครรายใหม่สำหรับกรรมการ
  * และอ่าน/ตรวจสอบไฟล์คะแนนที่อัปโหลดกลับ (รองรับ 2,000+ ราย ฟรี 100%)
+ * ----------------------------------------------------------------------------
+ * ปรับปรุงตามมติ ศธจ.อุบลราชธานี (แนวทางที่ 1):
+ * - แนบท้าย 1 (เพชรเสมา / ราชธานี / คุณูปการ): คะแนนวิทยาศาสตร์ 4 ด้าน เต็ม 100 (ผ่าน ≥ 95%)
+ * - แนบท้าย 2 (อุบลเสมาปูชนียกร): คะแนนวิทยาศาสตร์ 2 ด้าน เต็ม 100 (ผ่าน ≥ 95%)
+ * - แนบท้าย 3 (อุบลเสมาจริยากร): เกณฑ์ ผ่านเกณฑ์ / ไม่ผ่านเกณฑ์ ตามหนังสือรับรองผู้บังคับบัญชา
+ * - จัดเรียงรายชื่อตามอายุราชการ / อายุการทำงาน (มาก → น้อย)
  * ============================================================================
  */
 window.ExcelHelper = (() => {
   const D = window.AWARD_DATA;
   const U = window.Utils;
 
-  // โหลด SheetJS (xlsx.full.min.js) แบบ Lazy-Load เฉพาะเมื่อกรรมการกดใช้งาน Excel เท่านั้น เพื่อไม่ให้หน้าเว็บหลักโหลดช้า!
   let xlsxPromise = null;
   function ensureXlsxLoaded() {
     if (typeof window.XLSX !== 'undefined') return Promise.resolve(window.XLSX);
@@ -23,10 +28,19 @@ window.ExcelHelper = (() => {
     return xlsxPromise;
   }
 
+  function sortSeniority(list) {
+    return list.slice().sort((a, b) => {
+      const da = Number(a.serviceYears || 0) * 365 + Number(a.serviceMonths || 0) * 30 + Number(a.serviceDays || 0);
+      const db = Number(b.serviceYears || 0) * 365 + Number(b.serviceMonths || 0) * 30 + Number(b.serviceDays || 0);
+      if (db !== da) return db - da;
+      return String(a.appCode || '').localeCompare(String(b.appCode || ''));
+    });
+  }
+
   /**
    * ส่งออกเฉพาะรายใหม่ที่กรรมการท่านนี้ยังไม่เคยประเมิน (!app.myEvaluation)
    */
-  async function downloadPendingTemplate(pendingApps, user, format = 'xlsx', passThreshold = 80) {
+  async function downloadPendingTemplate(pendingApps, user, format = 'xlsx', passThreshold = 95) {
     if (!pendingApps.length) {
       window.App.toast('ไม่มีผู้สมัครรายใหม่ที่รอการประเมินในขณะนี้ (ท่านประเมินครบทุกรายแล้ว)', 'info');
       return;
@@ -37,28 +51,30 @@ window.ExcelHelper = (() => {
       await ensureXlsxLoaded();
     }
 
-    const annex1Apps = pendingApps.filter(a => D.getAwardByCode(a.awardCode).annex === 1);
-    const annex23Apps = pendingApps.filter(a => D.getAwardByCode(a.awardCode).annex !== 1);
+    const sortedAll = sortSeniority(pendingApps);
+    const annex1Apps = sortedAll.filter(a => D.getAwardByCode(a.awardCode).annex === 1);
+    const annex2Apps = sortedAll.filter(a => a.awardCode === 'PC');
+    const annex3Apps = sortedAll.filter(a => a.awardCode === 'JR');
     const dateStamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     const safeUser = String(user.username || 'judge').replace(/[^a-zA-Z0-9_-]/g, '');
 
-    // หากขอ CSV หรือโหลด SheetJS ไม่ได้ ให้ส่งออก CSV UTF-8 BOM (เปิด Excel ภาษาไทยชัด 100%)
+    // ส่งออก CSV UTF-8 BOM
     if (format === 'csv' || typeof window.XLSX === 'undefined') {
       const headers = [
         'รหัสใบสมัคร', 'ประเภทรางวัล', 'ประเภทบุคลากร/กลุ่มสาระ', 'ชื่อ-สกุล', 'สถานศึกษา/หน่วยงาน',
         'สังกัด', 'อายุงานถึง_25ธค69', 'ลิงก์_Infographic', 'ลิงก์_PDFหลักฐาน',
-        'ด้านที่1_(แนบท้าย1เต็ม25/แนบท้าย2-3เต็ม50)', 'ด้านที่2_(แนบท้าย1เต็ม25/แนบท้าย2-3เต็ม50)',
+        'ด้านที่1_(แนบท้าย1เต็ม25/ปูชนียกรเต็ม50/จริยากรเว้นว่าง)', 'ด้านที่2_(แนบท้าย1เต็ม25/ปูชนียกรเต็ม50/จริยากรเว้นว่าง)',
         'ด้านที่3_(เฉพาะแนบท้าย1เต็ม25)', 'ด้านที่4_(เฉพาะแนบท้าย1เต็ม25)',
         'สรุปมติ_(ผ่านเกณฑ์/ไม่ผ่านเกณฑ์)', 'ความเห็นกรรมการ'
       ];
-      const rows = pendingApps.map(a => [
+      const rows = sortedAll.map(a => [
         a.appCode, a.awardName, `${a.personnelType || ''} ${a.subCategory || ''}`.trim(),
         a.fullName, a.schoolOrOrg, a.agency, a.serviceText || '-',
-        a.infographicUrl || '', a.evidenceUrl || '',
+        a.infographicUrl || '', a.evidenceUrl || a.certFormUrl || '',
         '', '', '', '', '', ''
       ]);
       U.exportToCsv(`แบบฟอร์มคีย์คะแนน_${safeUser}_เฉพาะรายใหม่_${dateStamp}.csv`, headers, rows);
-      window.App.toast(`ดาวน์โหลด CSV เฉพาะรายใหม่จำนวน ${pendingApps.length} รายเรียบร้อยแล้ว`, 'ok');
+      window.App.toast(`ดาวน์โหลด CSV เฉพาะรายใหม่จำนวน ${sortedAll.length} รายเรียบร้อยแล้ว`, 'ok');
       return;
     }
 
@@ -71,7 +87,7 @@ window.ExcelHelper = (() => {
         'สังกัด', 'อายุงานถึง_25ธค69', 'ลิงก์_Infographic', 'ลิงก์_PDFหลักฐาน',
         'ด้าน 5.1 ความรู้ประสบการณ์ (เต็ม 25)', 'ด้าน 5.2 การครองตน (เต็ม 25)',
         'ด้าน 5.3 การครองคน (เต็ม 25)', 'ด้าน 5.4 การครองงาน (เต็ม 25)',
-        'รวมคะแนน (เต็ม 100)', 'สรุปมติ (ผ่านเกณฑ์/ไม่ผ่านเกณฑ์)', 'ความเห็นกรรมการ'
+        'รวมคะแนน (เต็ม 100)', `สรุปมติ (ผ่าน >= ${passThreshold}%)`, 'ความเห็นกรรมการ'
       ]];
       annex1Apps.forEach((a, i) => {
         const r = i + 2;
@@ -87,22 +103,22 @@ window.ExcelHelper = (() => {
       });
       const ws1 = XLSX.utils.aoa_to_sheet(aoa1);
       ws1['!cols'] = [
-        { wch: 16 }, { wch: 26 }, { wch: 26 }, { wch: 24 }, { wch: 26 },
+        { wch: 16 }, { wch: 28 }, { wch: 26 }, { wch: 24 }, { wch: 26 },
         { wch: 26 }, { wch: 18 }, { wch: 28 }, { wch: 28 },
-        { wch: 15 }, { wch: 15 }, { wch: 15 }, { wch: 15 },
-        { wch: 15 }, { wch: 20 }, { wch: 30 }
+        { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 16 },
+        { wch: 16 }, { wch: 20 }, { wch: 30 }
       ];
       XLSX.utils.book_append_sheet(wb, ws1, 'ประเมิน_แนบท้าย1_4ด้าน');
     }
 
-    if (annex23Apps.length > 0) {
+    if (annex2Apps.length > 0) {
       const aoa2 = [[
-        'รหัสใบสมัคร', 'ประเภทรางวัล', 'สถานภาพ/ประเภท', 'ชื่อ-สกุล', 'สถานศึกษา/หน่วยงาน',
+        'รหัสใบสมัคร', 'ประเภทรางวัล', 'สถานภาพ', 'ชื่อ-สกุล', 'สถานศึกษา/หน่วยงาน',
         'สังกัด', 'อายุงานถึง_25ธค69', 'ลิงก์_Infographic', 'ลิงก์_แบบรับรอง/PDF',
-        'ด้านที่ 1 (เต็ม 50)', 'ด้านที่ 2 (เต็ม 50)',
-        'รวมคะแนน (เต็ม 100)', 'สรุปมติ (ผ่านเกณฑ์/ไม่ผ่านเกณฑ์)', 'ความเห็นกรรมการ'
+        'ด้าน 4.1 สร้างการเปลี่ยนแปลง (เต็ม 50)', 'ด้าน 4.2 คุณูปการและทุ่มเท (เต็ม 50)',
+        'รวมคะแนน (เต็ม 100)', `สรุปมติ (ผ่าน >= ${passThreshold}%)`, 'ความเห็นกรรมการ'
       ]];
-      annex23Apps.forEach((a, i) => {
+      annex2Apps.forEach((a, i) => {
         const r = i + 2;
         aoa2.push([
           a.appCode, a.awardName, `${a.nomineeStatus || a.personnelType || ''}`.trim(),
@@ -116,38 +132,63 @@ window.ExcelHelper = (() => {
       });
       const ws2 = XLSX.utils.aoa_to_sheet(aoa2);
       ws2['!cols'] = [
-        { wch: 16 }, { wch: 24 }, { wch: 22 }, { wch: 24 }, { wch: 26 },
+        { wch: 16 }, { wch: 24 }, { wch: 20 }, { wch: 24 }, { wch: 26 },
         { wch: 26 }, { wch: 18 }, { wch: 28 }, { wch: 28 },
-        { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 20 }, { wch: 30 }
+        { wch: 18 }, { wch: 18 }, { wch: 16 }, { wch: 20 }, { wch: 30 }
       ];
-      XLSX.utils.book_append_sheet(wb, ws2, 'ประเมิน_ปูชนียกร_จริยากร');
+      XLSX.utils.book_append_sheet(wb, ws2, 'ประเมิน_ปูชนียกร_2ด้าน');
+    }
+
+    if (annex3Apps.length > 0) {
+      const aoa3 = [[
+        'รหัสใบสมัคร', 'ประเภทรางวัล', 'สถานภาพ', 'ชื่อ-สกุล', 'สถานศึกษา/หน่วยงาน',
+        'สังกัด', 'อายุงานถึง_25ธค69', 'ลิงก์_Infographic', 'ลิงก์_หนังสือรับรองหน้า13',
+        'สรุปมติ (พิมพ์: ผ่านเกณฑ์ หรือ ไม่ผ่านเกณฑ์)', 'ความเห็น / เหตุผลกรรมการ'
+      ]];
+      annex3Apps.forEach((a) => {
+        aoa3.push([
+          a.appCode, a.awardName, `${a.nomineeStatus || a.personnelType || ''}`.trim(),
+          a.fullName, a.schoolOrOrg, a.agency, a.serviceText || '-',
+          a.infographicUrl || '', a.certFormUrl || a.evidenceUrl || '',
+          '', ''
+        ]);
+      });
+      const ws3 = XLSX.utils.aoa_to_sheet(aoa3);
+      ws3['!cols'] = [
+        { wch: 16 }, { wch: 24 }, { wch: 20 }, { wch: 24 }, { wch: 26 },
+        { wch: 26 }, { wch: 18 }, { wch: 28 }, { wch: 28 },
+        { wch: 32 }, { wch: 34 }
+      ];
+      XLSX.utils.book_append_sheet(wb, ws3, 'ประเมิน_จริยากร_ผ่านไม่ผ่าน');
     }
 
     const guide = [
       ['คู่มือการกรอกคะแนนในไฟล์ Excel (สำหรับคณะกรรมการคัดเลือก ประจำปี 2569)'],
       ['กรรมการผู้ดาวน์โหลด:', user.fullName + ' (' + user.username + ')'],
-      ['จำนวนผู้สมัครรายใหม่ที่ยังไม่เคยประเมิน:', pendingApps.length + ' ราย'],
-      ['เกณฑ์คะแนนผ่านขั้นต่ำของระบบ:', passThreshold + ' คะแนน (ร้อยละ ' + passThreshold + ')'],
+      ['จำนวนผู้สมัครรายใหม่ที่ยังไม่เคยประเมิน:', sortedAll.length + ' ราย (เรียงตามอายุราชการ/อายุงาน มาก → น้อย)'],
+      ['เกณฑ์คะแนนผ่านขั้นต่ำ (แนบท้าย 1–2):', `ร้อยละ ${passThreshold} ขึ้นไป (${passThreshold} / 100 คะแนน)`],
+      ['เกณฑ์รางวัลอุบลเสมาจริยากร (แนบท้าย 3):', 'พิจารณา ผ่านเกณฑ์ / ไม่ผ่านเกณฑ์ ตามหนังสือรับรองผู้บังคับบัญชา (หน้า 13)'],
       [''],
       ['คำแนะนำการใช้งาน:'],
-      ['1. กรอกตัวเลขคะแนนเฉพาะช่องสีด้านที่ 1-4 (แนบท้าย 1 ด้านละไม่เกิน 25 คะแนน) หรือ ด้านที่ 1-2 (ปูชนียกร/จริยากร ด้านละไม่เกิน 50 คะแนน)'],
-      ['2. ช่อง "รวมคะแนน" และ "สรุปมติ" มีสูตรคำนวณให้อัตโนมัติ (หรือท่านสามารถพิมพ์คำว่า ผ่านเกณฑ์ / ไม่ผ่านเกณฑ์ เองก็ได้)'],
-      ['3. รายการใดที่ยังไม่ได้ประเมิน สามารถเว้นว่างไว้ก่อนได้ ระบบจะข้ามรายการที่เว้นว่างให้อัตโนมัติ'],
-      ['4. ห้ามแก้ไข "รหัสใบสมัคร" ในคอลัมน์ A เพราะระบบใช้รหัสนี้เชื่อมตรงกับตัวบุคคล'],
-      ['5. เมื่อกรอกเสร็จ กดบันทึกไฟล์แล้วนำไปอัปโหลดกลับในหน้าเว็บ ระบบจะไม่ทับคะแนนเดิมที่ท่านเคยบันทึกไว้แล้ว']
+      ['1. แท็บแนบท้าย 1 (เพชรเสมา/ราชธานี/คุณูปการ): กรอกคะแนน 4 ด้าน (ด้านละ 0–25 คะแนน) รวมเต็ม 100 คะแนน'],
+      ['2. แท็บปูชนียกร: กรอกคะแนน 2 ด้าน (ด้านละ 0–50 คะแนน) รวมเต็ม 100 คะแนน'],
+      ['3. แท็บจริยากร: พิมพ์คำว่า "ผ่านเกณฑ์" หรือ "ไม่ผ่านเกณฑ์" ในช่องสรุปมติ (ไม่ต้องใส่ตัวเลขคะแนน)'],
+      ['4. รายการใดที่ยังไม่ได้ประเมิน สามารถเว้นว่างไว้ก่อนได้ ระบบจะข้ามรายการที่เว้นว่างให้อัตโนมัติ'],
+      ['5. ห้ามแก้ไข "รหัสใบสมัคร" ในคอลัมน์ A เพราะระบบใช้รหัสนี้เชื่อมตรงกับตัวบุคคล'],
+      ['6. เมื่อกรอกเสร็จ กดบันทึกไฟล์แล้วนำไปอัปโหลดกลับในหน้าเว็บ ระบบจะไม่ทับคะแนนเดิมที่ท่านเคยบันทึกไว้แล้ว']
     ];
     const wsGuide = XLSX.utils.aoa_to_sheet(guide);
-    wsGuide['!cols'] = [{ wch: 46 }, { wch: 52 }];
+    wsGuide['!cols'] = [{ wch: 46 }, { wch: 56 }];
     XLSX.utils.book_append_sheet(wb, wsGuide, 'คำแนะนำการคีย์คะแนน');
 
     XLSX.writeFile(wb, `แบบฟอร์มคีย์คะแนน_${safeUser}_เฉพาะรายใหม่_${dateStamp}.xlsx`);
-    window.App.toast(`ดาวน์โหลด Excel (.xlsx) เฉพาะรายใหม่จำนวน ${pendingApps.length} รายเรียบร้อยแล้ว`, 'ok');
+    window.App.toast(`ดาวน์โหลด Excel (.xlsx) เฉพาะรายใหม่จำนวน ${sortedAll.length} รายเรียบร้อยแล้ว`, 'ok');
   }
 
   /**
-   * อ่านและตรวจสอบไฟล์คะแนนที่กรรมการอัปโหลดกลับ (รองรับทั้ง .xlsx, .xls และ .csv)
+   * อ่านและตรวจสอบไฟล์คะแนนที่กรรมการอัปโหลดกลับ (รองรับ .xlsx, .xls และ .csv)
    */
-  async function parseUploadedScoreFile(file, evaluableApps, myEvaluatedCodeSet, passThreshold = 80) {
+  async function parseUploadedScoreFile(file, evaluableApps, myEvaluatedCodeSet, passThreshold = 95) {
     const appByCode = {};
     evaluableApps.forEach(a => { appByCode[String(a.appCode).toUpperCase()] = a; });
 
@@ -207,14 +248,35 @@ window.ExcelHelper = (() => {
       }
 
       const annex = D.getAwardByCode(app.awardCode).annex;
-      const d1Raw = findCol(data, ['ด้าน5.1', 'ด้านที่1']);
-      const d2Raw = findCol(data, ['ด้าน5.2', 'ด้านที่2']);
+      const d1Raw = findCol(data, ['ด้าน5.1', 'ด้าน4.1', 'ด้านที่1']);
+      const d2Raw = findCol(data, ['ด้าน5.2', 'ด้าน4.2', 'ด้านที่2']);
       const d3Raw = findCol(data, ['ด้าน5.3', 'ด้านที่3']);
       const d4Raw = findCol(data, ['ด้าน5.4', 'ด้านที่4']);
       const decRaw = String(findCol(data, ['สรุปมติ', 'มติ']) || '').trim();
-      const comment = String(findCol(data, ['ความเห็น', 'หมายเหตุ']) || '').trim();
+      const comment = String(findCol(data, ['ความเห็น', 'เหตุผล', 'หมายเหตุ']) || '').trim();
 
       const isBlank = (v) => v === '' || v === null || v === undefined;
+
+      // แนบท้าย 3: อุบลเสมาจริยากร (ผ่านเกณฑ์ / ไม่ผ่านเกณฑ์ เท่านั้น)
+      if (app.awardCode === 'JR' || annex === 3) {
+        if (!decRaw) {
+          blankCount.n++;
+          return;
+        }
+        let normalizedDec = '';
+        if (decRaw === 'ผ่านเกณฑ์' || decRaw === 'ผ่าน' || decRaw === 'ผ่านการคัดเลือก') normalizedDec = 'ผ่านเกณฑ์';
+        else if (decRaw === 'ไม่ผ่านเกณฑ์' || decRaw === 'ไม่ผ่าน' || decRaw === 'ไม่ผ่านการคัดเลือก') normalizedDec = 'ไม่ผ่านเกณฑ์';
+        else {
+          errors.push({ sheetName, rowNo, appCode: code, reason: 'รางวัลอุบลเสมาจริยากร ต้องกรอกสรุปมติเป็น "ผ่านเกณฑ์" หรือ "ไม่ผ่านเกณฑ์"' });
+          return;
+        }
+        ready.push({
+          appCode: code, fullName: app.fullName, awardName: app.awardName,
+          evalMode: 'passfail', domainScores: {}, scores: {},
+          totalScore: 0, maxScore: 0, decision: normalizedDec, comment
+        });
+        return;
+      }
 
       if (annex === 1) {
         if (isBlank(d1Raw) && isBlank(d2Raw) && isBlank(d3Raw) && isBlank(d4Raw) && !decRaw) {
@@ -227,7 +289,7 @@ window.ExcelHelper = (() => {
           return;
         }
         const total = Number((d1 + d2 + d3 + d4).toFixed(2));
-        const decision = (decRaw === 'ผ่านเกณฑ์' || decRaw === 'ไม่ผ่านเกณฑ์') ? decRaw : (total >= passThreshold ? 'ผ่านเกณฑ์' : 'ไม่ผ่านเกณฑ์');
+        const decision = total >= passThreshold ? 'ผ่านเกณฑ์' : 'ไม่ผ่านเกณฑ์';
         ready.push({
           appCode: code, fullName: app.fullName, awardName: app.awardName,
           evalMode: 'domain', domainScores: { d1, d2, d3, d4 }, scores: {},
@@ -240,11 +302,11 @@ window.ExcelHelper = (() => {
         }
         const d1 = Number(d1Raw), d2 = Number(d2Raw);
         if ([d1, d2].some(n => isNaN(n) || n < 0 || n > 50) || [d1Raw, d2Raw].some(isBlank)) {
-          errors.push({ sheetName, rowNo, appCode: code, reason: 'ปูชนียกร/จริยากร ต้องกรอกคะแนนด้านที่ 1–2 ครบทั้ง 2 ด้าน (ด้านละ 0–50 คะแนน)' });
+          errors.push({ sheetName, rowNo, appCode: code, reason: 'รางวัลอุบลเสมาปูชนียกร ต้องกรอกคะแนนด้าน 4.1–4.2 ครบทั้ง 2 ด้าน (ด้านละ 0–50 คะแนน)' });
           return;
         }
         const total = Number((d1 + d2).toFixed(2));
-        const decision = (decRaw === 'ผ่านเกณฑ์' || decRaw === 'ไม่ผ่านเกณฑ์') ? decRaw : (total >= passThreshold ? 'ผ่านเกณฑ์' : 'ไม่ผ่านเกณฑ์');
+        const decision = total >= passThreshold ? 'ผ่านเกณฑ์' : 'ไม่ผ่านเกณฑ์';
         ready.push({
           appCode: code, fullName: app.fullName, awardName: app.awardName,
           evalMode: 'domain', domainScores: { d1, d2 }, scores: {},
@@ -287,8 +349,131 @@ window.ExcelHelper = (() => {
     });
   }
 
+  /**
+   * ส่งออกไฟล์ Excel (.xlsx) รายชื่อผู้ตอบรับการเข้ารับรางวัล แยกชีตตามความประสงค์รับรางวัลและรายการจัดทำ
+   * เพื่อส่งต่อร้านทำเกียรติบัตร ร้านทำโล่รางวัล ทีมหน้างานโรงแรม และทีมจัดส่งไปรษณีย์ได้ทันที!
+   */
+  async function exportConfirmationsExcel(confirmations) {
+    const list = Array.isArray(confirmations) ? confirmations : [];
+    if (!list.length) {
+      window.App.toast('ยังไม่มีรายชื่อผู้ตอบรับการเข้ารับรางวัลสำหรับส่งออกไฟล์ Excel', 'info');
+      return;
+    }
+
+    if (typeof window.XLSX === 'undefined') {
+      window.App.toast('กำลังเตรียมเครื่องมือสร้างไฟล์ Excel แยกชีต (.xlsx)...', 'info');
+      await ensureXlsxLoaded();
+    }
+    if (typeof window.XLSX === 'undefined') {
+      window.App.toast('ไม่สามารถโหลดตัวสร้างไฟล์ .xlsx ได้ กรุณาใช้ปุ่ม Export CSV แทนครับ', 'err');
+      return;
+    }
+
+    const XLSX = window.XLSX;
+    const wb = XLSX.utils.book_new();
+    const dateStamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const awardOrder = { PS: 1, RT: 2, KN: 3, PC: 4, JR: 5 };
+    const sorted = list.slice().sort((a, b) => {
+      const oa = awardOrder[a.awardCode] || 99, ob = awardOrder[b.awardCode] || 99;
+      if (oa !== ob) return oa - ob;
+      return String(a.appCode || '').localeCompare(String(b.appCode || ''));
+    });
+
+    const hasCert = c => String(c.wantCertificate || '').includes('ประสงค์รับเกียรติบัตร') || Number(c.certFee || 0) > 0;
+    const hasPlaque = c => String(c.wantPlaque || '').includes('ประสงค์รับโล่รางวัล') || Number(c.plaqueFee || 0) > 0;
+    const hasPlaqueBox = c => String(c.wantPlaqueBox || '').includes('ประสงค์รับโล่รางวัลพร้อมกล่อง') || Number(c.plaqueBoxFee || 0) > 0;
+    const isPostal = c => String(c.attendanceType || '').includes('ไปรษณีย์');
+    const isOffice = c => String(c.attendanceType || '').includes('สำนักงานศึกษาธิการจังหวัด');
+    const isSelf = c => !isPostal(c) && !isOffice(c);
+
+    const itemSummary = c => {
+      const arr = [];
+      if (hasCert(c)) arr.push('เกียรติบัตร (100)');
+      if (hasPlaque(c)) arr.push('โล่รางวัล (1,000)');
+      if (hasPlaqueBox(c)) arr.push('โล่รางวัลพร้อมกล่อง (1,200)');
+      return arr.join(' + ') || '-';
+    };
+
+    // ชีต 1: สรุปยอดรวมจัดทำรางวัลสำหรับสั่งร้านค้าและการเงิน
+    const sumAoa = [
+      ['สรุปยอดจัดทำเกียรติบัตร โล่รางวัล และรูปแบบการรับรางวัล — งานวันครู ครั้งที่ 71 พ.ศ. 2570'],
+      ['สำนักงานศึกษาธิการจังหวัดอุบลราชธานี • ข้อมูล ณ วันที่:', new Date().toLocaleString('th-TH')],
+      [''],
+      ['ประเภทรางวัล (ชื่อเต็ม)', 'ผู้ตอบรับทั้งหมด (ราย)', 'เกียรติบัตร 100 บ. (ใบ)', 'โล่รางวัล 1,000 บ. (อัน)', 'โล่รางวัลพร้อมกล่อง 1,200 บ. (ชุด)', 'รับเองในงานวันครู (ราย)', 'รับที่ ศธจ.อุบลฯ (ราย)', 'จัดส่งไปรษณีย์ (ราย)', 'ยอดชำระรวม (บาท)']
+    ];
+    let gTotal = 0, gCert = 0, gPlq = 0, gBox = 0, gSelf = 0, gOff = 0, gPost = 0, gMoney = 0;
+    D.AWARDS.forEach(aw => {
+      const sub = sorted.filter(c => c.awardCode === aw.code);
+      const nCert = sub.filter(hasCert).length;
+      const nPlq = sub.filter(hasPlaque).length;
+      const nBox = sub.filter(hasPlaqueBox).length;
+      const nSelf = sub.filter(isSelf).length;
+      const nOff = sub.filter(isOffice).length;
+      const nPost = sub.filter(isPostal).length;
+      const nMoney = sub.reduce((s, c) => s + Number(c.totalAmount || c.plaqueAmount || 0), 0);
+      gTotal += sub.length; gCert += nCert; gPlq += nPlq; gBox += nBox; gSelf += nSelf; gOff += nOff; gPost += nPost; gMoney += nMoney;
+      sumAoa.push([aw.name, sub.length, nCert, nPlq, nBox, nSelf, nOff, nPost, nMoney]);
+    });
+    sumAoa.push(['รวมทั้งหมดทุกประเภทรางวัล', gTotal, gCert, gPlq, gBox, gSelf, gOff, gPost, gMoney]);
+    const wsSum = XLSX.utils.aoa_to_sheet(sumAoa);
+    wsSum['!cols'] = [{ wch: 36 }, { wch: 18 }, { wch: 20 }, { wch: 20 }, { wch: 26 }, { wch: 20 }, { wch: 18 }, { wch: 18 }, { wch: 18 }];
+    XLSX.utils.book_append_sheet(wb, wsSum, 'สรุปยอดรวมจัดทำรางวัล');
+
+    const appendListSheet = (sheetName, rowsData, mode) => {
+      const cols = mode === 'postal'
+        ? ['ลำดับ', 'รหัสใบสมัคร', 'ประเภทรางวัล', 'ชื่อ–สกุล ผู้รับรางวัล', 'ตำแหน่ง', 'สถานศึกษา/หน่วยงาน', 'รายการรางวัลที่ต้องแพ็คส่ง', 'ที่อยู่จัดส่งทางไปรษณีย์', 'เบอร์โทรศัพท์สำหรับจัดส่ง', 'ยอดชำระรวม (บาท)', 'ลิงก์สลิป']
+        : (mode === 'shop'
+            ? ['ลำดับ', 'รหัสใบสมัคร', 'ประเภทรางวัล', 'ผู้ลงนามเกียรติบัตร', 'ชื่อ–สกุล (สำหรับพิมพ์บนเกียรติบัตร/โล่)', 'ตำแหน่ง', 'สถานศึกษา/หน่วยงาน', 'รูปแบบการรับรางวัล', 'เบอร์โทรศัพท์', 'หมายเหตุ']
+            : ['ลำดับ', 'รหัสใบสมัคร', 'ประเภทรางวัล', 'ชื่อ–สกุล ผู้รับรางวัล', 'ตำแหน่ง', 'สถานศึกษา/หน่วยงาน', 'รูปแบบการรับรางวัล', 'ผู้เสนอชื่อมารับแทน', 'รายการที่เลือก', 'ที่อยู่จัดส่งไปรษณีย์', 'เบอร์โทรติดต่อ', 'ค่าเกียรติบัตร', 'ค่าโล่รางวัล', 'ค่าโล่พร้อมกล่อง', 'ค่าจัดส่ง', 'ยอดชำระรวม (บาท)', 'ลิงก์สลิป', 'เวลาตอบรับ']);
+      const aoa = [cols];
+      rowsData.forEach((c, idx) => {
+        const awInfo = D.getAwardByCode(c.awardCode);
+        if (mode === 'postal') {
+          aoa.push([
+            idx + 1, c.appCode, c.awardName, c.confirmedFullName, c.confirmedPosition, c.confirmedOrg,
+            itemSummary(c), c.shippingAddress || '-', c.shippingPhone || c.phone || '-',
+            Number(c.totalAmount || c.plaqueAmount || 0), c.slipUrl || ''
+          ]);
+        } else if (mode === 'shop') {
+          aoa.push([
+            idx + 1, c.appCode, c.awardName, awInfo.signer || '', c.confirmedFullName, c.confirmedPosition, c.confirmedOrg,
+            c.attendanceType, c.phone || '-', c.note || ''
+          ]);
+        } else {
+          aoa.push([
+            idx + 1, c.appCode, c.awardName, c.confirmedFullName, c.confirmedPosition, c.confirmedOrg,
+            c.attendanceType, c.proxyName || '-', itemSummary(c), c.shippingAddress || '-',
+            c.shippingPhone || c.phone || '-',
+            Number(c.certFee || 0), Number(c.plaqueFee || 0), Number(c.plaqueBoxFee || 0), Number(c.shippingFee || 0),
+            Number(c.totalAmount || c.plaqueAmount || 0), c.slipUrl || '', c.confirmedAt || ''
+          ]);
+        }
+      });
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = cols.map((_, i) => ({ wch: i === 0 ? 8 : (i === 2 || i === 4 || i === 5 || i === 7 ? 30 : 20) }));
+      XLSX.utils.book_append_sheet(wb, ws, sheetName);
+    };
+
+    // ชีต 2–4: แยกตามรายการสั่งจัดทำสำหรับร้านค้า (เกียรติบัตร / โล่ 1,000 / โล่พร้อมกล่อง 1,200)
+    appendListSheet('1_ร้านทำเกียรติบัตร_100', sorted.filter(hasCert), 'shop');
+    appendListSheet('2_ร้านทำโล่รางวัล_1000', sorted.filter(hasPlaque), 'shop');
+    appendListSheet('3_ร้านทำโล่พร้อมกล่อง_1200', sorted.filter(hasPlaqueBox), 'shop');
+
+    // ชีต 5–7: แยกตามช่องทางการรับรางวัล
+    appendListSheet('4_รับเอง_งานวันครู71', sorted.filter(isSelf), 'full');
+    appendListSheet('5_รับที่_ศธจ_อุบลฯ', sorted.filter(isOffice), 'full');
+    appendListSheet('6_จัดส่งทางไปรษณีย์', sorted.filter(isPostal), 'postal');
+
+    // ชีต 8: ตารางรวมทั้งหมดสำหรับงานการเงิน
+    appendListSheet('7_รวมทั้งหมดและการเงิน', sorted, 'full');
+
+    XLSX.writeFile(wb, `รายงานตอบรับแยกประเภทจัดทำรางวัล_วันครู71_${dateStamp}.xlsx`);
+    window.App.toast(`ส่งออกไฟล์ Excel แยก 8 ชีต (รวม ${sorted.length} รายการ) เรียบร้อยแล้วครับ`, 'ok');
+  }
+
   return {
     downloadPendingTemplate,
-    parseUploadedScoreFile
+    parseUploadedScoreFile,
+    exportConfirmationsExcel
   };
 })();

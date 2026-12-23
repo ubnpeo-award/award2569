@@ -37,7 +37,7 @@ window.Utils = {
       '29 ธ.ค. 2569',
       '16 มกราคม 2570',
       '16 ม.ค. 2570',
-      '24.00 น.'
+      '23.59 น.'
     ];
     const pattern = new RegExp('(' + terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'g');
     return safe.replace(pattern, '<span class="nowrap">$1</span>');
@@ -45,16 +45,32 @@ window.Utils = {
 
   formatThaiDate(isoDate) {
     if (!isoDate) return '-';
-    const s = String(isoDate).trim().split(' ')[0];
+    const raw = String(isoDate).trim();
+    if (/^\d{4}-\d{2}-\d{2}T/.test(raw)) {
+      const dt = new Date(raw);
+      if (!isNaN(dt.getTime())) {
+        return `${dt.getDate()} ${this.THAI_MONTHS[dt.getMonth()] || ''} ${dt.getFullYear() + 543}`;
+      }
+    }
+    const s = raw.split(/[ T]/)[0];
     const parts = s.split('-').map(Number);
-    if (parts.length !== 3 || isNaN(parts[0])) return isoDate;
+    if (parts.length !== 3 || parts.some(isNaN)) return isoDate;
     const beYear = parts[0] + 543;
     return `${parts[2]} ${this.THAI_MONTHS[parts[1] - 1] || ''} ${beYear}`;
   },
 
   formatThaiDateTime(dtStr) {
     if (!dtStr) return '-';
-    const [d, t] = String(dtStr).trim().split(' ');
+    const raw = String(dtStr).trim();
+    if (/^\d{4}-\d{2}-\d{2}T/.test(raw)) {
+      const dt = new Date(raw);
+      if (!isNaN(dt.getTime())) {
+        const hh = String(dt.getHours()).padStart(2, '0');
+        const mm = String(dt.getMinutes()).padStart(2, '0');
+        return `${dt.getDate()} ${this.THAI_MONTHS[dt.getMonth()] || ''} ${dt.getFullYear() + 543} เวลา ${hh}:${mm} น.`;
+      }
+    }
+    const [d, t] = raw.split(' ');
     const datePart = this.formatThaiDate(d);
     return t ? `${datePart} เวลา ${t.substring(0, 5)} น.` : datePart;
   },
@@ -456,6 +472,73 @@ window.Utils = {
     const ch = clean.slice(0, 2) || 'ค';
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="160" height="200" viewBox="0 0 160 200"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#3E1782"/><stop offset="100%" stop-color="#260D52"/></linearGradient></defs><rect width="160" height="200" fill="url(#g)"/><circle cx="80" cy="72" r="34" fill="#F2ECFC" opacity="0.22"/><path d="M28 186c8-36 32-52 52-52s44 16 52 52" fill="#F2ECFC" opacity="0.22"/><text x="80" y="96" text-anchor="middle" fill="#E8C75A" font-family="sans-serif" font-size="38" font-weight="700">${ch}</text></svg>`;
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  },
+
+  /**
+   * เปิดใช้งานการคลิกค้างลากเมาส์เลื่อน ซ้าย-ขวา / ขึ้น-ลง บนตาราง (โดยไม่รบกวนช่องกรอก ปุ่ม หรือลิงก์)
+   */
+  enableMouseDragPan(el) {
+    if (!el || el.dataset.dragPanBound === '1') return;
+    el.dataset.dragPanBound = '1';
+    el.classList.add('drag-pan-ready');
+
+    let isDown = false;
+    let moved = false;
+    let startX = 0;
+    let startY = 0;
+    let startScrollLeft = 0;
+    let startScrollTop = 0;
+    let startWinY = 0;
+
+    el.addEventListener('mousedown', (e) => {
+      if (e.button !== 0) return;
+      if (e.target.closest('input, textarea, select, button, a, label, [contenteditable]')) return;
+      isDown = true;
+      moved = false;
+      startX = e.clientX;
+      startY = e.clientY;
+      startScrollLeft = el.scrollLeft;
+      startScrollTop = el.scrollTop;
+      startWinY = window.scrollY;
+      el.classList.add('is-dragging');
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (!isDown) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (!moved && Math.abs(dx) < 3 && Math.abs(dy) < 3) return;
+      moved = true;
+      e.preventDefault();
+      if (el.scrollWidth > el.clientWidth + 2) {
+        el.scrollLeft = startScrollLeft - dx;
+      }
+      if (el.scrollHeight > el.clientHeight + 2) {
+        el.scrollTop = startScrollTop - dy;
+      } else {
+        window.scrollTo(window.scrollX, Math.max(0, startWinY - dy));
+      }
+    });
+
+    const endDrag = () => {
+      if (!isDown) return;
+      isDown = false;
+      el.classList.remove('is-dragging');
+    };
+    window.addEventListener('mouseup', endDrag);
+    window.addEventListener('blur', endDrag);
+
+    el.addEventListener('wheel', (e) => {
+      if (e.shiftKey && el.scrollWidth > el.clientWidth + 2) {
+        e.preventDefault();
+        el.scrollLeft += e.deltaY;
+      }
+    }, { passive: false });
+  },
+
+  enableAllTableDragPan(container) {
+    if (!container) return;
+    container.querySelectorAll('.table-wrap').forEach(w => this.enableMouseDragPan(w));
   },
 
   /**
