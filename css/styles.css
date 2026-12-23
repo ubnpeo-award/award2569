@@ -2580,6 +2580,94 @@ a {
   }
 }
 
+/* ----------------------------------------------------------------------------
+ * Floating LINE OA Chat Widget & Welcome QR Popup
+ * ---------------------------------------------------------------------------- */
+.line-float-btn {
+  position: fixed;
+  right: 22px;
+  bottom: 22px;
+  z-index: 900;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  background: linear-gradient(135deg, #06C755 0%, #059E44 100%);
+  color: #FFFFFF;
+  border: 2px solid #FFFFFF;
+  border-radius: 999px;
+  padding: 10px 18px 10px 13px;
+  font-family: var(--font-main);
+  cursor: pointer;
+  box-shadow: 0 10px 28px rgba(5, 130, 56, 0.36);
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.line-float-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 34px rgba(5, 130, 56, 0.48);
+}
+.line-float-icon {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: #FFFFFF;
+  color: #06C755;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.line-float-text {
+  display: flex;
+  flex-direction: column;
+  text-align: left;
+  line-height: 1.22;
+}
+.line-float-text strong {
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+.line-float-text small {
+  font-size: 0.72rem;
+  color: #E7FFF0;
+}
+.line-popup-box {
+  text-align: center;
+  padding: 6px 8px 4px;
+}
+.line-popup-qr-wrap {
+  display: inline-block;
+  padding: 9px;
+  background: #FFFFFF;
+  border: 3px solid #06C755;
+  border-radius: 14px;
+  box-shadow: 0 8px 24px rgba(6, 199, 85, 0.16);
+  margin: 8px 0 8px;
+}
+.line-popup-qr-wrap img {
+  width: 178px;
+  height: 178px;
+  display: block;
+}
+.btn-line-green {
+  background: linear-gradient(135deg, #06C755 0%, #059E44 100%);
+  color: #FFFFFF !important;
+  border: none;
+  font-weight: 700;
+  box-shadow: 0 6px 18px rgba(6, 199, 85, 0.28);
+}
+.btn-line-green:hover {
+  filter: brightness(1.05);
+}
+
+@media (max-width: 600px) {
+  .line-float-btn {
+    right: 14px;
+    bottom: 14px;
+    padding: 9px 14px 9px 10px;
+  }
+  .line-float-text small { display: none; }
+}
+
 @media print {
   .site-header, .site-footer, .demo-banner, .no-print { display: none !important; }
   body { background: #FFFFFF; }

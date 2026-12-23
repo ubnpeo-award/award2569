@@ -40,6 +40,86 @@ window.App = (() => {
 
   const BOOT_CACHE_KEY = 'ubn_award2569_boot_cache_v1';
   const VISIT_SESSION_KEY = 'ubn_award2569_visit_recorded_v1';
+  const LINE_POPUP_SESSION_KEY = 'ubn_award2569_line_popup_shown_v1';
+  const LINE_POPUP_HIDE_DATE_KEY = 'ubn_award2569_line_popup_hide_date_v1';
+
+  function openLineOaPopup(isAutoWelcome = false) {
+    const env = window.APP_ENV || {};
+    const lineUrl = env.LINE_OA_URL || 'https://lin.ee/91fhTkY';
+    const lineId = env.LINE_OA_ID || '@695mmoke';
+    const qrSrc = env.LINE_OA_QR || 'assets/line-oa-qr.png';
+    const U = window.Utils;
+    const esc = U.escapeHtml;
+
+    const html = `
+      <div class="modal-header" style="background:linear-gradient(135deg,#250C54 0%,#3E1782 100%); color:#FFFFFF; border-bottom:3px solid #D4AF37;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <img src="assets/logo-ubnpeo.png" alt="" style="height:34px; width:auto; background:#FFFFFF; border-radius:50%; padding:2px;">
+          <div>
+            <h3 style="margin:0; color:#FFFFFF; font-size:1.06rem;">เพิ่มเพื่อน LINE OA งานวันครู ครั้งที่ 71 จ.อุบลราชธานี</h3>
+            <div style="font-size:0.78rem; color:#F5E6B3;">กลุ่มบริหารงานบุคคล สำนักงานศึกษาธิการจังหวัดอุบลราชธานี</div>
+          </div>
+        </div>
+        <button type="button" class="modal-close" style="color:#FFFFFF;" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
+      </div>
+      <div class="modal-body" style="padding:14px 20px 12px;">
+        <div class="line-popup-box">
+          <div style="font-size:0.89rem; color:var(--ink-secondary); line-height:1.48;">
+            สแกน QR Code หรือคลิกปุ่มสีเขียวด้านล่างเพื่อ<strong>ติดต่อสอบถามเจ้าหน้าที่ ส่งภาพหน้าจอแจ้งปัญหา</strong><br>
+            ตรวจสถานะใบสมัคร และรับข่าวสารประกาศผลรางวัลบุคลากรดีเด่น ประจำปี 2569
+          </div>
+          <div class="line-popup-qr-wrap">
+            <img src="${esc(qrSrc)}" alt="QR Code เพิ่มเพื่อน LINE OA งานวันครู ครั้งที่ 71">
+          </div>
+          <div style="margin-bottom:10px;">
+            <span class="badge badge-green" style="font-size:0.88rem; padding:3px 14px;">LINE ID: <strong>${esc(lineId)}</strong></span>
+            <div style="font-size:0.8rem; color:var(--ink-muted); margin-top:3px;">ชื่อบัญชี: วันครูอุบลฯ #71 • <a href="${esc(lineUrl)}" target="_blank" rel="noopener">${esc(lineUrl)}</a></div>
+          </div>
+          <div style="display:flex; gap:8px; justify-content:center; flex-wrap:wrap;">
+            <a href="${esc(lineUrl)}" target="_blank" rel="noopener" class="btn btn-line-green btn-sm" id="btnOpenLineLink" style="padding:10px 18px; font-size:0.9rem;">
+              ${U.icon('send', 16)} เพิ่มเพื่อน / แชทสอบถามทาง LINE ทันที
+            </a>
+            <button type="button" class="btn btn-secondary btn-sm" style="padding:10px 16px; font-size:0.9rem;" onclick="window.App.closeModal()">เข้าสู่หน้าเว็บไซต์</button>
+          </div>
+          ${isAutoWelcome ? `
+            <div style="margin-top:10px; padding-top:8px; border-top:1px solid var(--border-hairline);">
+              <label style="display:inline-flex; align-items:center; gap:7px; font-size:0.8rem; color:var(--ink-muted); cursor:pointer;">
+                <input type="checkbox" id="chkHideLineToday">
+                <span>ไม่ต้องแสดงหน้าต่างนี้อีกในวันนี้ (กดดูใหม่ได้ที่ปุ่มสีเขียวมุมขวาล่างตลอดเวลา)</span>
+              </label>
+            </div>
+          ` : ''}
+        </div>
+      </div>
+    `;
+    openModal(html, () => {
+      try {
+        const chk = document.getElementById('chkHideLineToday');
+        if (chk && chk.checked) {
+          localStorage.setItem(LINE_POPUP_HIDE_DATE_KEY, new Date().toISOString().slice(0, 10));
+        }
+      } catch (e) {}
+    });
+    const panel = document.getElementById('modalPanel');
+    if (panel) panel.style.maxWidth = '520px';
+  }
+
+  function maybeShowAutoLinePopup() {
+    try {
+      const { route } = parseHash();
+      if (route === 'portal') return; // ไม่ขัดจังหวะเจ้าหน้าที่/กรรมการที่เปิดเข้าระบบหลังบ้าน
+      if (sessionStorage.getItem(LINE_POPUP_SESSION_KEY)) return;
+      const today = new Date().toISOString().slice(0, 10);
+      if (localStorage.getItem(LINE_POPUP_HIDE_DATE_KEY) === today) return;
+      sessionStorage.setItem(LINE_POPUP_SESSION_KEY, '1');
+      setTimeout(() => {
+        const bd = document.getElementById('modalBackdrop');
+        if (bd && bd.classList.contains('hidden')) {
+          openLineOaPopup(true);
+        }
+      }, 650);
+    } catch (e) {}
+  }
 
   function updateVisitDisplays(visits) {
     if (!visits) return;
@@ -98,14 +178,25 @@ window.App = (() => {
         ceremonyDateText: window.APP_ENV.EVENT_DATE,
         confirmationOpen: false,
         plaqueOrderOpen: false,
-        contactPhone: 'สำนักงานศึกษาธิการจังหวัดอุบลราชธานี โทร. 045-244-590'
+        contactPhone: 'กลุ่มบริหารงานบุคคล สำนักงานศึกษาธิการจังหวัดอุบลราชธานี โทร. 045-959-660 ต่อ 105'
       },
       stats: { totalApplications: 0, byAward: { PS: 0, RT: 0, KN: 0, PC: 0, JR: 0 }, byStatus: {}, surveyCount: 0, avgSatisfaction: 0 }
     };
   }
 
-  async function refreshBootstrap(updateLiveHome = false) {
-    const res = await window.ApiClient.call('getPublicBootstrap', {}, 'GET');
+  async function refreshBootstrap(updateLiveHome = false, countVisitIfNewSession = false) {
+    let params = {};
+    if (countVisitIfNewSession) {
+      try {
+        if (!sessionStorage.getItem(VISIT_SESSION_KEY)) {
+          sessionStorage.setItem(VISIT_SESSION_KEY, '1');
+          params = { countVisit: '1' };
+        }
+      } catch (e) {
+        params = { countVisit: '1' };
+      }
+    }
+    const res = await window.ApiClient.call('getPublicBootstrap', params, 'GET');
     if (res && res.ok) {
       state.bootstrap = res;
       try { localStorage.setItem(BOOT_CACHE_KEY, JSON.stringify(res)); } catch (e) {}
@@ -142,7 +233,7 @@ window.App = (() => {
 
   function startNotificationPolling() {
     const user = window.ApiClient.getStoredUser();
-    if (!user || !['admin', 'staff'].includes(user.role)) {
+    if (!user || !['admin', 'staff', 'staff_committee'].includes(user.role)) {
       stopNotificationPolling();
       return;
     }
@@ -150,13 +241,14 @@ window.App = (() => {
     if (wrap) wrap.classList.remove('hidden');
 
     if (state.notifTimer) clearInterval(state.notifTimer);
-    pollNotificationsNow(true);
-    state.notifTimer = setInterval(() => pollNotificationsNow(false), 25000);
+    // หน่วงการเช็กกระดิ่งครั้งแรก 2.2 วินาที เพื่อไม่ให้แย่งแบนด์วิดท์กับการโหลดข้อมูลหลักตอนเปิดเว็บ!
+    setTimeout(() => pollNotificationsNow(true), 2200);
+    state.notifTimer = setInterval(() => pollNotificationsNow(false), 30000);
   }
 
   async function pollNotificationsNow(isInitial = false) {
     const user = window.ApiClient.getStoredUser();
-    if (!user || !['admin', 'staff'].includes(user.role)) return;
+    if (!user || !['admin', 'staff', 'staff_committee'].includes(user.role)) return;
 
     const r = await window.ApiClient.call('pollNotifications', {});
     if (!r || !r.ok) return;
@@ -272,7 +364,7 @@ window.App = (() => {
     const user = window.ApiClient.getStoredUser();
     if (!btn) return;
     if (user) {
-      const roleShort = user.role === 'admin' ? 'แอดมิน' : (user.role === 'staff' ? 'เจ้าหน้าที่' : 'กรรมการ');
+      const roleShort = user.role === 'admin' ? 'แอดมิน' : (user.role === 'staff_committee' ? 'จนท./กรรมการ' : (user.role === 'staff' ? 'เจ้าหน้าที่' : 'กรรมการ'));
       btn.textContent = `ระบบ${roleShort} (${user.username})`;
       startNotificationPolling();
     } else {
@@ -357,6 +449,7 @@ window.App = (() => {
     const backdrop = document.getElementById('modalBackdrop');
     const panel = document.getElementById('modalPanel');
     if (!backdrop || !panel) return;
+    panel.style.maxWidth = '';
     panel.innerHTML = html;
     modalOnClose = typeof onClose === 'function' ? onClose : null;
     backdrop.classList.remove('hidden');
@@ -424,15 +517,19 @@ window.App = (() => {
       if (e.key === 'Escape') closeModal();
     });
 
+    document.getElementById('lineFloatingBtn')?.addEventListener('click', () => {
+      openLineOaPopup(false);
+    });
+
     window.addEventListener('hashchange', renderRoute);
 
     updateNavAuth();
-    // แสดงหน้าเว็บทันที (<50ms) ด้วยข้อมูลแคช แล้วค่อยอัปเดตตัวเลขล่าสุดจาก Google Sheet เบื้องหลังแบบไม่ค้างหน้าจอ!
+    // แสดงหน้าเว็บทันที (<50ms) ด้วยข้อมูลแคช แล้วรวมการอัปเดตสถิติ+นับผู้เข้าชมในคำขอเดียว (1 Request) ไม่ยิงซ้อน!
     state.bootstrap = loadCachedBootstrap();
     if (state.bootstrap?.visits) updateVisitDisplays(state.bootstrap.visits);
     await renderRoute();
-    refreshBootstrap(true);
-    recordSiteVisitOnce();
+    refreshBootstrap(true, true);
+    maybeShowAutoLinePopup();
   }
 
   document.addEventListener('DOMContentLoaded', init);
@@ -444,6 +541,7 @@ window.App = (() => {
     pollNotificationsNow,
     toast,
     openModal,
-    closeModal
+    closeModal,
+    openLineOaPopup
   };
 })();

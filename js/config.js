@@ -20,6 +20,10 @@ window.APP_ENV = {
   CUTOFF_DATE: "2026-12-25", // วันศุกร์ที่ 25 ธันวาคม 2569 (วันปิดรับสมัครและเกณฑ์นับอายุงาน)
   APPLICATION_CLOSE_ISO: "2026-12-25T23:59:59+07:00", // ปิดรับสมัครอัตโนมัติเวลา 23.59 น. วันที่ 25 ธ.ค. 2569
   ANNOUNCEMENT_UNLOCK_ISO: "2026-12-29T00:00:00+07:00", // ล็อกหน้าประกาศผลจนถึงวันที่ 29 ธ.ค. 2569
+  LINE_OA_URL: "https://lin.ee/91fhTkY",
+  LINE_OA_ID: "@695mmoke",
+  LINE_OA_NAME: "วันครูอุบลฯ #71",
+  LINE_OA_QR: "assets/line-oa-qr.png",
   MAX_IMAGE_MB: 8,
   MAX_PDF_MB: 15
 };

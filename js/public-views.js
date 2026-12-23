@@ -2592,12 +2592,14 @@ window.PublicViews = (() => {
               </div>
               <div class="notice info" style="margin-bottom:20px;">
                 ${U.icon('award', 18)}
-                <div style="line-height:1.75;">
-                  <strong>เงื่อนไขการรับรางวัลและอัตราค่าจัดทำ (งานวันครู ครั้งที่ 71 • <span class="nowrap">16 มกราคม 2570</span> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span>):</strong><br>
-                  • <strong><span class="nowrap">รางวัลอุบลคุรุคุณากรเพชรเสมา</span></strong> และ <strong><span class="nowrap">รางวัลอุบลเสมาจริยากร</span>:</strong> ต้องเข้ารับรางวัลด้วยตนเองเท่านั้น (เลือกได้มากกว่า 1 รายการ: เกียรติบัตร 100 บาท / โล่รางวัล 1,000 บาท / โล่รางวัลพร้อมกล่อง 1,200 บาท)<br>
-                  • <strong><span class="nowrap">รางวัลอุบลเสมาปูชนียกร</span>:</strong> ผู้ได้รับรางวัลหรือผู้ที่เสนอชื่อต้องเข้ารับรางวัลด้วยตนเอง (เกียรติบัตร 100 บาท / โล่รางวัล 1,000 บาท / โล่รางวัลพร้อมกล่อง 1,200 บาท)<br>
-                  • <strong><span class="nowrap">รางวัลอุบลคุรุคุณากรราชธานี</span></strong> และ <strong><span class="nowrap">รางวัลอุบลเสมาคุณูปการ</span>:</strong> เลือกได้ 3 ช่องทาง คือ (1) เข้ารับด้วยตนเองในงานวันครู ครั้งที่ 71 (2) รับรางวัลที่สำนักงานศึกษาธิการจังหวัดอุบลราชธานี หรือ (3) จัดส่งทางไปรษณีย์ (+ ค่าจัดส่ง 100 บาท) พร้อมเลือกเกียรติบัตร 100 / โล่รางวัล 1,000 / โล่รางวัลพร้อมกล่อง 1,200 บาท<br>
-                  • <strong>การชำระเงิน:</strong> ระบบคำนวณยอดอัตโนมัติ พร้อมแสดง QR Code พร้อมเพย์ และช่องอัปโหลดสลิปในหน้านี้ทันทีเมื่อเปิดระบบ
+                <div style="line-height:1.78;">
+                  <strong>เงื่อนไขการรับรางวัลและอัตราค่าจัดทำ (<span class="nowrap">งานวันครู ครั้งที่ 71</span> • <span class="nowrap">16 มกราคม 2570</span> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span>):</strong>
+                  <ul style="margin:6px 0 0; padding-left:18px; display:flex; flex-direction:column; gap:5px;">
+                    <li><strong><span class="nowrap">รางวัลอุบลคุรุคุณากรเพชรเสมา</span></strong> และ <strong><span class="nowrap">รางวัลอุบลเสมาจริยากร</span>:</strong> ต้อง<span class="nowrap">เข้ารับรางวัลด้วยตนเองเท่านั้น</span> (เลือกได้มากกว่า 1 รายการ: <span class="nowrap">เกียรติบัตร 100 บาท</span> / <span class="nowrap">โล่รางวัล 1,000 บาท</span> / <span class="nowrap">โล่รางวัลพร้อมกล่อง 1,200 บาท</span>)</li>
+                    <li><strong><span class="nowrap">รางวัลอุบลเสมาปูชนียกร</span>:</strong> ผู้ได้รับรางวัลหรือผู้ที่เสนอชื่อต้อง<span class="nowrap">เข้ารับรางวัลด้วยตนเอง</span> (<span class="nowrap">เกียรติบัตร 100 บาท</span> / <span class="nowrap">โล่รางวัล 1,000 บาท</span> / <span class="nowrap">โล่รางวัลพร้อมกล่อง 1,200 บาท</span>)</li>
+                    <li><strong><span class="nowrap">รางวัลอุบลคุรุคุณากรราชธานี</span></strong> และ <strong><span class="nowrap">รางวัลอุบลเสมาคุณูปการ</span>:</strong> เลือกได้ 3 ช่องทาง คือ <span class="nowrap">(1) เข้ารับด้วยตนเองในงานวันครู ครั้งที่ 71</span> <span class="nowrap">(2) รับรางวัลที่สำนักงานศึกษาธิการจังหวัดอุบลราชธานี</span> หรือ <span class="nowrap">(3) จัดส่งทางไปรษณีย์</span> (<span class="nowrap">+ ค่าจัดส่ง 100 บาท</span>) พร้อมเลือก <span class="nowrap">เกียรติบัตร 100 บาท</span> / <span class="nowrap">โล่รางวัล 1,000 บาท</span> / <span class="nowrap">โล่รางวัลพร้อมกล่อง 1,200 บาท</span></li>
+                    <li><strong>การชำระเงิน:</strong> ระบบคำนวณยอดอัตโนมัติ พร้อมแสดง <span class="nowrap">QR Code พร้อมเพย์</span> และช่อง<span class="nowrap">อัปโหลดสลิป</span>ในหน้านี้ทันทีเมื่อเปิดระบบ</li>
+                  </ul>
                 </div>
               </div>
               <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">

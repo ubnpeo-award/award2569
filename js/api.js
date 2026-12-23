@@ -48,27 +48,33 @@ window.ApiClient = (() => {
 
     let lastErr = null;
     for (let attempt = 0; attempt <= retries; attempt++) {
+      const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timeoutMs = (action === 'uploadDocument' || action === 'uploadSupplementDocument' || action === 'uploadConfirmationSlip' || action === 'bulkSaveEvaluations') ? 45000 : 15000;
+      const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
       try {
         let res;
         if (method === 'GET') {
           const qs = new URLSearchParams(bodyObj).toString();
-          res = await fetch(`${baseUrl}?${qs}`, { method: 'GET', redirect: 'follow' });
+          res = await fetch(`${baseUrl}?${qs}`, { method: 'GET', redirect: 'follow', signal: controller ? controller.signal : undefined });
         } else {
           // ใช้ text/plain เพื่อหลีกเลี่ยง CORS Preflight (OPTIONS) ที่ Google Apps Script ไม่รองรับ
           res = await fetch(baseUrl, {
             method: 'POST',
             redirect: 'follow',
             headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-            body: JSON.stringify(bodyObj)
+            body: JSON.stringify(bodyObj),
+            signal: controller ? controller.signal : undefined
           });
         }
+        if (timer) clearTimeout(timer);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         return data;
       } catch (err) {
+        if (timer) clearTimeout(timer);
         lastErr = err;
         if (attempt < retries) {
-          await new Promise(r => setTimeout(r, 800 * (attempt + 1)));
+          await new Promise(r => setTimeout(r, 450 * (attempt + 1)));
         }
       }
     }
@@ -115,7 +121,7 @@ window.ApiClient = (() => {
         allowDuplicateAcrossAwards: 'FALSE',
         driveRootFolderId: 'DEMO_DRIVE_FOLDER',
         driveRootFolderUrl: 'https://drive.google.com',
-        contactPhone: 'สำนักงานศึกษาธิการจังหวัดอุบลราชธานี โทร. 045-244-590',
+        contactPhone: 'กลุ่มบริหารงานบุคคล สำนักงานศึกษาธิการจังหวัดอุบลราชธานี โทร. 045-959-660 ต่อ 105',
         announcementNote: 'การพิจารณาตัดสินของคณะกรรมการให้ถือเป็นที่สุด'
       },
       visits: { total: 1248, today: 86, date: new Date().toISOString().slice(0, 10) },
@@ -373,6 +379,14 @@ window.ApiClient = (() => {
     }
 
     if (action === 'getPublicBootstrap') {
+      if (String(data.countVisit) === '1' || data.countVisit === true) {
+        const todayStr = new Date().toISOString().slice(0, 10);
+        if (!db.visits) db.visits = { total: 1248, today: 86, date: todayStr };
+        db.visits.total = Number(db.visits.total || 0) + 1;
+        db.visits.today = (db.visits.date === todayStr) ? (Number(db.visits.today || 0) + 1) : 1;
+        db.visits.date = todayStr;
+        saveDb(db);
+      }
       const active = db.applications.filter(a => a.status !== 'ยกเลิก');
       const byAward = { PS: 0, RT: 0, KN: 0, PC: 0, JR: 0 };
       const byStatus = { total: active.length, pendingStaff: 0, verified: 0, passed: 0, published: 0 };
@@ -954,6 +968,22 @@ window.ApiClient = (() => {
 
     if (!user) return { ok: false, error: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่' };
 
+    if (action === 'changeMyPassword') {
+      const cur = String(data.currentPassword || '').trim();
+      const next = String(data.newPassword || '').trim();
+      if (!cur || !next) return { ok: false, error: 'กรุณากรอกรหัสผ่านเดิมและรหัสผ่านใหม่ให้ครบถ้วน' };
+      if (next.length < 6) return { ok: false, error: 'รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษร' };
+      if (next === cur) return { ok: false, error: 'รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านเดิม' };
+      const target = db.users.find(u => u.username.toLowerCase() === user.username.toLowerCase() && u.active);
+      if (!target || target.password !== cur) {
+        return { ok: false, error: 'รหัสผ่านเดิมไม่ถูกต้อง กรุณาตรวจสอบและลองใหม่อีกครั้ง' };
+      }
+      target.password = next;
+      addLog(db, user.username, user.role, 'CHANGE_PASSWORD', user.username, 'เปลี่ยนรหัสผ่านส่วนตัวเรียบร้อยแล้ว (โหมดทดลอง)');
+      saveDb(db);
+      return { ok: true, message: 'เปลี่ยนรหัสผ่านเรียบร้อยแล้ว กรุณาใช้รหัสผ่านใหม่ในการเข้าสู่ระบบครั้งถัดไป' };
+    }
+
     if (action === 'getPortalData') {
       let apps = db.applications.slice();
       if (user.role === 'committee') {
@@ -979,22 +1009,28 @@ window.ApiClient = (() => {
         const activeReviewLock = (lk && lk.expiresAt > nowMs) ? { username: lk.username, fullName: lk.fullName, lockedAt: lk.lockedAt } : null;
         return Object.assign({}, a, {
           myEvaluation: myEv,
-          evaluations: (user.role === 'admin' || user.role === 'staff') ? evs : (myEv ? [myEv] : []),
-          evaluationHistory: (user.role === 'admin' || user.role === 'staff') ? hists : hists.filter(h => h.committeeUsername === user.username),
+          evaluations: ['admin', 'staff', 'staff_committee'].includes(user.role) ? evs : (myEv ? [myEv] : []),
+          evaluationHistory: ['admin', 'staff', 'staff_committee'].includes(user.role) ? hists : hists.filter(h => h.committeeUsername === user.username),
           confirmation: db.confirmations.find(c => c.appCode === a.appCode) || null,
           activeReviewLock
         });
       });
       const res = {
         ok: true, user, settings: db.settings, applications: enriched,
-        confirmations: (user.role === 'admin' || user.role === 'staff') ? db.confirmations : [],
+        confirmations: ['admin', 'staff', 'staff_committee'].includes(user.role) ? db.confirmations : [],
         visits: db.visits || { total: 1248, today: 86, date: new Date().toISOString().slice(0, 10) },
-        emailQuotaRemaining: (user.role === 'admin' || user.role === 'staff') ? 98 : -1
+        emailQuotaRemaining: ['admin', 'staff', 'staff_committee'].includes(user.role) ? 98 : -1
       };
       if (user.role === 'admin') {
         res.users = db.users.map(sanitizeUser);
         res.surveys = db.surveys;
         res.pastPhetSema = db.pastPhetSema || [];
+        res.emailQueueStatus = {
+          ok: true,
+          remainingDailyQuota: 98,
+          autoQueueActive: db.settings.resultEmailAutoQueue === 'TRUE',
+          stats: { priorityPending: 0, prioritySent: 0, passedPending: 0, fallbackPending: 0, otherPending: 0, otherSent: 0 }
+        };
       }
       return res;
     }
@@ -1020,7 +1056,7 @@ window.ApiClient = (() => {
     }
 
     if (action === 'claimStaffReviewLock') {
-      if (!['admin', 'staff'].includes(user.role)) return { ok: false, error: 'ไม่มีสิทธิ์' };
+      if (!['admin', 'staff', 'staff_committee'].includes(user.role)) return { ok: false, error: 'ไม่มีสิทธิ์' };
       const code = String(data.appCode || '').trim().toUpperCase();
       if (!db.staffLocks) db.staffLocks = {};
       const cur = db.staffLocks[code];
@@ -1035,7 +1071,7 @@ window.ApiClient = (() => {
     }
 
     if (action === 'releaseStaffReviewLock') {
-      if (!['admin', 'staff'].includes(user.role)) return { ok: true };
+      if (!['admin', 'staff', 'staff_committee'].includes(user.role)) return { ok: true };
       const code = String(data.appCode || '').trim().toUpperCase();
       if (db.staffLocks && db.staffLocks[code] && db.staffLocks[code].username === user.username) {
         delete db.staffLocks[code];
@@ -1045,7 +1081,7 @@ window.ApiClient = (() => {
     }
 
     if (action === 'staffReviewApplication') {
-      if (!['admin', 'staff'].includes(user.role)) return { ok: false, error: 'ไม่มีสิทธิ์' };
+      if (!['admin', 'staff', 'staff_committee'].includes(user.role)) return { ok: false, error: 'ไม่มีสิทธิ์' };
       const app = db.applications.find(a => a.appCode === data.appCode);
       if (!app) return { ok: false, error: 'ไม่พบใบสมัคร' };
       const expectedUpdatedAt = String(data.expectedUpdatedAt || '').trim();
@@ -1099,7 +1135,7 @@ window.ApiClient = (() => {
     }
 
     if (action === 'pollNotifications') {
-      if (!['admin', 'staff'].includes(user.role)) return { ok: false, error: 'ไม่มีสิทธิ์' };
+      if (!['admin', 'staff', 'staff_committee'].includes(user.role)) return { ok: false, error: 'ไม่มีสิทธิ์' };
       const apps = db.applications.filter(a => a.status !== 'ยกเลิก' && a.status !== 'กำลังอัปโหลดเอกสาร');
       const parseSupp = (note) => {
         const re = /\[ผู้สมัครส่งเพิ่มเติมเมื่อ\s+(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}):\s*([^\]]+)\]/g;
@@ -1146,7 +1182,7 @@ window.ApiClient = (() => {
     }
 
     if (action === 'saveEvaluation') {
-      if (!['committee', 'admin'].includes(user.role)) return { ok: false, error: 'ไม่มีสิทธิ์' };
+      if (!['committee', 'staff_committee', 'admin'].includes(user.role)) return { ok: false, error: 'ไม่มีสิทธิ์' };
       if (db.settings.evaluationLocked === 'TRUE' && user.role !== 'admin') {
         return { ok: false, error: 'แอดมินได้ปิดและล็อกรอบการให้คะแนนแล้ว ไม่สามารถบันทึกหรือแก้ไขคะแนนย้อนหลังได้' };
       }
@@ -1221,7 +1257,7 @@ window.ApiClient = (() => {
     }
 
     if (action === 'bulkSaveEvaluations') {
-      if (!['committee', 'admin'].includes(user.role)) return { ok: false, error: 'ไม่มีสิทธิ์' };
+      if (!['committee', 'staff_committee', 'admin'].includes(user.role)) return { ok: false, error: 'ไม่มีสิทธิ์' };
       if (db.settings.evaluationLocked === 'TRUE' && user.role !== 'admin') {
         return { ok: false, error: 'แอดมินได้ปิดและล็อกรอบการให้คะแนนแล้ว' };
       }

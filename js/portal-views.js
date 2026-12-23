@@ -13,7 +13,7 @@ window.PortalViews = (() => {
   const D = window.AWARD_DATA;
   const esc = U.escapeHtml;
 
-  const PORTAL_CACHE_PREFIX = 'ubn_award2569_portal_cache_v1_';
+  const PORTAL_CACHE_PREFIX = 'ubn_award2569_portal_cache_v2_';
 
   let portalState = {
     activeTab: 'overview',
@@ -60,7 +60,7 @@ window.PortalViews = (() => {
   function readPortalCache(username) {
     if (!username) return null;
     try {
-      const raw = sessionStorage.getItem(PORTAL_CACHE_PREFIX + username);
+      const raw = localStorage.getItem(PORTAL_CACHE_PREFIX + username);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
       return (parsed && parsed.ok && Array.isArray(parsed.applications)) ? parsed : null;
@@ -72,15 +72,15 @@ window.PortalViews = (() => {
   function savePortalCache(username, data) {
     if (!username || !data) return;
     try {
-      sessionStorage.setItem(PORTAL_CACHE_PREFIX + username, JSON.stringify(data));
+      localStorage.setItem(PORTAL_CACHE_PREFIX + username, JSON.stringify(data));
     } catch (e) {
-      // ถ้าข้อมูลใหญ่เกินโควต้า sessionStorage ให้ข้ามการแคชแบบไม่ error
+      // ถ้าข้อมูลใหญ่เกินโควต้า localStorage ให้ข้ามการแคชแบบไม่ error
     }
   }
 
   function clearPortalCache(username) {
     try {
-      if (username) sessionStorage.removeItem(PORTAL_CACHE_PREFIX + username);
+      if (username) localStorage.removeItem(PORTAL_CACHE_PREFIX + username);
     } catch (e) {}
   }
 
@@ -91,6 +91,7 @@ window.PortalViews = (() => {
 
   function roleLabel(role) {
     if (role === 'admin') return 'ผู้ดูแลระบบ (Admin)';
+    if (role === 'staff_committee') return 'เจ้าหน้าที่และคณะกรรมการคัดเลือก';
     if (role === 'staff') return 'เจ้าหน้าที่ตรวจสอบเอกสาร';
     if (role === 'committee') return 'คณะกรรมการคัดเลือก';
     return role;
@@ -261,7 +262,7 @@ window.PortalViews = (() => {
       window.ApiClient.setSession(res.token, res.user);
       window.App.updateNavAuth();
       window.App.toast(`ยินดีต้อนรับ ${res.user.fullName}`, 'ok');
-      portalState.activeTab = res.user.role === 'committee' ? 'committee' : (res.user.role === 'staff' ? 'staff' : 'overview');
+      portalState.activeTab = res.user.role === 'committee' ? 'committee' : ((res.user.role === 'staff' || res.user.role === 'staff_committee') ? 'staff' : 'overview');
       renderPortal(root);
     });
   }
@@ -349,6 +350,13 @@ window.PortalViews = (() => {
         { id: 'surveys', label: 'ผลความพึงพอใจ & ประวัติ', icon: 'star' }
       ];
     }
+    if (role === 'staff_committee') {
+      return [
+        { id: 'staff', label: 'ตรวจคุณสมบัติและเอกสาร', icon: 'clipboard' },
+        { id: 'committee', label: 'ประเมินคะแนน (กรรมการ)', icon: 'checkCircle' },
+        { id: 'confirmations', label: 'ติดตามยอดตอบรับรางวัล', icon: 'calendar' }
+      ];
+    }
     if (role === 'staff') {
       return [
         { id: 'staff', label: 'ตรวจคุณสมบัติและเอกสาร', icon: 'clipboard' },
@@ -376,10 +384,11 @@ window.PortalViews = (() => {
           <div>
             <h1>${esc(roleLabel(user.role))}</h1>
             <p>${esc(user.fullName)} (${esc(user.username)}) • ${esc(user.org || 'สำนักงานศึกษาธิการจังหวัดอุบลราชธานี')}
-              ${user.role === 'committee' ? ` • ขอบเขตรางวัล: <strong>${esc(user.assignedAwards)}</strong>` : ''}
+              ${(user.role === 'committee' || user.role === 'staff_committee') ? ` • ขอบเขตรางวัล: <strong>${esc(user.assignedAwards || 'ALL')}</strong>` : ''}
             </p>
           </div>
           <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+            <button type="button" class="btn btn-ghost-light btn-sm" id="btnChangeMyPassword">${U.icon('lock', 15)} เปลี่ยนรหัสผ่าน</button>
             <button type="button" class="btn btn-ghost-light btn-sm" id="btnRefreshPortal">${U.icon('refresh', 15)} ${portalState.syncing ? 'กำลังซิงค์ข้อมูลล่าสุด...' : 'รีเฟรชข้อมูล'}</button>
             <button type="button" class="btn btn-gold btn-sm" id="btnLogoutPortal">${U.icon('logout', 15)} ออกจากระบบ</button>
           </div>
@@ -429,6 +438,7 @@ window.PortalViews = (() => {
       </section>
     `;
 
+    root.querySelector('#btnChangeMyPassword')?.addEventListener('click', () => openChangePasswordModal(user));
     root.querySelector('#btnRefreshPortal')?.addEventListener('click', () => renderPortal(root, { forceNetwork: true }));
     root.querySelector('#btnLogoutPortal')?.addEventListener('click', () => {
       clearPortalCache(user.username);
@@ -455,6 +465,122 @@ window.PortalViews = (() => {
     else if (portalState.activeTab === 'settings') renderSettingsTab(host, root);
     else if (portalState.activeTab === 'surveys') renderSurveysAndLogsTab(host);
     U.enableAllTableDragPan(host);
+  }
+
+  function openChangePasswordModal(user) {
+    window.App.openModal(`
+      <div class="modal-header" style="background:linear-gradient(135deg,#250C54 0%,#3E1782 100%); color:#FFFFFF; border-bottom:3px solid #D4AF37;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; border-radius:10px; background:rgba(212,175,55,0.22); color:#F5E6B3;">${U.icon('lock', 19)}</span>
+          <div>
+            <h3 style="margin:0; color:#FFFFFF; font-size:1.05rem;">เปลี่ยนรหัสผ่านส่วนตัว</h3>
+            <div style="font-size:0.78rem; color:#F5E6B3;">${esc(user.fullName)} (${esc(user.username)}) • ${esc(roleLabel(user.role))}</div>
+          </div>
+        </div>
+        <button type="button" class="modal-close" style="color:#FFFFFF;" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
+      </div>
+      <form id="changeMyPasswordForm">
+        <div class="modal-body" style="display:flex; flex-direction:column; gap:14px;">
+          <div class="field-group">
+            <label for="chgPassCurrent">รหัสผ่านเดิม <span class="req">*</span></label>
+            <input type="password" id="chgPassCurrent" autocomplete="current-password" placeholder="กรอกรหัสผ่านปัจจุบันที่ใช้เข้าสู่ระบบ" required>
+          </div>
+          <div class="field-group">
+            <label for="chgPassNew">รหัสผ่านใหม่ <span class="req">*</span></label>
+            <input type="password" id="chgPassNew" autocomplete="new-password" minlength="6" maxlength="64" placeholder="ตั้งรหัสผ่านใหม่ (อย่างน้อย 6 ตัวอักษร)" required>
+            <span class="field-hint">แนะนำให้ใช้ตัวอักษรภาษาอังกฤษผสมตัวเลข อย่างน้อย 6–8 ตัวอักษร และไม่ซ้ำกับรหัสผ่านเดิม</span>
+          </div>
+          <div class="field-group">
+            <label for="chgPassConfirm">ยืนยันรหัสผ่านใหม่ <span class="req">*</span></label>
+            <input type="password" id="chgPassConfirm" autocomplete="new-password" minlength="6" maxlength="64" placeholder="พิมพ์รหัสผ่านใหม่อีกครั้งให้ตรงกัน" required>
+            <div id="chgPassMatchHint" style="font-size:0.8rem; margin-top:4px;"></div>
+          </div>
+          <label style="display:inline-flex; align-items:center; gap:8px; font-size:0.86rem; color:var(--ink-secondary); cursor:pointer;">
+            <input type="checkbox" id="chkShowChgPass">
+            <span>แสดงรหัสผ่านที่พิมพ์</span>
+          </label>
+          <div class="notice notice-info" style="font-size:0.82rem; margin:0;">
+            ${U.icon('shield', 16)}
+            <div>รหัสผ่านใหม่จะถูกเข้ารหัสความปลอดภัย (SHA-256) ทันที หากลืมรหัสผ่านในภายหลัง สามารถติดต่อกลุ่มบริหารงานบุคคล สำนักงานศึกษาธิการจังหวัดอุบลราชธานี โทร. 045-959-660 ต่อ 105 เพื่อให้ผู้ดูแลระบบรีเซ็ตรหัสผ่านใหม่ได้</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.App.closeModal()">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="btnSubmitChgPass">${U.icon('check', 15)} บันทึกรหัสผ่านใหม่</button>
+        </div>
+      </form>
+    `);
+
+    const panel = document.getElementById('modalPanel');
+    if (panel) panel.style.maxWidth = '500px';
+
+    const curInput = document.getElementById('chgPassCurrent');
+    const newInput = document.getElementById('chgPassNew');
+    const cfmInput = document.getElementById('chgPassConfirm');
+    const matchHint = document.getElementById('chgPassMatchHint');
+    const showChk = document.getElementById('chkShowChgPass');
+    const form = document.getElementById('changeMyPasswordForm');
+
+    const updateMatchHint = () => {
+      const a = newInput.value.trim();
+      const b = cfmInput.value.trim();
+      if (!b) { matchHint.innerHTML = ''; return; }
+      if (a === b && a.length >= 6) {
+        matchHint.innerHTML = '<span style="color:#15803D; font-weight:600;">✓ รหัสผ่านใหม่ตรงกันพร้อมบันทึก</span>';
+      } else if (a !== b) {
+        matchHint.innerHTML = '<span style="color:#B91C1C; font-weight:600;">✗ รหัสผ่านใหม่ทั้งสองช่องยังไม่ตรงกัน</span>';
+      } else {
+        matchHint.innerHTML = '<span style="color:#B45309;">รหัสผ่านใหม่ต้องมีอย่างน้อย 6 ตัวอักษร</span>';
+      }
+    };
+    newInput?.addEventListener('input', updateMatchHint);
+    cfmInput?.addEventListener('input', updateMatchHint);
+
+    showChk?.addEventListener('change', () => {
+      const t = showChk.checked ? 'text' : 'password';
+      [curInput, newInput, cfmInput].forEach(el => { if (el) el.type = t; });
+    });
+
+    form?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const currentPassword = curInput.value.trim();
+      const newPassword = newInput.value.trim();
+      const confirmPassword = cfmInput.value.trim();
+
+      if (!currentPassword || !newPassword) {
+        window.App.toast('กรุณากรอกรหัสผ่านเดิมและรหัสผ่านใหม่ให้ครบถ้วน', 'err');
+        return;
+      }
+      if (newPassword.length < 6) {
+        window.App.toast('รหัสผ่านใหม่ต้องมีความยาวอย่างน้อย 6 ตัวอักษร', 'err');
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        window.App.toast('ยืนยันรหัสผ่านใหม่ไม่ตรงกัน กรุณาตรวจสอบอีกครั้ง', 'err');
+        cfmInput.focus();
+        return;
+      }
+      if (newPassword === currentPassword) {
+        window.App.toast('รหัสผ่านใหม่ต้องไม่ซ้ำกับรหัสผ่านเดิม', 'err');
+        newInput.focus();
+        return;
+      }
+
+      const btn = document.getElementById('btnSubmitChgPass');
+      btn.disabled = true;
+      btn.innerHTML = 'กำลังบันทึกรหัสผ่านใหม่...';
+
+      const res = await window.ApiClient.call('changeMyPassword', { currentPassword, newPassword });
+      if (!res.ok) {
+        window.App.toast(res.error || 'ไม่สามารถเปลี่ยนรหัสผ่านได้', 'err');
+        btn.disabled = false;
+        btn.innerHTML = `${U.icon('check', 15)} บันทึกรหัสผ่านใหม่`;
+        return;
+      }
+
+      window.App.closeModal();
+      window.App.toast(res.message || 'เปลี่ยนรหัสผ่านเรียบร้อยแล้ว กรุณาใช้รหัสผ่านใหม่ในการเข้าสู่ระบบครั้งถัดไป', 'ok');
+    });
   }
 
   function sortAppsBySeniority(list) {
@@ -544,14 +670,13 @@ window.PortalViews = (() => {
       </div>
     `;
 
-    // โหลดสถานะคิวอีเมลแจ้งผลแบบเรียลไทม์
+    // แสดงสถานะคิวอีเมลทันทีจากข้อมูลที่รวมมากับ getPortalData (ไม่ต้องยิง API รอบที่ 2!)
     let autoQueueOn = false;
-    const refreshEmailQueueUi = async () => {
-      const r = await window.ApiClient.call('adminGetEmailQueueStatus', {});
+    const applyEmailQueueData = (r) => {
       const qBadge = host.querySelector('#eqQuotaBadge');
       const stLine = host.querySelector('#eqStatsLine');
       const autoBtn = host.querySelector('#btnToggleAutoEmailQueue');
-      if (!r.ok) {
+      if (!r || !r.ok) {
         if (qBadge) qBadge.textContent = 'ตรวจสอบโควตาไม่สำเร็จ';
         return;
       }
@@ -572,7 +697,15 @@ window.PortalViews = (() => {
         autoBtn.textContent = autoQueueOn ? 'คิวทยอยส่งอัตโนมัติ 08.30 น.: เปิดอยู่ ✓' : 'เปิดคิวทยอยส่งอัตโนมัติทุกเช้า 08.30 น.';
       }
     };
-    refreshEmailQueueUi();
+    const refreshEmailQueueUi = async () => {
+      const r = await window.ApiClient.call('adminGetEmailQueueStatus', {});
+      applyEmailQueueData(r);
+    };
+    if (portalState.data.emailQueueStatus) {
+      applyEmailQueueData(portalState.data.emailQueueStatus);
+    } else {
+      refreshEmailQueueUi();
+    }
 
     host.querySelector('#btnSendEmailBatch')?.addEventListener('click', async () => {
       const scope = host.querySelector('#eqScopeSel')?.value || 'priority';
@@ -2169,9 +2302,18 @@ window.PortalViews = (() => {
     const isLocked = settings.evaluationLocked === 'TRUE' && user.role !== 'admin';
     const threshold = getEffectiveThreshold(settings);
 
-    const evaluable = applications.filter(a =>
+    let evaluable = applications.filter(a =>
       ['ผ่านคุณสมบัติ-รอคัดเลือก', 'ผ่านการคัดเลือก', 'ไม่ผ่านการคัดเลือก'].includes(a.status)
     );
+    if (user.role === 'staff_committee') {
+      const awScope = String(user.assignedAwards || 'ALL').split(',').map(s => s.trim()).filter(Boolean);
+      const ptScope = String(user.assignedPersonnelTypes || 'ALL').split(',').map(s => s.trim()).filter(Boolean);
+      evaluable = evaluable.filter(a => {
+        if (!awScope.includes('ALL') && !awScope.includes(a.awardCode)) return false;
+        if (!ptScope.includes('ALL') && a.personnelType && !ptScope.includes(a.personnelType)) return false;
+        return true;
+      });
+    }
     const pendingMine = evaluable.filter(a => !a.myEvaluation);
     const doneMine = evaluable.filter(a => !!a.myEvaluation);
 
@@ -3059,7 +3201,7 @@ window.PortalViews = (() => {
           </div>
           <div class="lbl-from">
             <strong>ผู้ส่ง (FROM):</strong> กลุ่มบริหารงานบุคคล สำนักงานศึกษาธิการจังหวัดอุบลราชธานี<br>
-            เลขที่ 189 ถ.แจ้งสนิท ต.แจระแม อ.เมืองอุบลราชธานี จ.อุบลราชธานี 34000 • โทร. 045-244-590
+            เลขที่ 2 ถ.นครบาล ต.ในเมือง อ.เมืองอุบลราชธานี จ.อุบลราชธานี 34000 โทร. 045 959 660 ต่อ 105
           </div>
           <div class="lbl-to">
             <div class="to-tag">ผู้รับ (TO) ${isSample ? '<span class="sample-pill">ตัวอย่างรูปแบบ</span>' : ''}</div>
@@ -3374,9 +3516,9 @@ window.PortalViews = (() => {
               ${users.map(u => `
                 <tr>
                   <td><strong>${esc(u.username)}</strong></td>
-                  <td><span class="badge ${u.role === 'admin' ? 'badge-gold' : (u.role === 'staff' ? 'badge-indigo' : 'badge-purple')}">${esc(roleLabel(u.role))}</span></td>
+                  <td><span class="badge ${u.role === 'admin' ? 'badge-gold' : (u.role === 'staff_committee' ? 'badge-green' : (u.role === 'staff' ? 'badge-indigo' : 'badge-purple'))}">${esc(roleLabel(u.role))}</span></td>
                   <td><strong>${esc(u.fullName)}</strong><div style="font-size:0.8rem; color:var(--ink-muted);">${esc(u.position)} • ${esc(u.org)}</div></td>
-                  <td style="font-size:0.83rem;">${u.role === 'committee' ? `รางวัล: <strong>${esc(u.assignedAwards)}</strong><br>ประเภท: ${esc(u.assignedPersonnelTypes)}` : 'ทั้งหมดตามบทบาท'}</td>
+                  <td style="font-size:0.83rem;">${(u.role === 'committee' || u.role === 'staff_committee') ? `รางวัล: <strong>${esc(u.assignedAwards)}</strong><br>ประเภท: ${esc(u.assignedPersonnelTypes)}` : 'ทั้งหมดตามบทบาท'}</td>
                   <td><span class="badge ${u.active ? 'badge-green' : 'badge-red'}">${u.active ? 'เปิดใช้งาน' : 'ระงับ'}</span></td>
                   <td><div style="display:flex; gap:6px;"><button type="button" class="btn btn-secondary btn-sm" data-edit-user="${esc(u.username)}">แก้ไข</button>${u.username !== 'admin' ? `<button type="button" class="btn btn-danger btn-sm" data-del-user="${esc(u.username)}">ลบ</button>` : ''}</div></td>
                 </tr>
@@ -3416,7 +3558,7 @@ window.PortalViews = (() => {
         <form id="userEditForm" class="form-grid">
           <div class="field"><label>ชื่อผู้ใช้ (Username) <span class="req">*</span></label><input type="text" id="uUsername" value="${esc(userObj?.username || '')}" ${isEdit ? 'readonly style="background:var(--bg-subtle);"' : ''} required></div>
           <div class="field"><label>${isEdit ? 'เปลี่ยนรหัสผ่าน (เว้นว่างถ้าไม่เปลี่ยน)' : 'รหัสผ่าน (อย่างน้อย 6 ตัวอักษร) *'}</label><input type="password" id="uPassword"></div>
-          <div class="field"><label>บทบาท <span class="req">*</span></label><select id="uRole"><option value="committee" ${userObj?.role === 'committee' ? 'selected' : ''}>คณะกรรมการคัดเลือก</option><option value="staff" ${userObj?.role === 'staff' ? 'selected' : ''}>เจ้าหน้าที่ตรวจสอบเอกสาร</option><option value="admin" ${userObj?.role === 'admin' ? 'selected' : ''}>ผู้ดูแลระบบ (Admin)</option></select></div>
+          <div class="field"><label>บทบาท <span class="req">*</span></label><select id="uRole"><option value="committee" ${userObj?.role === 'committee' ? 'selected' : ''}>คณะกรรมการคัดเลือก</option><option value="staff_committee" ${userObj?.role === 'staff_committee' ? 'selected' : ''}>เจ้าหน้าที่และคณะกรรมการคัดเลือก (ถือ 1 ยูสเซอร์ทำได้ทั้ง 2 บทบาท)</option><option value="staff" ${userObj?.role === 'staff' ? 'selected' : ''}>เจ้าหน้าที่ตรวจสอบเอกสาร</option><option value="admin" ${userObj?.role === 'admin' ? 'selected' : ''}>ผู้ดูแลระบบ (Admin)</option></select></div>
           <div class="field"><label>ชื่อ–สกุล <span class="req">*</span></label><input type="text" id="uFullName" value="${esc(userObj?.fullName || '')}" required></div>
           <div class="field"><label>ตำแหน่ง</label><input type="text" id="uPosition" value="${esc(userObj?.position || '')}"></div>
           <div class="field"><label>หน่วยงาน</label><input type="text" id="uOrg" value="${esc(userObj?.org || 'สำนักงานศึกษาธิการจังหวัดอุบลราชธานี')}"></div>
@@ -3442,7 +3584,10 @@ window.PortalViews = (() => {
     `;
     window.App.openModal(html);
 
-    const toggleScope = () => document.querySelector('#committeeScopeBox')?.classList.toggle('hidden', document.querySelector('#uRole').value !== 'committee');
+    const toggleScope = () => {
+      const rVal = document.querySelector('#uRole').value;
+      document.querySelector('#committeeScopeBox')?.classList.toggle('hidden', rVal !== 'committee' && rVal !== 'staff_committee');
+    };
     toggleScope();
     document.querySelector('#uRole').addEventListener('change', toggleScope);
 
