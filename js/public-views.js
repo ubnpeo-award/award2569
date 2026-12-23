@@ -519,6 +519,9 @@ window.PublicViews = (() => {
     const isJR = award.code === 'JR';
     const isPS = award.code === 'PS';
     const prev = applyState.screenedData || {};
+    const isCustomPrevPrefix = !!(prev.prefix && (prev.prefix === 'อื่นๆ' || !D.PREFIXES.includes(prev.prefix)));
+    const prevPrefixSelect = isCustomPrevPrefix ? 'อื่นๆ' : (prev.prefix || '');
+    const prevPrefixOther = (prev.prefix && prev.prefix !== 'อื่นๆ' && !D.PREFIXES.includes(prev.prefix)) ? prev.prefix : '';
 
     root.innerHTML = `
       <div class="page-band">
@@ -589,8 +592,12 @@ window.PublicViews = (() => {
                 <label for="sc_prefix">คำนำหน้า <span class="req">*</span></label>
                 <select id="sc_prefix" required>
                   <option value="">-- เลือกคำนำหน้า --</option>
-                  ${D.PREFIXES.map(p => `<option value="${esc(p)}" ${prev.prefix === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+                  ${D.PREFIXES.map(p => `<option value="${esc(p)}" ${prevPrefixSelect === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
                 </select>
+                <div id="sc_prefixOtherWrap" class="${isCustomPrevPrefix ? '' : 'hidden'}" style="margin-top:8px;">
+                  <input type="text" id="sc_prefixOther" value="${esc(prevPrefixOther)}" placeholder="โปรดระบุคำนำหน้า เช่น พ.ต.ท., จ.ส.อ., ม.ล." ${isCustomPrevPrefix ? 'required' : ''}>
+                  <span class="field-hint">พิมพ์คำนำหน้าที่ถูกต้อง (ระบบจะใช้แทนคำว่า “อื่นๆ”)</span>
+                </div>
               </div>
               <div class="field">
                 <label for="sc_firstName">ชื่อ (ภาษาไทย) <span class="req">*</span></label>
@@ -720,6 +727,26 @@ window.PublicViews = (() => {
       });
     });
 
+    // ช่องพิมพ์ระบุคำนำหน้าเพิ่มเติมเมื่อเลือก "อื่นๆ"
+    const prefixSelEl = root.querySelector('#sc_prefix');
+    const prefixOtherWrap = root.querySelector('#sc_prefixOtherWrap');
+    const prefixOtherEl = root.querySelector('#sc_prefixOther');
+    const syncPrefixOther = (focusInput = false) => {
+      const isOther = prefixSelEl?.value === 'อื่นๆ';
+      if (prefixOtherWrap) prefixOtherWrap.classList.toggle('hidden', !isOther);
+      if (prefixOtherEl) {
+        prefixOtherEl.required = isOther;
+        if (!isOther) prefixOtherEl.value = '';
+        else if (focusInput) prefixOtherEl.focus();
+      }
+    };
+    prefixSelEl?.addEventListener('change', () => syncPrefixOther(true));
+    const readScPrefix = () => {
+      const sel = (prefixSelEl?.value || '').trim();
+      if (sel !== 'อื่นๆ') return sel;
+      return (prefixOtherEl?.value || '').trim();
+    };
+
     // Live check 48-person 2568 Phet Sema list ทันทีขณะที่กรอกชื่อ-นามสกุล!
     const fnEl = root.querySelector('#sc_firstName');
     const lnEl = root.querySelector('#sc_lastName');
@@ -754,7 +781,7 @@ window.PublicViews = (() => {
         pastWarnEl.querySelectorAll('[data-alt-award]').forEach(b => {
           b.addEventListener('click', () => {
             applyState.screenedData = {
-              prefix: root.querySelector('#sc_prefix').value,
+              prefix: readScPrefix() || (prefixSelEl?.value || '').trim(),
               firstName: fnEl.value.trim(),
               lastName: lnEl.value.trim(),
               citizenId: root.querySelector('#sc_citizenId').value.replace(/\D/g, ''),
@@ -834,7 +861,7 @@ window.PublicViews = (() => {
         `;
         root.querySelector('#btnScSwitchAlt')?.addEventListener('click', () => {
           applyState.screenedData = {
-            prefix: root.querySelector('#sc_prefix').value,
+            prefix: readScPrefix() || (prefixSelEl?.value || '').trim(),
             firstName: fnEl.value.trim(),
             lastName: lnEl.value.trim(),
             citizenId: cidEl.value.replace(/\D/g, ''),
@@ -874,13 +901,19 @@ window.PublicViews = (() => {
     root.querySelector('#preScreenForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const host = root.querySelector('#preScreenResultHost');
-      const prefix = root.querySelector('#sc_prefix').value.trim();
+      const rawPrefixSel = (prefixSelEl?.value || '').trim();
+      const prefix = readScPrefix();
       const firstName = fnEl.value.trim();
       const lastName = lnEl.value.trim();
       const citizenId = cidEl.value.replace(/\D/g, '');
       const startDate = readThaiDateIso('sc_startDate');
       const nomineeStatus = readScNomineeStatus();
 
+      if (rawPrefixSel === 'อื่นๆ' && (!prefix || /^อื่น\s*ๆ$/.test(prefix))) {
+        window.App.toast('กรุณาพิมพ์ระบุคำนำหน้าของท่านในช่องที่ปรากฏ (ห้ามเว้นว่างหรือพิมพ์คำว่า "อื่นๆ")', 'err');
+        prefixOtherEl?.focus();
+        return;
+      }
       if (!prefix || !firstName || !lastName) {
         window.App.toast('กรุณากรอกคำนำหน้า ชื่อ และนามสกุลให้ครบถ้วน', 'err');
         return;
@@ -1132,8 +1165,12 @@ window.PublicViews = (() => {
                     <option value="">-- เลือกประเภทผู้เสนอชื่อ --</option>
                     <option value="สถานศึกษา/หน่วยงาน">สถานศึกษา/หน่วยงาน (แนบสำเนารายงานการประชุม)</option>
                     <option value="ศิษย์เก่า/ผู้มีส่วนเกี่ยวข้อง">ศิษย์เก่า/ผู้มีส่วนเกี่ยวข้อง (แนบสำเนาบัตรประชาชน)</option>
-                    <option value="อื่นๆ">อื่นๆ</option>
+                    <option value="อื่นๆ">อื่นๆ (โปรดระบุ)</option>
                   </select>
+                  <div id="nominatorTypeOtherWrap" class="hidden" style="margin-top:8px;">
+                    <input type="text" id="nominatorTypeOther" placeholder="โปรดระบุประเภทผู้เสนอชื่อ เช่น คณะกรรมการสถานศึกษา, สมาคมผู้ปกครอง">
+                    <span class="field-hint">กรุณาระบุประเภทผู้เสนอชื่อให้ชัดเจน</span>
+                  </div>
                 </div>
                 <div class="field">
                   <label for="nominatorName">ชื่อ–สกุล ผู้เสนอชื่อ <span class="req">*</span></label>
@@ -1356,6 +1393,19 @@ window.PublicViews = (() => {
         found.subCategories.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
     });
 
+    const nomTypeSel = root.querySelector('#nominatorType');
+    const nomTypeOtherWrap = root.querySelector('#nominatorTypeOtherWrap');
+    const nomTypeOtherEl = root.querySelector('#nominatorTypeOther');
+    nomTypeSel?.addEventListener('change', () => {
+      const isOther = nomTypeSel.value === 'อื่นๆ';
+      if (nomTypeOtherWrap) nomTypeOtherWrap.classList.toggle('hidden', !isOther);
+      if (nomTypeOtherEl) {
+        nomTypeOtherEl.required = isOther;
+        if (!isOther) nomTypeOtherEl.value = '';
+        else nomTypeOtherEl.focus();
+      }
+    });
+
     const nomIdEl = root.querySelector('#nominatorCitizenId');
     const nomIdHint = root.querySelector('#nomIdHint');
     nomIdEl?.addEventListener('input', () => {
@@ -1481,7 +1531,17 @@ window.PublicViews = (() => {
       return;
     }
 
+    let resolvedNominatorType = getVal('nominatorType');
     if (award.code === 'PC') {
+      if (resolvedNominatorType === 'อื่นๆ') {
+        const otherNomType = getVal('nominatorTypeOther');
+        if (!otherNomType || /^อื่น\s*ๆ$/.test(otherNomType)) {
+          window.App.toast('กรุณาพิมพ์ระบุประเภทผู้เสนอชื่อในช่อง "อื่นๆ" ให้ชัดเจน', 'err');
+          root.querySelector('#nominatorTypeOther')?.focus();
+          return;
+        }
+        resolvedNominatorType = `อื่นๆ (${otherNomType})`;
+      }
       const nomCid = getVal('nominatorCitizenId').replace(/\D/g, '');
       if (!U.isValidThaiId(nomCid)) {
         window.App.toast('เลขประจำตัวประชาชนของผู้เสนอชื่อไม่ถูกต้อง', 'err');
@@ -1540,7 +1600,7 @@ window.PublicViews = (() => {
       supervisorPosition: getVal('supervisorPosition'),
       supervisorPhone: getVal('supervisorPhone'),
       nomineeStatus: getVal('nomineeStatus') || sc.nomineeStatus || 'ปฏิบัติหน้าที่อยู่',
-      nominatorType: getVal('nominatorType'),
+      nominatorType: resolvedNominatorType,
       nominatorName: getVal('nominatorName'),
       nominatorCitizenId: getVal('nominatorCitizenId').replace(/\D/g, ''),
       nominatorOrg: getVal('nominatorOrg'),
