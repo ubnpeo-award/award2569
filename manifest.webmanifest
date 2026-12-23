@@ -1,0 +1,33 @@
+{
+  "name": "รางวัลบุคลากรดีเด่น ประจำปี 2569 — วันครูอุบลฯ ครั้งที่ 71",
+  "short_name": "วันครูอุบลฯ 71",
+  "description": "ระบบการคัดเลือกรางวัลบุคลากรดีเด่นของหน่วยงานทางการศึกษา ประจำปี 2569 สำนักงานศึกษาธิการจังหวัดอุบลราชธานี งานวันครู ครั้งที่ 71 พ.ศ. 2570",
+  "id": "/award2569/",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#240958",
+  "theme_color": "#2E1065",
+  "lang": "th",
+  "icons": [
+    {
+      "src": "assets/app-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/app-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "assets/app-icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
