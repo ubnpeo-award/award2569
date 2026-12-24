@@ -2506,12 +2506,18 @@ window.PortalViews = (() => {
       } else if (r.emailNotification?.sent) {
         app.lastApplicantNotifAt = `${app.staffReviewedAt} (Email: ${r.emailNotification.email})`;
       }
+      if (r.earlyConfirmEmailSentAt) {
+        app.earlyConfirmEmailSentAt = r.earlyConfirmEmailSentAt;
+      }
       if (r.emailNotification && r.emailNotification.remainingQuota >= 0) {
         portalState.data.emailQuotaRemaining = r.emailNotification.remainingQuota;
       }
       savePortalCache(currentUser.username, portalState.data);
       window.App.refreshBootstrap(true);
       window.App.pollNotificationsNow(true);
+      if (r.earlyConfirmEmailNotification?.sent) {
+        window.App.toast(`ส่งอีเมลเชิญตอบรับล่วงหน้าให้ ${app.appCode} ผ่าน Brevo เรียบร้อยแล้ว (ไม่กินโควตา Gmail)`, 'ok');
+      }
 
       // กรณี "ขอเอกสารเพิ่มเติม" หรือ "ไม่ผ่านคุณสมบัติ" -> แสดงผลส่งอีเมล + ปุ่มคัดลอกข้อความส่ง LINE สำรอง
       if (dec === 'ขอเอกสารเพิ่มเติม' || dec === 'ไม่ผ่านคุณสมบัติ') {
@@ -3588,11 +3594,22 @@ window.PortalViews = (() => {
   }
 
   function renderConfirmationsTab(host) {
-    const { confirmations, settings } = portalState.data;
+    const { confirmations, settings, applications } = portalState.data;
     const list = confirmations || [];
     const pg = paginate(list, portalState.pages.conf, 50);
 
     const isAdminUser = portalState.data.user?.role === 'admin';
+    const confirmedSet = new Set(list.map(c => String(c.appCode || '').trim().toUpperCase()));
+    const earlyAwards = String(settings.earlyConfirmAwards || 'KN,JR').split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
+    const earlyEnabled = String(settings.earlyConfirmEnabled !== undefined && settings.earlyConfirmEnabled !== '' ? settings.earlyConfirmEnabled : 'TRUE').toUpperCase() !== 'FALSE';
+    const earlyEligibleApps = (applications || []).filter(a =>
+      earlyAwards.includes(String(a.awardCode || '').toUpperCase()) &&
+      (a.status === 'ผ่านคุณสมบัติ-รอคัดเลือก' || a.status === 'ผ่านการคัดเลือก')
+    );
+    const earlyConfirmedCount = earlyEligibleApps.filter(a => confirmedSet.has(String(a.appCode || '').toUpperCase())).length;
+    const earlyUnconfirmedApps = earlyEligibleApps.filter(a => !confirmedSet.has(String(a.appCode || '').toUpperCase()));
+    const earlyPendingEmailApps = earlyUnconfirmedApps.filter(a => !String(a.earlyConfirmEmailSentAt || '').trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(a.email || '').trim()));
+    const brevoActive = String(settings.brevoEnabled || '').toUpperCase() === 'TRUE';
     const selfCount = list.filter(c => !String(c.attendanceType || '').includes('ไปรษณีย์') && !String(c.attendanceType || '').includes('สำนักงานศึกษาธิการจังหวัด')).length;
     const officeCount = list.filter(c => String(c.attendanceType || '').includes('สำนักงานศึกษาธิการจังหวัด')).length;
     const postalCount = list.filter(c => String(c.attendanceType || '').includes('ไปรษณีย์')).length;
@@ -3629,10 +3646,40 @@ window.PortalViews = (() => {
         <div class="notice ${settings.confirmationOpen !== 'FALSE' ? 'ok' : 'warn'}">
           ${U.icon('alertCircle', 18)}
           <div>
-            สถานะเปิดรับตอบรับ: <strong>${settings.confirmationOpen !== 'FALSE' ? 'เปิดอัตโนมัติพร้อมประกาศผล 29 ธ.ค. 2569' : 'ปิดไว้ชั่วคราว'}</strong> •
+            สถานะเปิดรับตอบรับ: <strong>${earlyEnabled ? 'เปิดรอบตอบรับล่วงหน้าแล้วเฉพาะ รางวัลอุบลเสมาคุณูปการ และ รางวัลอุบลเสมาจริยากร • รางวัลอื่นเปิด 29 ธ.ค. 2569' : (settings.confirmationOpen !== 'FALSE' ? 'เปิดอัตโนมัติพร้อมประกาศผล 29 ธ.ค. 2569' : 'ปิดไว้ชั่วคราว')}</strong> •
             อัตราค่าจัดทำ: เกียรติบัตร <strong>${certFeeShow.toLocaleString()} บาท</strong> | โล่รางวัล <strong>${plaqueFeeShow.toLocaleString()} บาท</strong> | โล่รางวัลพร้อมกล่อง <strong>${plaqueBoxFeeShow.toLocaleString()} บาท</strong> | ค่าจัดส่งไปรษณีย์ <strong>${shipFeeShow.toLocaleString()} บาท</strong>
           </div>
         </div>
+
+        ${earlyEnabled ? `
+          <div style="margin-bottom:18px; padding:16px 18px; background:#ECFDF3; border:1.5px solid #86EFAC; border-radius:var(--radius-md);">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; margin-bottom:10px;">
+              <div>
+                <strong style="color:#065F46; font-size:0.98rem;">📣 ศูนย์แจ้งเตือนย้อนหลัง — ตอบรับล่วงหน้ารางวัลอุบลเสมาคุณูปการ และรางวัลอุบลเสมาจริยากร</strong>
+                <div style="font-size:0.84rem; color:#047857; margin-top:3px;">
+                  ผ่านคุณสมบัติแล้ว <strong>${earlyEligibleApps.length} ราย</strong> •
+                  ตอบรับแล้ว <strong>${earlyConfirmedCount} ราย</strong> •
+                  ยังไม่ตอบรับ <strong style="color:#B45309;">${earlyUnconfirmedApps.length} ราย</strong>
+                  (รอส่งอีเมลแจ้งผ่าน Brevo <strong>${earlyPendingEmailApps.length} ราย</strong> — ไม่กินโควตา Gmail เดิม!)
+                </div>
+              </div>
+              <span class="badge ${brevoActive ? 'badge-green' : 'badge-amber'}">${brevoActive ? 'Brevo API: พร้อมส่ง (ฟรี 300 ฉบับ/วัน)' : 'Brevo API: ยังไม่ได้เปิด (ตั้งค่าในแท็บตั้งค่าระบบ)'}</span>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              ${isAdminUser ? `
+                <button type="button" class="btn btn-primary btn-sm" id="btnSendEarlyConfirmBatch" ${earlyPendingEmailApps.length === 0 ? 'disabled' : ''}>
+                  ${U.icon('send', 15)} ส่งอีเมลเชิญตอบรับย้อนหลังผ่าน Brevo (รอส่ง ${earlyPendingEmailApps.length} ราย / สูงสุด 50 รายต่อรอบ)
+                </button>
+              ` : ''}
+              <button type="button" class="btn btn-line-green btn-sm" id="btnCopyEarlyBroadcast">
+                ${U.icon('send', 15)} คัดลอกข้อความแจ้งตอบรับล่วงหน้า (ส่ง LINE OA / กลุ่มไลน์)
+              </button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnExportPendingEarlyCsv">
+                ${U.icon('download', 15)} Export รายชื่อ &amp; เบอร์โทรผู้ยังไม่ตอบรับ (${earlyUnconfirmedApps.length} ราย)
+              </button>
+            </div>
+          </div>
+        ` : ''}
         <div class="table-wrap">
           <table class="data-table">
             <thead>
@@ -3684,6 +3731,51 @@ window.PortalViews = (() => {
 
     host.querySelector('#btnExportConfExcel')?.addEventListener('click', () => {
       window.ExcelHelper.exportConfirmationsExcel(list);
+    });
+
+    host.querySelector('#btnSendEarlyConfirmBatch')?.addEventListener('click', async () => {
+      const btn = host.querySelector('#btnSendEarlyConfirmBatch');
+      if (!confirm(`ยืนยันส่งอีเมลเชิญตอบรับล่วงหน้าผ่าน Brevo ให้ผู้ผ่านคุณสมบัติ KN/JR ที่ยังไม่ตอบรับ (สูงสุด 50 รายในรอบนี้) ใช่หรือไม่?\n(แยกท่อส่ง Brevo ฟรี 300 ฉบับ/วัน ไม่กินโควตา Gmail ขอเอกสารเพิ่มเติม)`)) return;
+      btn.disabled = true;
+      btn.innerHTML = 'กำลังทยอยส่งอีเมลผ่าน Brevo...';
+      const r = await window.ApiClient.call('adminSendEarlyConfirmBatch', { batchLimit: 50 });
+      if (!r.ok) {
+        window.App.toast(r.error || 'ส่งอีเมลไม่สำเร็จ', 'err');
+        btn.disabled = false;
+        btn.innerHTML = `${U.icon('send', 15)} ส่งอีเมลเชิญตอบรับย้อนหลังผ่าน Brevo`;
+        return;
+      }
+      window.App.toast(`ส่งอีเมลผ่าน Brevo สำเร็จ ${r.sentCount} ราย${r.failedCount ? ` (ไม่สำเร็จ ${r.failedCount} ราย)` : ''}${r.remainingCount ? ` • คงเหลืออีก ${r.remainingCount} ราย` : ' • ส่งครบทุกรายแล้ว!'}`, r.sentCount > 0 ? 'ok' : 'info');
+      renderPortal(host.closest('main') || document.getElementById('appRoot'), { forceNetwork: true });
+    });
+
+    host.querySelector('#btnCopyEarlyBroadcast')?.addEventListener('click', async () => {
+      const msg =
+        `📣✨ แจ้งด่วน! เปิดตอบรับการเข้ารับรางวัลล่วงหน้าแล้ววันนี้ ✨📣\n` +
+        `เฉพาะผู้สมัคร 2 รางวัล ที่เจ้าหน้าที่ตรวจสอบคุณสมบัติและเอกสารผ่านแล้ว:\n` +
+        `🏅 รางวัลอุบลเสมาคุณูปการ (รหัส UBN69-KN-xxxx)\n` +
+        `🏅 รางวัลอุบลเสมาจริยากร (รหัส UBN69-JR-xxxx)\n\n` +
+        `✅ เช็คสถานะได้ทันทีใน LINE OA @695mmoke (พิมพ์รหัสใบสมัคร หรือเลข 13 หลัก หรือชื่อ–นามสกุล)\n` +
+        `✅ หรือเข้ากรอกแบบตอบรับและชำระค่าจัดทำล่วงหน้าได้ที่:\n` +
+        `👉 https://ubnpeo-award.github.io/award2569/#confirm\n\n` +
+        `📌 เกียรติบัตร 100 บาท | โล่รางวัล 1,000 บาท | โล่พร้อมกล่อง 1,200 บาท\n` +
+        `(กรณีไม่ผ่านการพิจารณาจากคณะกรรมการ คืนค่าใช้จ่ายเต็มจำนวน 100%)\n` +
+        `⚠️ ส่วนรางวัลอุบลคุรุคุณากรเพชรเสมา / รางวัลอุบลคุรุคุณากรราชธานี / รางวัลอุบลเสมาปูชนียกร เปิดตอบรับพร้อมประกาศผลวันที่ 29 ธ.ค. 2569\n` +
+        `☎️ กลุ่มบริหารงานบุคคล ศธจ.อุบลราชธานี โทร. 045-959-660 ต่อ 105 💜💛`;
+      try {
+        await navigator.clipboard.writeText(msg);
+        window.App.toast('คัดลอกข้อความประกาศส่ง LINE OA / กลุ่มไลน์เรียบร้อยแล้ว!', 'ok');
+      } catch (err) {
+        window.prompt('คัดลอกข้อความนี้ไปวางใน LINE OA / กลุ่มไลน์:', msg);
+      }
+    });
+
+    host.querySelector('#btnExportPendingEarlyCsv')?.addEventListener('click', () => {
+      const headers = ['ลำดับ', 'รหัสใบสมัคร', 'ประเภทรางวัล', 'ชื่อ-สกุล', 'ตำแหน่ง', 'สถานศึกษา/หน่วยงาน', 'สังกัด', 'เบอร์โทรศัพท์', 'อีเมล', 'สถานะปัจจุบัน', 'แจ้งอีเมล Brevo ล่าสุด'];
+      const rows = earlyUnconfirmedApps.map((a, idx) => [
+        idx + 1, a.appCode, a.awardName, a.fullName, a.position, a.schoolOrOrg, a.agency, a.phone || '', a.email || '', a.status, a.earlyConfirmEmailSentAt || 'ยังไม่เคยส่ง'
+      ]);
+      U.exportToCsv('รายชื่อKN_JRผ่านคุณสมบัติ_ยังไม่ตอบรับล่วงหน้า_2569.csv', headers, rows);
     });
 
     host.querySelectorAll('[data-pg]').forEach(b => {
@@ -4034,6 +4126,42 @@ window.PortalViews = (() => {
             </div>
           </div>
 
+          <!-- ส่วนตั้งค่าตอบรับล่วงหน้า KN/JR + Brevo Email API (ฟรี 300 ฉบับ/วัน แยกท่อไม่แย่งโควตา Gmail!) -->
+          <div style="margin-top:18px; padding:18px; background:#FFFBEB; border:1.5px solid #FCD34D; border-radius:var(--radius-md);">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; flex-wrap:wrap; padding-bottom:12px; border-bottom:1px solid #FDE68A;">
+              <div>
+                <strong style="color:#92400E; display:flex; align-items:center; gap:7px;">${U.icon('award', 16)} เปิดตอบรับล่วงหน้าเฉพาะรางวัลอุบลเสมาคุณูปการ และรางวัลอุบลเสมาจริยากร</strong>
+                <div style="font-size:0.83rem; color:#78350F;">เมื่อเจ้าหน้าที่กด “ผ่านคุณสมบัติ-รอคัดเลือก” ผู้สมัคร 2 รางวัลนี้จะเข้ากรอกแบบตอบรับและแนบสลิปได้ทันที (รางวัลอุบลคุรุคุณากรเพชรเสมา รางวัลอุบลคุรุคุณากรราชธานี และรางวัลอุบลเสมาปูชนียกร ยังล็อกรอ 29 ธ.ค. 2569)</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="setEarlyConfirmEnabled" ${String(s.earlyConfirmEnabled !== undefined && s.earlyConfirmEnabled !== '' ? s.earlyConfirmEnabled : 'TRUE').toUpperCase() !== 'FALSE' ? 'checked' : ''}><span class="slider"></span></label>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; flex-wrap:wrap;">
+              <div>
+                <strong style="color:#1E3A8A; display:flex; align-items:center; gap:7px;">${U.icon('send', 16)} Brevo Email API (ฟรี 300 ฉบับ/วัน — แยกท่อส่งเชิญตอบรับไม่แย่งโควตา Gmail!)</strong>
+                <div style="font-size:0.83rem; color:#1E40AF;">ส่งอีเมลเชิญตอบรับล่วงหน้าอัตโนมัติทันทีเมื่อเจ้าหน้าที่กดผ่านคุณสมบัติ KN/JR (เก็บโควตา Gmail 100/วัน ไว้ให้เอกสารเพิ่มเติมอย่างเดียว)</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="setBrevoEnabled" ${s.brevoEnabled === 'TRUE' ? 'checked' : ''}><span class="slider"></span></label>
+            </div>
+            <div class="form-grid">
+              <div class="field span-2">
+                <label for="setBrevoApiKey">Brevo API Key (ขึ้นต้นด้วย xkeysib-... จาก app.brevo.com → SMTP &amp; API → API Keys)</label>
+                <input type="password" id="setBrevoApiKey" value="${esc(s.brevoApiKey || '')}" placeholder="xkeysib-xxxxxxxxxxxxxxxxxxxxxxxx">
+              </div>
+              <div class="field">
+                <label for="setBrevoSenderEmail">อีเมลผู้ส่งที่ยืนยันใน Brevo แล้ว (Sender Email)</label>
+                <input type="email" id="setBrevoSenderEmail" value="${esc(s.brevoSenderEmail || '')}" placeholder="เช่น yourname@gmail.com">
+              </div>
+              <div class="field">
+                <label for="setBrevoSenderName">ชื่อผู้ส่งที่แสดงในอีเมล</label>
+                <input type="text" id="setBrevoSenderName" value="${esc(s.brevoSenderName || 'ระบบคัดเลือกรางวัลบุคลากรดีเด่น ศธจ.อุบลราชธานี')}">
+              </div>
+            </div>
+            <div style="margin-top:12px;">
+              <button type="button" class="btn btn-secondary btn-sm" id="btnTestBrevo">${U.icon('send', 14)} ทดสอบส่งอีเมลผ่าน Brevo (ส่งเข้าอีเมลผู้ส่ง)</button>
+            </div>
+          </div>
+
           <div style="display:flex; justify-content:flex-end; margin-top:20px;">
             <button type="submit" class="btn btn-primary" id="btnSaveSettings">${U.icon('checkCircle', 17)} บันทึกการตั้งค่าระบบทั้งหมด</button>
           </div>
@@ -4074,6 +4202,20 @@ window.PortalViews = (() => {
       window.App.toast(r.ok ? r.message : r.error, r.ok ? 'ok' : 'err');
     });
 
+    host.querySelector('#btnTestBrevo')?.addEventListener('click', async () => {
+      const btn = host.querySelector('#btnTestBrevo');
+      btn.disabled = true;
+      btn.textContent = 'กำลังทดสอบส่งอีเมลผ่าน Brevo...';
+      const r = await window.ApiClient.call('adminTestBrevoEmail', {
+        brevoApiKey: host.querySelector('#setBrevoApiKey').value.trim(),
+        brevoSenderEmail: host.querySelector('#setBrevoSenderEmail').value.trim(),
+        brevoSenderName: host.querySelector('#setBrevoSenderName').value.trim()
+      });
+      btn.disabled = false;
+      btn.innerHTML = `${U.icon('send', 14)} ทดสอบส่งอีเมลผ่าน Brevo (ส่งเข้าอีเมลผู้ส่ง)`;
+      window.App.toast(r.ok ? r.message : r.error, r.ok ? 'ok' : 'err');
+    });
+
     host.querySelector('#btnRecalcAllEvals')?.addEventListener('click', async () => {
       if (!confirm('คำนวณผลผ่าน/ไม่ผ่านและสิทธิ์โอนราชธานีใหม่ทุกรายการตามเกณฑ์คะแนนที่บันทึกไว้ใช่หรือไม่?')) return;
       const r = await window.ApiClient.call('adminRecalculateAllEvaluations', {});
@@ -4107,7 +4249,13 @@ window.PortalViews = (() => {
           telegramBotToken: host.querySelector('#setTgToken').value.trim(),
           telegramChatId: host.querySelector('#setTgChatId').value.trim(),
           lineOaEnabled: host.querySelector('#setLineOaEnabled').checked ? 'TRUE' : 'FALSE',
-          lineChannelAccessToken: host.querySelector('#setLineToken').value.trim()
+          lineChannelAccessToken: host.querySelector('#setLineToken').value.trim(),
+          earlyConfirmEnabled: host.querySelector('#setEarlyConfirmEnabled').checked ? 'TRUE' : 'FALSE',
+          earlyConfirmAwards: 'KN,JR',
+          brevoEnabled: host.querySelector('#setBrevoEnabled').checked ? 'TRUE' : 'FALSE',
+          brevoApiKey: host.querySelector('#setBrevoApiKey').value.trim(),
+          brevoSenderEmail: host.querySelector('#setBrevoSenderEmail').value.trim(),
+          brevoSenderName: host.querySelector('#setBrevoSenderName').value.trim()
         }
       });
       if (r.ok) {

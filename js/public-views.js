@@ -171,6 +171,8 @@ window.PublicViews = (() => {
     const visitToday = Number(visits.today ?? visits.todayVisits ?? 0);
     const deadlinePassed = U.isApplicationDeadlinePassed() || !settings.applicationOpen;
     const isResultsReady = settings.announcementPublished && U.isAnnouncementDateReached();
+    const earlyAwards = Array.isArray(settings.earlyConfirmAwards) ? settings.earlyConfirmAwards : ['KN', 'JR'];
+    const isEarlyConfirmActive = !isResultsReady && settings.earlyConfirmEnabled !== false && earlyAwards.length > 0;
     const pdfAnn = U.getOfficialFormPdf('ANNOUNCEMENT');
     const pdfJR = U.getOfficialFormPdf('JR');
     const pdfPC = U.getOfficialFormPdf('PC');
@@ -207,6 +209,11 @@ window.PublicViews = (() => {
               <a href="#apply" class="btn btn-gold" data-route="apply">
                 ${U.icon('filePlus', 18)} ${deadlinePassed ? 'ดูสถานะการรับสมัคร' : 'คัดกรองคุณสมบัติ / ยื่นใบสมัคร'}
               </a>
+              ${isEarlyConfirmActive ? `
+                <a href="#confirm" class="btn btn-line-green" data-route="confirm">
+                  ${U.icon('checkCircle', 18)} ตอบรับล่วงหน้า (รางวัลอุบลเสมาคุณูปการ / รางวัลอุบลเสมาจริยากร)
+                </a>
+              ` : ''}
               <a href="#status" class="btn btn-ghost-light" data-route="status">
                 ${U.icon('search', 18)} ตรวจสถานะ / ส่งเอกสารเพิ่มเติม
               </a>
@@ -2240,8 +2247,19 @@ window.PublicViews = (() => {
                       : 'ระบบตอบรับการเข้ารับรางวัลจะเปิดใช้งานในวันอังคารที่ 29 ธันวาคม 2569')}
               </div>
             </div>
-            ${app.confirmationOpen ? `<a href="#confirm" class="btn btn-gold" data-route="confirm">${U.icon('checkCircle', 17)} ${app.confirmed ? 'ดู/แก้ไขแบบตอบรับการเข้ารับรางวัล' : 'ไปหน้าตอบรับการเข้ารับรางวัล (พร้อมชำระเงิน/แนบสลิป)'}</a>` : ''}
-          ` : ''}
+            ${app.confirmationOpen ? `<a href="#confirm?code=${encodeURIComponent(app.appCode)}" class="btn btn-gold" data-route="confirm">${U.icon('checkCircle', 17)} ${app.confirmed ? 'ดู/แก้ไขแบบตอบรับการเข้ารับรางวัล' : 'ไปหน้าตอบรับการเข้ารับรางวัล (พร้อมชำระเงิน/แนบสลิป)'}</a>` : ''}
+          ` : (app.canEarlyConfirm ? `
+            <div class="notice ${app.confirmed ? 'ok' : 'gold'}" style="margin-top:18px;">
+              ${U.icon('award', 20)}
+              <div>
+                <strong>${app.confirmed ? 'บันทึกแบบตอบรับการเข้ารับรางวัลล่วงหน้าเรียบร้อยแล้ว!' : `เปิดให้ตอบรับการเข้ารับรางวัลล่วงหน้าสำหรับ “${esc(app.awardName)}”`}</strong><br>
+                ${app.confirmed
+                  ? `ข้อมูลตอบรับล่าสุด: ${esc(app.confirmationSummary?.attendanceType || '')} • ${esc(app.confirmationSummary?.wantCertificate || '')} • ${esc(app.confirmationSummary?.wantPlaque || '')}${app.confirmationSummary?.totalAmount ? ` • ยอดชำระ ${Number(app.confirmationSummary.totalAmount).toLocaleString()} บาท` : ''}`
+                  : 'ใบสมัครของท่านผ่านการตรวจสอบคุณสมบัติเบื้องต้นจากเจ้าหน้าที่แล้ว ท่านสามารถกรอกแบบตอบรับ เลือกรายการเกียรติบัตร/โล่รางวัล และชำระค่าจัดทำล่วงหน้าได้ทันที (กรณีไม่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการ คืนค่าใช้จ่ายเต็มจำนวน 100%)'}
+              </div>
+            </div>
+            <a href="#confirm?code=${encodeURIComponent(app.appCode)}" class="btn btn-gold" data-route="confirm">${U.icon('checkCircle', 17)} ${app.confirmed ? 'ดู / แก้ไขแบบตอบรับการเข้ารับรางวัล' : 'กรอกแบบตอบรับการเข้ารับรางวัลล่วงหน้าทันที'}</a>
+          ` : '')}
         </div>
       `;
 
@@ -2577,22 +2595,26 @@ window.PublicViews = (() => {
     clearCountdown();
     const settings = appState.bootstrap?.settings || {};
     const dateUnlocked = U.isAnnouncementDateReached() && settings.announcementDateUnlocked !== false;
-    const isConfirmReady = dateUnlocked && !!settings.announcementPublished && !!settings.confirmationOpen;
+    const isGlobalConfirmReady = dateUnlocked && !!settings.announcementPublished && !!settings.confirmationOpen;
+    const earlyAwards = Array.isArray(settings.earlyConfirmAwards) ? settings.earlyConfirmAwards : ['KN', 'JR'];
+    const isEarlyOpen = !isGlobalConfirmReady && settings.earlyConfirmEnabled !== false && earlyAwards.length > 0;
+    const isConfirmFormOpen = isGlobalConfirmReady || isEarlyOpen;
     const storedUser = window.ApiClient.getStoredUser ? window.ApiClient.getStoredUser() : null;
     const isAdminLoggedIn = !!(storedUser && storedUser.role === 'admin');
     const startPreview = isAdminLoggedIn && String(params.preview || '') === '1';
+    const prefillCode = String(params.code || '').trim().toUpperCase();
 
     root.innerHTML = `
       <div class="page-band">
         <div class="container">
           <h1>ตอบรับการเข้ารับรางวัล (งานวันครู ครั้งที่ 71 พ.ศ. 2570)</h1>
-          <p>สงวนสิทธิ์เฉพาะผู้ที่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการและมีรายชื่อในประกาศผลเท่านั้น • พิธีมอบรางวัล<span class="nowrap">วันเสาร์ที่ 16 มกราคม 2570</span> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span> <span class="nowrap">จังหวัดอุบลราชธานี</span></p>
+          <p>${isEarlyOpen ? 'เปิดรอบตอบรับล่วงหน้าเฉพาะรางวัลอุบลเสมาคุณูปการและรางวัลอุบลเสมาจริยากรที่ผ่านตรวจคุณสมบัติแล้ว • รางวัลอื่นเปิดวันที่ 29 ธันวาคม 2569' : 'สงวนสิทธิ์เฉพาะผู้ที่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการและมีรายชื่อในประกาศผลเท่านั้น'} • พิธีมอบรางวัล<span class="nowrap">วันเสาร์ที่ 16 มกราคม 2570</span> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span> <span class="nowrap">จังหวัดอุบลราชธานี</span></p>
         </div>
       </div>
 
       <section class="page-section">
         <div class="container">
-          ${!isConfirmReady ? `
+          ${!isConfirmFormOpen ? `
             <div class="panel" style="max-width:900px; margin:0 auto;">
               <div class="notice gold">
                 ${U.icon('lock', 20)}
@@ -2622,14 +2644,24 @@ window.PublicViews = (() => {
             </div>
           ` : `
             <div class="panel" style="max-width:900px; margin:0 auto;">
+              ${isEarlyOpen ? `
+                <div class="notice ok" style="margin-bottom:14px;">
+                  ${U.icon('checkCircle', 20)}
+                  <div>
+                    <strong>เปิดตอบรับการเข้ารับรางวัลล่วงหน้าแล้ววันนี้! (เฉพาะ 2 รางวัลที่ผ่านตรวจสอบคุณสมบัติเบื้องต้นแล้ว)</strong><br>
+                    • <strong>รางวัลอุบลเสมาคุณูปการ</strong> และ <strong>รางวัลอุบลเสมาจริยากร</strong> ที่เจ้าหน้าที่ตรวจเอกสารผ่านแล้ว สามารถยืนยันตัวตนด้านล่างเพื่อกรอกแบบตอบรับและชำระค่าจัดทำล่วงหน้าได้ทันที<br>
+                    • <em>หมายเหตุ:</em> รางวัลอุบลคุรุคุณากรเพชรเสมา, รางวัลอุบลคุรุคุณากรราชธานี และรางวัลอุบลเสมาปูชนียกร จะเปิดให้ตอบรับพร้อมประกาศผลใน<strong>วันอังคารที่ 29 ธันวาคม 2569</strong> (กรณีไม่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการ สำนักงานฯ คืนค่าใช้จ่ายเต็มจำนวน 100%)
+                  </div>
+                </div>
+              ` : ''}
               <div class="panel-head">
-                <h2>${U.icon('shield', 20)} ยืนยันตัวตนผู้มีรายชื่อในประกาศผล</h2>
+                <h2>${U.icon('shield', 20)} ${isEarlyOpen ? 'ยืนยันตัวตนเพื่อทำแบบตอบรับล่วงหน้า (รางวัลอุบลเสมาคุณูปการ / รางวัลอุบลเสมาจริยากร)' : 'ยืนยันตัวตนผู้มีรายชื่อในประกาศผล'}</h2>
                 ${isAdminLoggedIn ? `<button type="button" class="btn btn-secondary btn-sm" id="btnOpenAdminConfirmPreview">${U.icon('eye', 15)} ทดลองใช้งาน (โหมดแอดมิน)</button>` : ''}
               </div>
               <form id="verifyWinnerForm" class="form-grid" style="align-items:end;">
                 <div class="field">
                   <label for="cnfAppCode">รหัสใบสมัคร <span class="req">*</span></label>
-                  <input type="text" id="cnfAppCode" placeholder="เช่น UBN69-PS-0001" required>
+                  <input type="text" id="cnfAppCode" value="${esc(prefillCode)}" placeholder="${isEarlyOpen ? 'เช่น UBN69-KN-0001 หรือ UBN69-JR-0001' : 'เช่น UBN69-PS-0001'}" required>
                 </div>
                 <div class="field">
                   <label for="cnfCitizenId">เลขประจำตัวประชาชน 13 หลัก <span class="req">*</span></label>
@@ -2817,11 +2849,21 @@ window.PublicViews = (() => {
         <div class="notice ${isPreview ? 'info' : 'ok'}">
           ${U.icon('award', 20)}
           <div>
-            <strong>${isPreview ? '[จำลองทดสอบแอดมิน]' : 'ตรวจสอบสิทธิ์ผ่านเรียบร้อย!'}</strong> ${esc(winner.awardName)}<br>
+            <strong>${isPreview ? '[จำลองทดสอบแอดมิน]' : (winner.isEarlyConfirm ? 'ตรวจสอบสิทธิ์รอบตอบรับล่วงหน้าผ่านเรียบร้อย!' : 'ตรวจสอบสิทธิ์ผ่านเรียบร้อย!')}</strong> ${esc(winner.awardName)}<br>
             รหัสใบสมัคร: <span class="code-chip">${esc(winner.appCode)}</span> • เกียรติบัตรลงนามโดย: ${esc(winner.signer)}
             ${winner.originalAwardName ? `<br><span class="badge badge-gold" style="margin-top:4px;">โอนสิทธิ์จาก ${esc(winner.originalAwardName)}</span>` : ''}
           </div>
         </div>
+
+        ${winner.isEarlyConfirm ? `
+          <div class="notice gold" style="margin-bottom:14px;">
+            ${U.icon('shield', 18)}
+            <div>
+              <strong>หมายเหตุสำคัญ (รอบตอบรับล่วงหน้าก่อนประกาศผลอย่างเป็นทางการ 29 ธ.ค. 2569):</strong>
+              การตอบรับและชำระค่าจัดทำรางวัลนี้เปิดเฉพาะผู้ยื่น<strong>รางวัลอุบลเสมาคุณูปการ</strong>และ<strong>รางวัลอุบลเสมาจริยากร</strong>ที่ผ่านการตรวจสอบคุณสมบัติเบื้องต้นแล้ว เพื่อจัดเตรียมเกียรติบัตรและโล่รางวัลให้ทันพิธีมอบรางวัลในงานวันครู ครั้งที่ 71 ทั้งนี้ การตัดสินผลการคัดเลือกขึ้นอยู่กับคณะกรรมการเป็นที่สุด <strong>หากผู้สมัครไม่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการ สำนักงานศึกษาธิการจังหวัดอุบลราชธานีจะดำเนินการคืนค่าใช้จ่ายเต็มจำนวน 100%</strong>
+            </div>
+          </div>
+        ` : ''}
 
         ${existing ? `<div class="notice info">${U.icon('checkCircle', 18)}<div>ท่านได้บันทึกการตอบรับไว้แล้วเมื่อ ${U.formatThaiDateTime(existing.updatedAt)} (ยอดชำระ ${Number(existing.totalAmount || existing.plaqueAmount || 0).toLocaleString()} บาท) — สามารถตรวจสอบหรือแก้ไขข้อมูลแล้วกดบันทึกใหม่ได้</div></div>` : ''}
 
