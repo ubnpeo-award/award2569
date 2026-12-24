@@ -46,12 +46,18 @@ window.ApiClient = (() => {
     const bodyObj = Object.assign({ action }, payload);
     if (token && !bodyObj.token) bodyObj.token = token;
 
-    const slowActions = ['createApplication', 'finalizeApplication', 'uploadDocument', 'uploadSupplementDocument', 'finalizeSupplementUpload', 'uploadConfirmationSlip', 'bulkSaveEvaluations'];
-    const maxRetries = action === 'createApplication' ? 1 : retries;
+    const slowActions = [
+      'createApplication', 'finalizeApplication', 'uploadDocument', 'uploadSupplementDocument',
+      'finalizeSupplementUpload', 'uploadConfirmationSlip', 'bulkSaveEvaluations',
+      'adminUpdateSettings', 'adminTestBrevoEmail', 'adminSendEarlyConfirmBatch',
+      'adminSendResultEmailBatch', 'adminTestLineOaBot', 'adminTestTelegram', 'adminRecalculateAllEvaluations'
+    ];
+    const noRetryActions = ['adminTestBrevoEmail', 'adminSendEarlyConfirmBatch', 'adminSendResultEmailBatch'];
+    const maxRetries = noRetryActions.includes(action) ? 0 : (action === 'createApplication' ? 1 : retries);
     let lastErr = null;
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
       const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timeoutMs = slowActions.includes(action) ? 65000 : 20000;
+      const timeoutMs = slowActions.includes(action) ? 65000 : 25000;
       const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
       try {
         let res;
@@ -75,7 +81,7 @@ window.ApiClient = (() => {
       } catch (err) {
         if (timer) clearTimeout(timer);
         lastErr = err;
-        if (attempt < retries) {
+        if (attempt < maxRetries) {
           await new Promise(r => setTimeout(r, 450 * (attempt + 1)));
         }
       }

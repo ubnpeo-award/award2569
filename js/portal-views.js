@@ -4229,6 +4229,11 @@ window.PortalViews = (() => {
 
     host.querySelector('#settingsForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
+      const saveBtn = host.querySelector('#btnSaveSettings');
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'กำลังบันทึกการตั้งค่าระบบ...';
+      }
       const r = await window.ApiClient.call('adminUpdateSettings', {
         settings: {
           applicationOpen: host.querySelector('#setAppOpen').checked ? 'TRUE' : 'FALSE',
@@ -4263,6 +4268,10 @@ window.PortalViews = (() => {
         window.App.refreshBootstrap(true);
         renderPortal(root, { forceNetwork: true });
       } else {
+        if (saveBtn) {
+          saveBtn.disabled = false;
+          saveBtn.innerHTML = `${U.icon('checkCircle', 17)} บันทึกการตั้งค่าระบบทั้งหมด`;
+        }
         window.App.toast(r.error, 'err');
       }
     });
