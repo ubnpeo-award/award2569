@@ -4007,6 +4007,33 @@ window.PortalViews = (() => {
             </div>
           </div>
 
+          <!-- ส่วนตั้งค่าบอทตอบสถานะใบสมัครอัตโนมัติใน LINE OA (ฟรี 100% — ใช้ Reply API ไม่เสียโควตา) -->
+          <div style="margin-top:18px; padding:18px; background:#ECFDF3; border:1px solid #86EFAC; border-radius:var(--radius-md);">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; flex-wrap:wrap;">
+              <div>
+                <strong style="color:#065F46; display:flex; align-items:center; gap:7px;">${U.icon('send', 16)} บอทตอบสถานะใบสมัครอัตโนมัติใน LINE OA (ฟรี 100% ไม่เสียโควตาข้อความ)</strong>
+                <div style="font-size:0.83rem; color:#047857;">เมื่อผู้สมัครพิมพ์ <strong>รหัสใบสมัคร / เลข 13 หลัก / ชื่อ–นามสกุล</strong> ในแชท LINE OA บอทจะตอบการ์ดสถานะทันทีโดยไม่รบกวนแชทสอบถามทั่วไปของเจ้าหน้าที่</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="setLineOaEnabled" ${s.lineOaEnabled === 'TRUE' ? 'checked' : ''}><span class="slider"></span></label>
+            </div>
+            <div class="form-grid">
+              <div class="field span-2">
+                <label for="setLineToken">LINE Channel Access Token (Long-lived จาก LINE Developers Console)</label>
+                <input type="password" id="setLineToken" value="${esc(s.lineChannelAccessToken || '')}" placeholder="วาง Channel access token ที่นี่...">
+              </div>
+              <div class="field span-2">
+                <label for="setLineWebhookUrl">Webhook URL (คัดลอกลิงก์นี้ไปวางใน LINE Developers → Messaging API → Webhook URL)</label>
+                <div style="display:flex; gap:8px; flex-wrap:wrap;">
+                  <input type="text" id="setLineWebhookUrl" value="${esc(window.APP_ENV.GAS_URL || '')}" readonly style="flex:1; min-width:220px; background:#FFFFFF;">
+                  <button type="button" class="btn btn-secondary btn-sm" id="btnCopyLineWebhook">คัดลอก Webhook URL</button>
+                </div>
+              </div>
+            </div>
+            <div style="margin-top:12px;">
+              <button type="button" class="btn btn-secondary btn-sm" id="btnTestLineOa">${U.icon('checkCircle', 14)} ทดสอบเชื่อมต่อ LINE OA Bot</button>
+            </div>
+          </div>
+
           <div style="display:flex; justify-content:flex-end; margin-top:20px;">
             <button type="submit" class="btn btn-primary" id="btnSaveSettings">${U.icon('checkCircle', 17)} บันทึกการตั้งค่าระบบทั้งหมด</button>
           </div>
@@ -4023,6 +4050,26 @@ window.PortalViews = (() => {
       const r = await window.ApiClient.call('adminTestTelegram', {
         telegramBotToken: host.querySelector('#setTgToken').value.trim(),
         telegramChatId: host.querySelector('#setTgChatId').value.trim()
+      });
+      window.App.toast(r.ok ? r.message : r.error, r.ok ? 'ok' : 'err');
+    });
+
+    host.querySelector('#btnCopyLineWebhook')?.addEventListener('click', async () => {
+      const val = host.querySelector('#setLineWebhookUrl')?.value || '';
+      if (!val) return;
+      try {
+        await navigator.clipboard.writeText(val);
+        window.App.toast('คัดลอก Webhook URL เรียบร้อยแล้ว นำไปวางใน LINE Developers ได้เลยครับ', 'ok');
+      } catch (err) {
+        host.querySelector('#setLineWebhookUrl')?.select();
+        document.execCommand('copy');
+        window.App.toast('คัดลอก Webhook URL เรียบร้อยแล้ว', 'ok');
+      }
+    });
+
+    host.querySelector('#btnTestLineOa')?.addEventListener('click', async () => {
+      const r = await window.ApiClient.call('adminTestLineOaBot', {
+        lineChannelAccessToken: host.querySelector('#setLineToken').value.trim()
       });
       window.App.toast(r.ok ? r.message : r.error, r.ok ? 'ok' : 'err');
     });
@@ -4058,7 +4105,9 @@ window.PortalViews = (() => {
           plaquePaymentInfo: host.querySelector('#setPlaqueInfo').value.trim(),
           telegramEnabled: host.querySelector('#setTgEnabled').checked ? 'TRUE' : 'FALSE',
           telegramBotToken: host.querySelector('#setTgToken').value.trim(),
-          telegramChatId: host.querySelector('#setTgChatId').value.trim()
+          telegramChatId: host.querySelector('#setTgChatId').value.trim(),
+          lineOaEnabled: host.querySelector('#setLineOaEnabled').checked ? 'TRUE' : 'FALSE',
+          lineChannelAccessToken: host.querySelector('#setLineToken').value.trim()
         }
       });
       if (r.ok) {

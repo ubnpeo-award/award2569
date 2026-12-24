@@ -1247,6 +1247,12 @@ window.ApiClient = (() => {
       return { ok: true, message: '(โหมด Demo) รูปแบบ Bot Token และ Chat ID พร้อมใช้งานแล้ว — เมื่อเชื่อม Google Apps Script จริง ข้อความจะถูกส่งเข้ากลุ่ม Telegram ทันทีค่ะ' };
     }
 
+    if (action === 'adminTestLineOaBot') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      if (!String(data.lineChannelAccessToken || '').trim()) return { ok: false, error: 'กรุณากรอก LINE Channel Access Token ก่อนทดสอบ' };
+      return { ok: true, message: '(โหมด Demo) เชื่อมต่อ LINE OA สำเร็จ! ชื่อบัญชี: วันครูอุบลฯ #71 (@695mmoke)' };
+    }
+
     if (action === 'saveEvaluation') {
       if (!['committee', 'staff_committee', 'admin'].includes(user.role)) return { ok: false, error: 'ไม่มีสิทธิ์' };
       if (db.settings.evaluationLocked === 'TRUE' && user.role !== 'admin') {

@@ -121,6 +121,134 @@ window.App = (() => {
     } catch (e) {}
   }
 
+  function initLineFloatingWidget() {
+    const wrap = document.getElementById('lineFloatingWrap');
+    const mainBtn = document.getElementById('lineFloatingBtn');
+    const closeBtn = document.getElementById('lineFloatCloseBtn');
+    const footerLink = document.getElementById('footerLineOaLink');
+    if (footerLink) {
+      footerLink.addEventListener('click', (e) => {
+        e.preventDefault();
+        openLineOaPopup(false);
+      });
+    }
+    if (!wrap || !mainBtn) return;
+
+    const CLOSED_KEY = 'ubn_award2569_line_float_closed_v1';
+    const POS_KEY = 'ubn_award2569_line_float_pos_v1';
+
+    try {
+      if (sessionStorage.getItem(CLOSED_KEY) === '1') {
+        wrap.classList.add('hidden');
+      }
+    } catch (e) {}
+
+    const clampAndApplyPos = (left, top) => {
+      const rect = wrap.getBoundingClientRect();
+      const w = rect.width || 210;
+      const h = rect.height || 56;
+      const pad = 10;
+      const maxL = Math.max(pad, window.innerWidth - w - pad);
+      const maxT = Math.max(pad, window.innerHeight - h - pad);
+      const clL = Math.min(Math.max(pad, Math.round(left)), maxL);
+      const clT = Math.min(Math.max(pad, Math.round(top)), maxT);
+      wrap.style.left = `${clL}px`;
+      wrap.style.top = `${clT}px`;
+      wrap.style.right = 'auto';
+      wrap.style.bottom = 'auto';
+      return { left: clL, top: clT };
+    };
+
+    // คืนตำแหน่งเดิมที่ผู้ใช้ลากวางไว้ในรอบใช้งานนี้
+    try {
+      const savedRaw = sessionStorage.getItem(POS_KEY);
+      if (savedRaw) {
+        const p = JSON.parse(savedRaw);
+        if (typeof p.left === 'number' && typeof p.top === 'number') {
+          clampAndApplyPos(p.left, p.top);
+        }
+      }
+    } catch (e) {}
+
+    window.addEventListener('resize', () => {
+      if (wrap.classList.contains('hidden')) return;
+      if (wrap.style.left && wrap.style.top) {
+        clampAndApplyPos(parseFloat(wrap.style.left), parseFloat(wrap.style.top));
+      }
+    });
+
+    closeBtn?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      e.preventDefault();
+      wrap.classList.add('hidden');
+      try { sessionStorage.setItem(CLOSED_KEY, '1'); } catch (err) {}
+      toast('ปิดปุ่มแชท LINE ลอยชั่วคราวแล้ว (เปิดดูใหม่ได้ที่ลิงก์ท้ายเว็บไซต์ตลอดเวลา)', 'info');
+    });
+
+    // รองรับลากย้ายตำแหน่งได้ทั้งเมาส์ (คอมพิวเตอร์) และนิ้วสัมผัส (มือถือ/แท็บเล็ต)
+    let pointerActive = false;
+    let dragged = false;
+    let startX = 0;
+    let startY = 0;
+    let origLeft = 0;
+    let origTop = 0;
+    let activePointerId = null;
+
+    const onDown = (e) => {
+      if (e.target.closest('#lineFloatCloseBtn')) return;
+      if (e.button !== undefined && e.button !== 0) return;
+      const rect = wrap.getBoundingClientRect();
+      pointerActive = true;
+      dragged = false;
+      activePointerId = e.pointerId;
+      startX = e.clientX;
+      startY = e.clientY;
+      origLeft = rect.left;
+      origTop = rect.top;
+      try { mainBtn.setPointerCapture(e.pointerId); } catch (err) {}
+    };
+
+    const onMove = (e) => {
+      if (!pointerActive || (activePointerId !== null && e.pointerId !== activePointerId)) return;
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+      if (!dragged && Math.hypot(dx, dy) > 6) {
+        dragged = true;
+        wrap.classList.add('dragging');
+      }
+      if (dragged) {
+        clampAndApplyPos(origLeft + dx, origTop + dy);
+      }
+    };
+
+    const onUp = (e) => {
+      if (!pointerActive) return;
+      pointerActive = false;
+      try { if (activePointerId !== null) mainBtn.releasePointerCapture(activePointerId); } catch (err) {}
+      activePointerId = null;
+      wrap.classList.remove('dragging');
+      if (dragged) {
+        const rect = wrap.getBoundingClientRect();
+        const saved = clampAndApplyPos(rect.left, rect.top);
+        try { sessionStorage.setItem(POS_KEY, JSON.stringify(saved)); } catch (err) {}
+        setTimeout(() => { dragged = false; }, 60);
+      }
+    };
+
+    mainBtn.addEventListener('pointerdown', onDown);
+    mainBtn.addEventListener('pointermove', onMove);
+    mainBtn.addEventListener('pointerup', onUp);
+    mainBtn.addEventListener('pointercancel', onUp);
+    mainBtn.addEventListener('click', (e) => {
+      if (dragged) {
+        e.preventDefault();
+        e.stopPropagation();
+        return;
+      }
+      openLineOaPopup(false);
+    });
+  }
+
   function updateVisitDisplays(visits) {
     if (!visits) return;
     const vObj = visits.visits || visits;
@@ -517,9 +645,7 @@ window.App = (() => {
       if (e.key === 'Escape') closeModal();
     });
 
-    document.getElementById('lineFloatingBtn')?.addEventListener('click', () => {
-      openLineOaPopup(false);
-    });
+    initLineFloatingWidget();
 
     window.addEventListener('hashchange', renderRoute);
 

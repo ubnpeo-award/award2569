@@ -11,10 +11,10 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="วันครูอุบลฯ 71">
   <meta name="application-name" content="วันครูอุบลฯ 71">
-  <link rel="manifest" href="manifest.webmanifest?v=25691224b">
-  <link rel="icon" type="image/png" sizes="192x192" href="assets/app-icon-192.png?v=25691224b">
-  <link rel="icon" type="image/png" sizes="512x512" href="assets/app-icon-512.png?v=25691224b">
-  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=25691224b">
+  <link rel="manifest" href="manifest.webmanifest?v=25691224c">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/app-icon-192.png?v=25691224c">
+  <link rel="icon" type="image/png" sizes="512x512" href="assets/app-icon-512.png?v=25691224c">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=25691224c">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="preconnect" href="https://script.google.com" crossorigin>
@@ -22,7 +22,7 @@
   <link rel="dns-prefetch" href="https://script.google.com">
   <link rel="dns-prefetch" href="https://script.googleusercontent.com">
   <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=25691224b">
+  <link rel="stylesheet" href="css/styles.css?v=25691224c">
 </head>
 <body>
   <!-- แถบแจ้งเตือนโหมดทดลองใช้งาน (ซ่อนอัตโนมัติเมื่อเชื่อมต่อ Google Apps Script จริง) -->
@@ -112,6 +112,7 @@
         <p>อ้างอิงตามประกาศสำนักงานศึกษาธิการจังหวัดอุบลราชธานี เรื่อง การคัดเลือกรางวัลบุคลากรดีเด่นของหน่วยงานทางการศึกษา ประจำปี 2569</p>
         <p>เว็บไซต์ทางการ: <a href="https://www.ubnpeo.go.th" target="_blank" rel="noopener">www.ubnpeo.go.th</a></p>
         <p id="footerContactPhone">กลุ่มบริหารงานบุคคล สำนักงานศึกษาธิการจังหวัดอุบลราชธานี โทร. 045-959-660 ต่อ 105</p>
+        <p><a href="https://lin.ee/91fhTkY" target="_blank" rel="noopener" id="footerLineOaLink" style="color:#86EFAC; font-weight:600;">แชทสอบถามเจ้าหน้าที่ทาง LINE OA (@695mmoke) ↗</a></p>
       </div>
     </div>
     <div class="footer-bottom">
@@ -128,16 +129,19 @@
   <!-- Toast แจ้งเตือน -->
   <div id="toastStack" class="toast-stack" aria-live="polite" aria-atomic="true"></div>
 
-  <!-- ปุ่มแชท LINE OA ลอยมุมขวาล่าง (ติดต่อเจ้าหน้าที่งานวันครู ครั้งที่ 71) -->
-  <button type="button" id="lineFloatingBtn" class="line-float-btn no-print" aria-label="ติดต่อเจ้าหน้าที่ผ่าน LINE OA งานวันครู ครั้งที่ 71">
-    <span class="line-float-icon" aria-hidden="true">
-      <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.627-.63h2.386c.349 0 .63.285.63.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.627-.63.349 0 .631.285.631.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/></svg>
-    </span>
-    <span class="line-float-text">
-      <strong>แชท LINE เจ้าหน้าที่</strong>
-      <small>สแกน QR / สอบถามปัญหา</small>
-    </span>
-  </button>
+  <!-- ปุ่มแชท LINE OA ลอย (ลากย้ายไปวางมุมไหนก็ได้ + มีปุ่มกากบาท × ปิดได้) -->
+  <div id="lineFloatingWrap" class="line-float-wrap no-print" role="region" aria-label="ปุ่มแชท LINE เจ้าหน้าที่">
+    <button type="button" id="lineFloatCloseBtn" class="line-float-close" aria-label="ปิดปุ่มแชท LINE ลอย" title="ปิดปุ่มลอยนี้">×</button>
+    <button type="button" id="lineFloatingBtn" class="line-float-btn" aria-label="ติดต่อเจ้าหน้าที่ผ่าน LINE OA งานวันครู ครั้งที่ 71" title="ลากย้ายตำแหน่งได้ • คลิกเพื่อแชท LINE เจ้าหน้าที่">
+      <span class="line-float-icon" aria-hidden="true">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path d="M19.365 9.863c.349 0 .63.285.63.631 0 .345-.281.63-.63.63H17.61v1.125h1.755c.349 0 .63.283.63.63 0 .344-.281.629-.63.629h-2.386c-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.627-.63h2.386c.349 0 .63.285.63.63 0 .349-.281.63-.63.63H17.61v1.125h1.755zm-3.855 3.016c0 .27-.174.51-.432.596-.064.021-.133.031-.199.031-.211 0-.391-.09-.51-.25l-2.443-3.317v2.94c0 .344-.279.629-.631.629-.346 0-.626-.285-.626-.629V8.108c0-.27.173-.51.43-.595.06-.023.136-.033.194-.033.195 0 .375.104.495.254l2.462 3.33V8.108c0-.345.282-.63.63-.63.345 0 .63.285.63.63v4.771zm-5.741 0c0 .344-.282.629-.631.629-.345 0-.627-.285-.627-.629V8.108c0-.345.282-.63.627-.63.349 0 .631.285.631.63v4.771zm-2.466.629H4.917c-.345 0-.63-.285-.63-.629V8.108c0-.345.285-.63.63-.63.348 0 .63.285.63.63v4.141h1.756c.348 0 .629.283.629.63 0 .344-.282.629-.629.629M24 10.314C24 4.943 18.615.572 12 .572S0 4.943 0 10.314c0 4.811 4.27 8.842 10.035 9.608.391.082.923.258 1.058.59.12.301.079.766.038 1.08l-.164 1.02c-.045.301-.24 1.186 1.049.645 1.291-.539 6.916-4.078 9.436-6.975C23.176 14.393 24 12.458 24 10.314"/></svg>
+      </span>
+      <span class="line-float-text">
+        <strong>แชท LINE เจ้าหน้าที่</strong>
+        <small>ลากย้ายได้ • คลิกสอบถามปัญหา</small>
+      </span>
+    </button>
+  </div>
 
   <!-- Modal กลาง (ใช้เฉพาะงานที่ต้องการโฟกัส เช่น ประเมินคะแนนกรรมการ / ดูเอกสาร / เพิ่มผู้ใช้ / ป็อปอัพ LINE OA) -->
   <div id="modalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
@@ -145,13 +149,13 @@
   </div>
 
   <!-- Scripts (โหลดเร็วพิเศษ: SheetJS 900KB ถูกโหลดอัตโนมัติเฉพาะเมื่อกรรมการกดใช้งาน Excel เท่านั้น) -->
-  <script src="js/config.js?v=25691224b"></script>
-  <script src="js/constants.js?v=25691224b"></script>
-  <script src="js/utils.js?v=25691224b"></script>
-  <script src="js/api.js?v=25691224b"></script>
-  <script src="js/excel-helper.js?v=25691224b"></script>
-  <script src="js/public-views.js?v=25691224b"></script>
-  <script src="js/portal-views.js?v=25691224b"></script>
-  <script src="js/app.js?v=25691224b"></script>
+  <script src="js/config.js?v=25691224c"></script>
+  <script src="js/constants.js?v=25691224c"></script>
+  <script src="js/utils.js?v=25691224c"></script>
+  <script src="js/api.js?v=25691224c"></script>
+  <script src="js/excel-helper.js?v=25691224c"></script>
+  <script src="js/public-views.js?v=25691224c"></script>
+  <script src="js/portal-views.js?v=25691224c"></script>
+  <script src="js/app.js?v=25691224c"></script>
 </body>
 </html>

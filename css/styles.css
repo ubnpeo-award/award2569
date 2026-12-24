@@ -1032,6 +1032,17 @@ a {
   background: var(--bg-subtle);
   font-size: 0.91rem;
   margin-bottom: 18px;
+  max-width: 100%;
+  min-width: 0;
+}
+.notice > div {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow-wrap: break-word;
+  word-break: break-word;
+}
+.notice > svg {
+  flex-shrink: 0;
 }
 
 .notice.info { background: var(--info-bg); border-color: var(--info-border); color: var(--info-ink); }
@@ -1052,6 +1063,7 @@ a {
   font-size: 0.78rem;
   font-weight: 600;
   white-space: nowrap;
+  max-width: 100%;
   border: 1px solid transparent;
 }
 
@@ -1637,12 +1649,12 @@ a {
 .toast-stack {
   position: fixed;
   right: 20px;
-  bottom: 20px;
-  z-index: 300;
+  bottom: 92px;
+  z-index: 960;
   display: flex;
   flex-direction: column;
   gap: 10px;
-  max-width: 390px;
+  max-width: min(390px, calc(100vw - 28px));
 }
 
 .toast {
@@ -2581,13 +2593,58 @@ a {
 }
 
 /* ----------------------------------------------------------------------------
- * Floating LINE OA Chat Widget & Welcome QR Popup
+ * Floating LINE OA Chat Widget (Draggable + Closable ×) & Welcome QR Popup
  * ---------------------------------------------------------------------------- */
-.line-float-btn {
+.line-float-wrap {
   position: fixed;
   right: 22px;
   bottom: 22px;
   z-index: 900;
+  display: inline-flex;
+  align-items: center;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.line-float-wrap.hidden {
+  display: none !important;
+}
+.line-float-wrap.dragging {
+  opacity: 0.92;
+  cursor: grabbing;
+}
+.line-float-wrap.dragging .line-float-btn {
+  transform: scale(1.03);
+  box-shadow: 0 18px 40px rgba(5, 130, 56, 0.52);
+  cursor: grabbing;
+}
+.line-float-close {
+  position: absolute;
+  top: -8px;
+  right: -6px;
+  z-index: 905;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid #FFFFFF;
+  background: #1F2937;
+  color: #FFFFFF;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.32);
+  padding: 0;
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+.line-float-close:hover {
+  background: #B91C1C;
+  transform: scale(1.1);
+}
+.line-float-btn {
   display: inline-flex;
   align-items: center;
   gap: 10px;
@@ -2597,7 +2654,7 @@ a {
   border-radius: 999px;
   padding: 10px 18px 10px 13px;
   font-family: var(--font-main);
-  cursor: pointer;
+  cursor: grab;
   box-shadow: 0 10px 28px rgba(5, 130, 56, 0.36);
   transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
@@ -2659,11 +2716,103 @@ a {
   filter: brightness(1.05);
 }
 
+/* ----------------------------------------------------------------------------
+ * Mobile Anti-Overflow & Responsive Polish (360px - 768px)
+ * ---------------------------------------------------------------------------- */
+html, body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+input, select, textarea {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+.panel, .card, .score-detail-card, .receipt-box, .supplement-upload-card, .fallback-offer-card {
+  max-width: 100%;
+  min-width: 0;
+  overflow-wrap: break-word;
+}
+
+@media (max-width: 768px) {
+  .badge {
+    white-space: normal;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+    text-align: left;
+    line-height: 1.4;
+    border-radius: 12px;
+  }
+  .filter-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .filter-bar > input,
+  .filter-bar > select,
+  .filter-bar > button {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    flex: 1 1 auto !important;
+  }
+  #adminEmailQueuePanel select,
+  .panel select,
+  .card select,
+  .form-grid select,
+  .field select {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+  }
+  .btn {
+    max-width: 100%;
+    white-space: normal;
+    text-align: center;
+    line-height: 1.35;
+  }
+  .sdc-top {
+    flex-wrap: wrap;
+  }
+  .sdc-score-pill {
+    margin-left: auto;
+  }
+}
+
 @media (max-width: 600px) {
-  .line-float-btn {
+  .container {
+    padding-left: 14px;
+    padding-right: 14px;
+  }
+  .panel, .card, .receipt-box {
+    padding: 16px 14px;
+  }
+  .notice {
+    padding: 12px 13px;
+    gap: 10px;
+    font-size: 0.87rem;
+  }
+  .notice ul {
+    padding-left: 16px !important;
+  }
+  .notice .nowrap,
+  .card .nowrap,
+  .panel .nowrap,
+  .receipt-box .nowrap {
+    white-space: normal;
+  }
+  #adminConfirmPreviewWrap {
+    padding: 14px 12px !important;
+  }
+  #adminConfirmPreviewBody .receipt-box,
+  #adminConfirmPreviewBody .panel {
+    padding: 14px 12px !important;
+  }
+  .line-float-wrap {
     right: 14px;
     bottom: 14px;
-    padding: 9px 14px 9px 10px;
+  }
+  .line-float-btn {
+    padding: 8px 14px 8px 10px;
   }
   .line-float-text small { display: none; }
 }
