@@ -3678,16 +3678,47 @@ window.PortalViews = (() => {
 
     const W = 1080;
     const H = 1480;
-    const SCALE = 1.5;
+    const SCALE = 2; // ใช้สเกลจำนวนเต็ม 2x คมชัดระดับ Retina และไม่เพี้ยนบน iOS Safari
     const canvas = document.createElement('canvas');
-    canvas.width = Math.round(W * SCALE);
-    canvas.height = Math.round(H * SCALE);
+    canvas.width = W * SCALE;
+    canvas.height = H * SCALE;
     const ctx = canvas.getContext('2d');
-    ctx.scale(SCALE, SCALE);
+    ctx.setTransform(SCALE, 0, 0, SCALE, 0, 0);
 
-    const FONT = '"Google Sans", "Noto Sans Thai", "Tahoma", sans-serif';
+    // วาง "Noto Sans Thai" เป็นฟอนต์แรกเพื่อให้ iOS WebKit วัดความกว้างอักษรไทย+ตัวเลขตรงกัน 100%
+    const FONT = '"Noto Sans Thai", "Google Sans", "Thonburi", "Tahoma", sans-serif';
     const fmtBaht = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     const fmtInt = (n) => Number(n || 0).toLocaleString('en-US');
+
+    // บังคับ textAlign = 'left' เสมอ แล้วคำนวณพิกัดจัดกึ่งกลาง/ชิดขวาเองด้วย measureText
+    // แก้บั๊ก iOS Safari ที่ textAlign='center'/'right' ทำข้อความภาษาไทยเคลื่อนออกขวา!
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+
+    const drawTextLeft = (text, x, y, maxW) => {
+      const str = String(text == null ? '' : text);
+      ctx.textAlign = 'left';
+      if (maxW) ctx.fillText(str, x, y, maxW);
+      else ctx.fillText(str, x, y);
+    };
+    const drawTextCenter = (text, cx, y, maxW) => {
+      const str = String(text == null ? '' : text);
+      ctx.textAlign = 'left';
+      const measured = ctx.measureText(str).width;
+      const w = maxW ? Math.min(measured, maxW) : measured;
+      if (maxW && measured > maxW) ctx.fillText(str, cx - w / 2, y, maxW);
+      else ctx.fillText(str, cx - w / 2, y);
+      return w;
+    };
+    const drawTextRight = (text, rx, y, maxW) => {
+      const str = String(text == null ? '' : text);
+      ctx.textAlign = 'left';
+      const measured = ctx.measureText(str).width;
+      const w = maxW ? Math.min(measured, maxW) : measured;
+      if (maxW && measured > maxW) ctx.fillText(str, rx - w, y, maxW);
+      else ctx.fillText(str, rx - w, y);
+      return w;
+    };
 
     const roundRectPath = (x, y, w, h, r) => {
       const rad = Math.min(r, w / 2, h / 2);
@@ -3718,7 +3749,7 @@ window.PortalViews = (() => {
     ctx.fillStyle = headGrad;
     ctx.fillRect(0, 0, W, 248);
 
-    // ลายแสงสีทองอ่อนมุมขวาบนและซ้ายล่าง
+    // ลายแสงสีทองอ่อนมุมขวาบน
     const glow1 = ctx.createRadialGradient(W - 80, 40, 10, W - 80, 40, 260);
     glow1.addColorStop(0, 'rgba(212, 175, 55, 0.22)');
     glow1.addColorStop(1, 'rgba(212, 175, 55, 0)');
@@ -3757,26 +3788,24 @@ window.PortalViews = (() => {
       });
     }
 
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
     ctx.font = `600 17px ${FONT}`;
     ctx.fillStyle = '#F5E6B3';
-    ctx.fillText('สำนักงานเลขาธิการคุรุสภา ร่วมกับ สำนักงานศึกษาธิการจังหวัดอุบลราชธานี และจังหวัดอุบลราชธานี', W / 2, 102);
+    drawTextCenter('สำนักงานเลขาธิการคุรุสภา ร่วมกับ สำนักงานศึกษาธิการจังหวัดอุบลราชธานี และจังหวัดอุบลราชธานี', W / 2, 102, W - 64);
 
     ctx.font = `700 32px ${FONT}`;
     ctx.fillStyle = '#FFFFFF';
-    ctx.fillText('รายงานสรุปยอดตอบรับและค่าจัดทำรางวัล', W / 2, 144);
+    drawTextCenter('รายงานสรุปยอดตอบรับและค่าจัดทำรางวัล', W / 2, 144, W - 64);
 
     ctx.font = `500 18px ${FONT}`;
     ctx.fillStyle = '#E8DEF9';
-    ctx.fillText('รางวัลบุคลากรดีเด่นของหน่วยงานทางการศึกษา ประจำปี 2569  •  งานวันครู ครั้งที่ 71 พ.ศ. 2570', W / 2, 178);
+    drawTextCenter('รางวัลบุคลากรดีเด่นของหน่วยงานทางการศึกษา ประจำปี 2569  •  งานวันครู ครั้งที่ 71 พ.ศ. 2570', W / 2, 178, W - 64);
 
     // แถบวัน-เวลาที่บันทึก (Timestamp Pill สีทองเด่นชัดเจน)
     ctx.font = `700 18px ${FONT}`;
-    const tsW = Math.min(620, Math.max(410, ctx.measureText(fullTimestamp).width + 52));
+    const tsW = Math.min(640, Math.max(410, ctx.measureText(fullTimestamp).width + 56));
     fillRoundRect((W - tsW) / 2, 200, tsW, 34, 17, '#FDE68A', '#D4AF37', 1.5);
     ctx.fillStyle = '#1E0945';
-    ctx.fillText(fullTimestamp, W / 2, 217);
+    drawTextCenter(fullTimestamp, W / 2, 217, tsW - 24);
 
     // 3. กล่อง KPI สรุปยอดบัญชีหลัก (Hero Grand Total + 2 กล่องย่อย)
     const heroGrad = ctx.createLinearGradient(44, 276, 544, 444);
@@ -3784,45 +3813,43 @@ window.PortalViews = (() => {
     heroGrad.addColorStop(1, '#441B91');
     fillRoundRect(44, 276, 500, 168, 16, heroGrad, '#D4AF37', 2.5);
 
-    ctx.textAlign = 'left';
     ctx.font = `600 18px ${FONT}`;
     ctx.fillStyle = '#F5E6B3';
-    ctx.fillText('ยอดบัญชีรับโอนค่าจัดทำรวมทั้งสิ้น', 72, 310);
+    drawTextLeft('ยอดบัญชีรับโอนค่าจัดทำรวมทั้งสิ้น', 72, 310, 444);
 
     ctx.font = `700 46px ${FONT}`;
     ctx.fillStyle = '#FDE047';
-    ctx.fillText(`${fmtBaht(grandTotal)} บาท`, 72, 366, 444);
+    drawTextLeft(`${fmtBaht(grandTotal)} บาท`, 72, 366, 444);
 
     fillRoundRect(72, 400, 444, 30, 8, 'rgba(255,255,255,0.12)', null);
     ctx.font = `600 16px ${FONT}`;
     ctx.fillStyle = '#DCFCE7';
-    ctx.fillText(`ผู้ตอบรับทั้งหมด ${fmtInt(list.length)} ราย   •   แนบสลิปชำระเงินแล้ว ${fmtInt(slipCount)} ราย`, 86, 415, 420);
+    drawTextLeft(`ผู้ตอบรับทั้งหมด ${fmtInt(list.length)} ราย   •   แนบสลิปชำระเงินแล้ว ${fmtInt(slipCount)} ราย`, 86, 415, 420);
 
     // กล่องขวาบน: ช่องทางการรับรางวัล
     fillRoundRect(564, 276, 472, 78, 14, '#FFFFFF', '#DDD3EF', 1.5);
     ctx.font = `600 15px ${FONT}`;
     ctx.fillStyle = '#5D5173';
-    ctx.fillText('แยกตามช่องทางการรับรางวัล', 588, 301);
+    drawTextLeft('แยกตามช่องทางการรับรางวัล', 588, 301, 430);
     ctx.font = `700 19px ${FONT}`;
     ctx.fillStyle = '#250C54';
-    ctx.fillText(`งานวันครูฯ ${fmtInt(selfCount)} ราย  •  ศธจ. ${fmtInt(officeCount)} ราย  •  ไปรษณีย์ ${fmtInt(postalCount)} ราย`, 588, 333, 430);
+    drawTextLeft(`งานวันครูฯ ${fmtInt(selfCount)} ราย  •  ศธจ. ${fmtInt(officeCount)} ราย  •  ไปรษณีย์ ${fmtInt(postalCount)} ราย`, 588, 333, 430);
 
     // กล่องขวาล่าง: ยอดจำนวนจัดทำส่งร้าน
     fillRoundRect(564, 366, 472, 78, 14, '#FFFFFF', '#DDD3EF', 1.5);
     ctx.font = `600 15px ${FONT}`;
     ctx.fillStyle = '#5D5173';
-    ctx.fillText('จำนวนรายการจัดทำรางวัลรวม (สำหรับสั่งร้าน)', 588, 391);
+    drawTextLeft('จำนวนรายการจัดทำรางวัลรวม (สำหรับสั่งร้าน)', 588, 391, 430);
     ctx.font = `700 19px ${FONT}`;
     ctx.fillStyle = '#065F46';
-    ctx.fillText(`เกียรติบัตร ${fmtInt(certCount)} ใบ  •  โล่ ${fmtInt(plaqueCount)} ชิ้น  •  โล่+กล่อง ${fmtInt(plaqueBoxCount)} ชิ้น`, 588, 423, 430);
+    drawTextLeft(`เกียรติบัตร ${fmtInt(certCount)} ใบ  •  โล่ ${fmtInt(plaqueCount)} ชิ้น  •  โล่+กล่อง ${fmtInt(plaqueBoxCount)} ชิ้น`, 588, 423, 430);
 
     // 4. ส่วนที่ 1: ตารางสรุปยอดบัญชีแยกรายการ (Accounting Statement)
     ctx.fillStyle = '#D4AF37';
     ctx.fillRect(44, 474, 6, 26);
-    ctx.textAlign = 'left';
     ctx.font = `700 22px ${FONT}`;
     ctx.fillStyle = '#250C54';
-    ctx.fillText('1. ตารางสรุปยอดบัญชีแยกตามรายการจัดทำและค่าจัดส่ง', 60, 488);
+    drawTextLeft('1. ตารางสรุปยอดบัญชีแยกตามรายการจัดทำและค่าจัดส่ง', 60, 488, 960);
 
     const t1Y = 514;
     fillRoundRect(44, t1Y, 992, 302, 14, '#FFFFFF', '#D9CEF0', 1.5);
@@ -3840,10 +3867,10 @@ window.PortalViews = (() => {
 
     ctx.font = `700 17px ${FONT}`;
     ctx.fillStyle = '#250C54';
-    ctx.textAlign = 'left';  ctx.fillText('รายการ', 68, t1Y + 23);
-    ctx.textAlign = 'right'; ctx.fillText('อัตรา (บาท)', 575, t1Y + 23);
-    ctx.textAlign = 'right'; ctx.fillText('จำนวน', 770, t1Y + 23);
-    ctx.textAlign = 'right'; ctx.fillText('จำนวนเงิน (บาท)', 1012, t1Y + 23);
+    drawTextLeft('รายการ', 68, t1Y + 23);
+    drawTextRight('อัตรา (บาท)', 575, t1Y + 23);
+    drawTextRight('จำนวน', 770, t1Y + 23);
+    drawTextRight('จำนวนเงิน (บาท)', 1012, t1Y + 23);
 
     const accRows = [
       { label: 'ค่าจัดทำเกียรติบัตร', rate: certFeeShow, qty: `${fmtInt(certCount)} ใบ`, amt: certSum },
@@ -3862,19 +3889,19 @@ window.PortalViews = (() => {
       const cyRow = ry + 24;
       ctx.font = `600 18px ${FONT}`;
       ctx.fillStyle = '#1F1435';
-      ctx.textAlign = 'left';  ctx.fillText(row.label, 68, cyRow);
+      drawTextLeft(row.label, 68, cyRow, 410);
 
       ctx.font = `500 18px ${FONT}`;
       ctx.fillStyle = '#5D5173';
-      ctx.textAlign = 'right'; ctx.fillText(fmtInt(row.rate), 575, cyRow);
+      drawTextRight(fmtInt(row.rate), 575, cyRow);
 
       ctx.font = `600 18px ${FONT}`;
       ctx.fillStyle = row.amt > 0 ? '#250C54' : '#8C81A0';
-      ctx.textAlign = 'right'; ctx.fillText(row.qty, 770, cyRow);
+      drawTextRight(row.qty, 770, cyRow);
 
       ctx.font = `700 19px ${FONT}`;
       ctx.fillStyle = row.amt > 0 ? '#1F1435' : '#8C81A0';
-      ctx.textAlign = 'right'; ctx.fillText(fmtBaht(row.amt), 1012, cyRow);
+      drawTextRight(fmtBaht(row.amt), 1012, cyRow);
     });
 
     // แถวรวมยอดบัญชี (Double-underline แบบงบบัญชี!)
@@ -3885,23 +3912,20 @@ window.PortalViews = (() => {
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(44, t1TotY); ctx.lineTo(1036, t1TotY); ctx.stroke();
 
-    ctx.textAlign = 'left';
     ctx.font = `700 20px ${FONT}`;
     ctx.fillStyle = '#250C54';
-    ctx.fillText('รวมยอดบัญชีรับโอนทั้งสิ้น', 68, t1TotY + 32);
+    drawTextLeft('รวมยอดบัญชีรับโอนทั้งสิ้น', 68, t1TotY + 32);
 
-    ctx.textAlign = 'right';
     ctx.font = `700 18px ${FONT}`;
     ctx.fillStyle = '#5D5173';
-    ctx.fillText(`${fmtInt(list.length)} ราย`, 770, t1TotY + 32);
+    drawTextRight(`${fmtInt(list.length)} ราย`, 770, t1TotY + 32);
 
     ctx.font = `700 26px ${FONT}`;
     ctx.fillStyle = '#250C54';
     const totStr = `${fmtBaht(grandTotal)} บาท`;
-    ctx.fillText(totStr, 1012, t1TotY + 29);
+    const totW = drawTextRight(totStr, 1012, t1TotY + 29, 230);
 
     // เส้นขีดคู่ใต้ยอดรวม (มาตรฐานทางบัญชี)
-    const totW = ctx.measureText(totStr).width;
     ctx.strokeStyle = '#250C54';
     ctx.lineWidth = 1.6;
     ctx.beginPath();
@@ -3918,10 +3942,9 @@ window.PortalViews = (() => {
     // 5. ส่วนที่ 2: ตารางสรุปแยกตามประเภทรางวัลทั้ง 5 ประเภท (ชื่อเต็มตามประกาศฯ)
     ctx.fillStyle = '#D4AF37';
     ctx.fillRect(44, 846, 6, 26);
-    ctx.textAlign = 'left';
     ctx.font = `700 22px ${FONT}`;
     ctx.fillStyle = '#250C54';
-    ctx.fillText('2. สรุปยอดตอบรับและยอดเงินแยกตามประเภทรางวัล (ครบทั้ง 5 รางวัล)', 60, 860);
+    drawTextLeft('2. สรุปยอดตอบรับและยอดเงินแยกตามประเภทรางวัล (ครบทั้ง 5 รางวัล)', 60, 860, 960);
 
     const t2Y = 886;
     const t2H = 382;
@@ -3939,11 +3962,11 @@ window.PortalViews = (() => {
 
     ctx.font = `700 17px ${FONT}`;
     ctx.fillStyle = '#250C54';
-    ctx.textAlign = 'left';  ctx.fillText('ประเภทรางวัล', 68, t2Y + 23);
-    ctx.textAlign = 'right'; ctx.fillText('ตอบรับ', 560, t2Y + 23);
-    ctx.textAlign = 'right'; ctx.fillText('เกียรติบัตร', 690, t2Y + 23);
-    ctx.textAlign = 'right'; ctx.fillText('โล่ / โล่+กล่อง', 845, t2Y + 23);
-    ctx.textAlign = 'right'; ctx.fillText('ยอดเงิน (บาท)', 1012, t2Y + 23);
+    drawTextLeft('ประเภทรางวัล', 68, t2Y + 23);
+    drawTextRight('ตอบรับ', 560, t2Y + 23);
+    drawTextRight('เกียรติบัตร', 690, t2Y + 23);
+    drawTextRight('โล่ / โล่+กล่อง', 845, t2Y + 23);
+    drawTextRight('ยอดเงิน (บาท)', 1012, t2Y + 23);
 
     D.AWARDS.forEach((aw, idx) => {
       const row = byAward[aw.code];
@@ -3955,23 +3978,21 @@ window.PortalViews = (() => {
 
       const cyRow = ry + 27;
       const active = row.count > 0;
-      ctx.textAlign = 'left';
       ctx.font = `${active ? '700' : '500'} 18px ${FONT}`;
       ctx.fillStyle = active ? '#250C54' : '#7C7290';
-      ctx.fillText(row.name, 68, cyRow);
+      drawTextLeft(row.name, 68, cyRow, 410);
 
-      ctx.textAlign = 'right';
       ctx.font = `${active ? '700' : '500'} 18px ${FONT}`;
       ctx.fillStyle = active ? '#065F46' : '#958BA8';
-      ctx.fillText(`${fmtInt(row.count)} ราย`, 560, cyRow);
+      drawTextRight(`${fmtInt(row.count)} ราย`, 560, cyRow);
 
       ctx.fillStyle = active ? '#1F1435' : '#958BA8';
-      ctx.fillText(`${fmtInt(row.cert)} ใบ`, 690, cyRow);
-      ctx.fillText(`${fmtInt(row.plaque)} / ${fmtInt(row.plaqueBox)}`, 845, cyRow);
+      drawTextRight(`${fmtInt(row.cert)} ใบ`, 690, cyRow);
+      drawTextRight(`${fmtInt(row.plaque)} / ${fmtInt(row.plaqueBox)}`, 845, cyRow);
 
       ctx.font = `${active ? '700' : '500'} 19px ${FONT}`;
       ctx.fillStyle = active ? '#250C54' : '#958BA8';
-      ctx.fillText(fmtBaht(row.total), 1012, cyRow);
+      drawTextRight(fmtBaht(row.total), 1012, cyRow);
     });
 
     // แถวรวมท้ายตาราง 2
@@ -3982,19 +4003,17 @@ window.PortalViews = (() => {
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(44, t2TotY); ctx.lineTo(1036, t2TotY); ctx.stroke();
 
-    ctx.textAlign = 'left';
     ctx.font = `700 19px ${FONT}`;
     ctx.fillStyle = '#250C54';
-    ctx.fillText('รวมทั้งสิ้น 5 ประเภทรางวัล', 68, t2TotY + 33);
+    drawTextLeft('รวมทั้งสิ้น 5 ประเภทรางวัล', 68, t2TotY + 33);
 
-    ctx.textAlign = 'right';
     ctx.font = `700 18px ${FONT}`;
     ctx.fillStyle = '#250C54';
-    ctx.fillText(`${fmtInt(list.length)} ราย`, 560, t2TotY + 33);
-    ctx.fillText(`${fmtInt(certCount)} ใบ`, 690, t2TotY + 33);
-    ctx.fillText(`${fmtInt(plaqueCount)} / ${fmtInt(plaqueBoxCount)}`, 845, t2TotY + 33);
+    drawTextRight(`${fmtInt(list.length)} ราย`, 560, t2TotY + 33);
+    drawTextRight(`${fmtInt(certCount)} ใบ`, 690, t2TotY + 33);
+    drawTextRight(`${fmtInt(plaqueCount)} / ${fmtInt(plaqueBoxCount)}`, 845, t2TotY + 33);
     ctx.font = `700 22px ${FONT}`;
-    ctx.fillText(fmtBaht(grandTotal), 1012, t2TotY + 33);
+    drawTextRight(fmtBaht(grandTotal), 1012, t2TotY + 33);
 
     ctx.restore();
     fillRoundRect(44, t2Y, 992, t2H, 14, null, '#D4C7EC', 1.5);
@@ -4002,27 +4021,25 @@ window.PortalViews = (() => {
     // 6. กล่องข้อมูลบัญชีรับโอนและหน่วยงานผู้จัดทำด้านล่าง
     fillRoundRect(44, 1296, 992, 136, 14, '#FFFFFF', '#DDD3EF', 1.5);
 
-    ctx.textAlign = 'left';
     ctx.font = `700 17px ${FONT}`;
     ctx.fillStyle = '#250C54';
-    ctx.fillText('บัญชีรับโอนค่าจัดทำรางวัล: นางสาว ตรงกมล บุตรโท  (พร้อมเพย์ xxx-xxx-6354  •  บัญชี 0200xxxx9757)', 68, 1330);
+    drawTextLeft('บัญชีรับโอนค่าจัดทำรางวัล: นางสาว ตรงกมล บุตรโท  (พร้อมเพย์ xxx-xxx-6354  •  บัญชี 0200xxxx9757)', 68, 1330, 940);
 
     ctx.font = `500 16px ${FONT}`;
     ctx.fillStyle = '#4A3E63';
-    ctx.fillText('จัดทำโดย: กลุ่มบริหารงานบุคคล สำนักงานศึกษาธิการจังหวัดอุบลราชธานี  •  โทร. 045-959-660 ต่อ 105', 68, 1366);
+    drawTextLeft('จัดทำโดย: กลุ่มบริหารงานบุคคล สำนักงานศึกษาธิการจังหวัดอุบลราชธานี  •  โทร. 045-959-660 ต่อ 105', 68, 1366, 720);
 
     ctx.fillStyle = '#6B5E82';
-    ctx.fillText('กำหนดพิธีมอบรางวัล: วันเสาร์ที่ 16 มกราคม 2570 ณ โรงแรมสุนีย์แกรนด์ จังหวัดอุบลราชธานี', 68, 1400);
+    drawTextLeft('กำหนดพิธีมอบรางวัล: วันเสาร์ที่ 16 มกราคม 2570 ณ โรงแรมสุนีย์แกรนด์ จังหวัดอุบลราชธานี', 68, 1400, 720);
 
     // ป้ายประทับเวลาด้านขวาล่าง
     fillRoundRect(806, 1356, 206, 56, 10, '#ECFDF3', '#86EFAC', 1.2);
-    ctx.textAlign = 'center';
     ctx.font = `700 14px ${FONT}`;
     ctx.fillStyle = '#065F46';
-    ctx.fillText('สรุปยอดอัตโนมัติจากระบบฯ', 909, 1375);
+    drawTextCenter('สรุปยอดอัตโนมัติจากระบบฯ', 909, 1375, 190);
     ctx.font = `600 14px ${FONT}`;
     ctx.fillStyle = '#047857';
-    ctx.fillText(shortTimestamp, 909, 1396);
+    drawTextCenter(shortTimestamp, 909, 1396, 190);
 
     // แถบม่วงปิดท้ายล่างสุด
     ctx.fillStyle = '#250C54';
@@ -4052,8 +4069,9 @@ window.PortalViews = (() => {
         <button type="button" class="modal-close" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
       </div>
       <div class="modal-body" style="background:#F3F0F8; text-align:center;">
-        <div style="font-size:0.86rem; color:var(--ink-secondary); margin-bottom:10px;">
-          <strong>${esc(res.fullTimestamp)}</strong> • กดปุ่ม <strong>บันทึกเป็นรูปภาพ (.png)</strong> หรือ <strong>คัดลอกรูปภาพ</strong> เพื่อวาง (Ctrl+V) ส่งใน LINE ได้ทันที
+        <div style="font-size:0.84rem; color:var(--ink-secondary); margin-bottom:10px; line-height:1.55;">
+          <strong>${esc(res.fullTimestamp)}</strong><br>
+          บนคอมพิวเตอร์กด <strong>บันทึกเป็นรูปภาพ</strong> หรือ <strong>คัดลอกรูปภาพ (Ctrl+V ส่ง LINE)</strong> • บนมือถือแตะค้างที่รูปภาพเพื่อ <strong>“บันทึกลงรูปภาพ”</strong> ได้ทันที
         </div>
         <div style="max-height:62vh; overflow:auto; border-radius:12px; border:1px solid var(--border-strong); background:#FFFFFF; padding:8px;">
           <img id="accountingSummaryImgPreview" src="${res.dataUrl}" alt="ภาพสรุปยอดตอบรับและบัญชีรับโอน" style="width:100%; max-width:560px; height:auto; display:block; margin:0 auto; border-radius:8px; box-shadow:0 4px 18px rgba(37,12,84,0.12);">
