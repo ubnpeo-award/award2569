@@ -46,10 +46,12 @@ window.ApiClient = (() => {
     const bodyObj = Object.assign({ action }, payload);
     if (token && !bodyObj.token) bodyObj.token = token;
 
+    const slowActions = ['createApplication', 'finalizeApplication', 'uploadDocument', 'uploadSupplementDocument', 'finalizeSupplementUpload', 'uploadConfirmationSlip', 'bulkSaveEvaluations'];
+    const maxRetries = action === 'createApplication' ? 1 : retries;
     let lastErr = null;
-    for (let attempt = 0; attempt <= retries; attempt++) {
+    for (let attempt = 0; attempt <= maxRetries; attempt++) {
       const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const timeoutMs = (action === 'uploadDocument' || action === 'uploadSupplementDocument' || action === 'uploadConfirmationSlip' || action === 'bulkSaveEvaluations') ? 45000 : 15000;
+      const timeoutMs = slowActions.includes(action) ? 65000 : 20000;
       const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
       try {
         let res;
@@ -567,13 +569,14 @@ window.ApiClient = (() => {
           photoUrl: found.photoUrl || '', createdAt: found.createdAt,
           status: publicStatus,
           staffNote: (found.status === 'ขอเอกสารเพิ่มเติม' || found.status === 'ไม่ผ่านคุณสมบัติ') ? found.staffNote : '',
+          hasPhoto: !!found.photoFileId,
           hasInfographic: !!found.infographicFileId,
           hasKp7: !!found.kp7FileId,
           hasEvidence: !!found.evidenceFileId,
           hasCertForm: !!found.certFormFileId,
           hasExtra: !!found.extraFileId,
           awardAnnex: window.AWARD_DATA.getAwardByCode(found.awardCode).annex,
-          canUploadSupplement: found.status === 'ขอเอกสารเพิ่มเติม' && !window.Utils.isApplicationDeadlinePassed(),
+          canUploadSupplement: (found.status === 'ขอเอกสารเพิ่มเติม' || found.status === 'กำลังอัปโหลดเอกสาร') && !window.Utils.isApplicationDeadlinePassed(),
           deadlinePassed: window.Utils.isApplicationDeadlinePassed(),
           lastApplicantNotifAt: found.lastApplicantNotifAt || '',
           staffChecklistJson: found.staffChecklistJson || '',
@@ -799,7 +802,7 @@ window.ApiClient = (() => {
       const cid = String(data.citizenId || '').replace(/\D/g, '');
       const app = db.applications.find(a => a.appCode === code && a.citizenId === cid);
       if (!app) return { ok: false, error: 'ไม่พบใบสมัครหรือเลขประจำตัวประชาชน 13 หลักไม่ตรงกัน' };
-      if (app.status !== 'ขอเอกสารเพิ่มเติม') return { ok: false, error: 'ใบสมัครนี้ไม่ได้อยู่ในสถานะขอเอกสารเพิ่มเติม' };
+      if (app.status !== 'ขอเอกสารเพิ่มเติม' && app.status !== 'กำลังอัปโหลดเอกสาร') return { ok: false, error: 'ใบสมัครนี้ไม่ได้อยู่ในสถานะที่รออัปโหลดเอกสารเพิ่มเติม' };
       const map = {
         photo: ['photoFileId', 'photoUrl'],
         kp7: ['kp7FileId', 'kp7Url'],
@@ -1078,6 +1081,69 @@ window.ApiClient = (() => {
         saveDb(db);
       }
       return { ok: true, appCode: code };
+    }
+
+    if (action === 'staffEditApplication') {
+      if (!['admin', 'staff', 'staff_committee'].includes(user.role)) return { ok: false, error: 'ไม่มีสิทธิ์แก้ไขข้อมูลผู้สมัคร' };
+      const code = String(data.appCode || '').trim().toUpperCase();
+      const reason = String(data.editReason || '').trim();
+      if (!reason) return { ok: false, error: 'กรุณาระบุเหตุผลการแก้ไขข้อมูล' };
+      const app = db.applications.find(a => a.appCode === code);
+      if (!app) return { ok: false, error: 'ไม่พบใบสมัคร ' + code };
+
+      const prefix = String(data.prefix || '').trim();
+      const firstName = String(data.firstName || '').trim();
+      const lastName = String(data.lastName || '').trim();
+      if (!prefix || !firstName || !lastName) return { ok: false, error: 'กรุณากรอกคำนำหน้า ชื่อ และนามสกุลให้ครบถ้วน' };
+
+      const cid = String(data.citizenId || '').replace(/\D/g, '');
+      if (cid && !window.Utils.isValidThaiId(cid)) return { ok: false, error: 'เลขประจำตัวประชาชน 13 หลักไม่ถูกต้อง' };
+      if (cid && cid !== String(app.citizenId || '').replace(/\D/g, '') && db.settings.allowDuplicateAcrossAwards !== 'TRUE') {
+        const dup = db.applications.find(a => a.status !== 'ยกเลิก' && a.appCode !== code && String(a.citizenId || '').replace(/\D/g, '') === cid);
+        if (dup) return { ok: false, error: `เลขประจำตัวประชาชนนี้ซ้ำกับใบสมัครรหัส ${dup.appCode} (${dup.fullName})` };
+      }
+
+      const oldName = app.fullName;
+      app.prefix = prefix;
+      app.firstName = firstName;
+      app.lastName = lastName;
+      app.fullName = `${prefix}${firstName} ${lastName}`.trim();
+      if (cid) app.citizenId = cid;
+      app.phone = String(data.phone || '').replace(/\D/g, '');
+      app.email = String(data.email || '').trim();
+      app.agency = String(data.agency || app.agency || '').trim();
+      app.schoolOrOrg = String(data.schoolOrOrg || app.schoolOrOrg || '').trim();
+      app.personnelType = String(data.personnelType !== undefined ? data.personnelType : (app.personnelType || '')).trim();
+      app.subCategory = String(data.subCategory !== undefined ? data.subCategory : (app.subCategory || '')).trim();
+      app.position = String(data.position || app.position || '').trim();
+      app.academicRank = String(data.academicRank !== undefined ? data.academicRank : (app.academicRank || '')).trim();
+      app.nomineeStatus = String(data.nomineeStatus || app.nomineeStatus || 'ปฏิบัติหน้าที่อยู่').trim();
+      app.startDate = String(data.startDate !== undefined ? data.startDate : (app.startDate || '')).trim();
+      app.positionStartDate = String(data.positionStartDate !== undefined ? data.positionStartDate : (app.positionStartDate || '')).trim();
+      app.summaryHighlight = String(data.summaryHighlight !== undefined ? data.summaryHighlight : (app.summaryHighlight || '')).trim();
+      if (app.awardCode === 'PC') {
+        if (data.nominatorName !== undefined) app.nominatorName = String(data.nominatorName || '').trim();
+        if (data.nominatorOrg !== undefined) app.nominatorOrg = String(data.nominatorOrg || '').trim();
+        if (data.nominatorPosition !== undefined) app.nominatorPosition = String(data.nominatorPosition || '').trim();
+        if (data.nominatorPhone !== undefined) app.nominatorPhone = String(data.nominatorPhone || '').replace(/\D/g, '');
+      }
+      if (app.awardCode === 'JR') {
+        if (data.supervisorName !== undefined) app.supervisorName = String(data.supervisorName || '').trim();
+        if (data.supervisorPosition !== undefined) app.supervisorPosition = String(data.supervisorPosition || '').trim();
+        if (data.supervisorPhone !== undefined) app.supervisorPhone = String(data.supervisorPhone || '').replace(/\D/g, '');
+      }
+      if (app.startDate) {
+        const dur = window.Utils.calcServiceDuration(app.startDate, db.settings.applicationDeadline || '2026-12-25');
+        if (!dur || dur.invalid) return { ok: false, error: dur ? dur.message : 'วันที่บรรจุไม่ถูกต้อง' };
+        app.serviceYears = dur.years;
+        app.serviceMonths = dur.months;
+        app.serviceDays = dur.days;
+        app.serviceText = dur.text;
+      }
+      app.updatedAt = nowStr();
+      addLog(db, user.username, user.role, 'EDIT_APPLICATION', code, `เหตุผล: ${reason} | ${oldName} -> ${app.fullName}`);
+      saveDb(db);
+      return { ok: true, application: Object.assign({}, app) };
     }
 
     if (action === 'staffReviewApplication') {

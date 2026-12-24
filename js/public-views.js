@@ -994,28 +994,34 @@ window.PublicViews = (() => {
 
         const ex = res.existingApp;
         const isNeedsSupp = ex && ex.status === 'ขอเอกสารเพิ่มเติม';
+        const isStuckUpload = ex && ex.status === 'กำลังอัปโหลดเอกสาร';
+        const canContinueUpload = isNeedsSupp || isStuckUpload;
         const existingActionHtml = ex ? `
           <div style="padding-left:32px; margin-top:4px;">
-            ${isNeedsSupp ? `
+            ${isStuckUpload ? `
+              <div style="font-size:0.9rem; font-weight:700; color:var(--purple-950); margin-bottom:6px;">
+                ข้อมูลใบสมัครเดิมของท่าน (${esc(ex.appCode)}) บันทึกไว้แล้ว แต่การอัปโหลดเอกสารก่อนหน้าสะดุดค้างอยู่ — ท่านไม่ต้องกรอกใหม่ กดปุ่มสีทองด้านล่างเพื่ออัปโหลดเอกสารต่อให้ครบถ้วนได้ทันที:
+              </div>
+            ` : (isNeedsSupp ? `
               <div style="font-size:0.9rem; font-weight:700; color:var(--purple-950); margin-bottom:6px;">
                 ใบสมัครเดิมของท่าน (${esc(ex.appCode)}) อยู่ในสถานะ “เจ้าหน้าที่ขอเอกสารเพิ่มเติม” — ท่านสามารถอัปโหลดเอกสารที่ขาดเพิ่มได้ทันทีโดยไม่ต้องยื่นใบสมัครใหม่:
               </div>
               ${ex.staffNote ? `<div style="font-size:0.85rem; color:var(--ink-secondary); margin-bottom:8px;">หมายเหตุเจ้าหน้าที่: ${esc(ex.staffNote)}</div>` : ''}
             ` : `
               <div style="font-size:0.86rem; font-weight:700; margin-bottom:6px;">หากเจ้าหน้าที่แจ้งขอเอกสารเพิ่มเติม หรือต้องการติดตามสถานะใบสมัครเดิม (${esc(ex.appCode)}):</div>
-            `}
-            <button type="button" class="btn ${isNeedsSupp ? 'btn-gold' : 'btn-primary'} btn-sm" id="btnGoSupplementFromScreen">
-              ${U.icon('upload', 15)} ${isNeedsSupp ? `คลิกที่นี่เพื่ออัปโหลดเอกสารเพิ่มเติม (${esc(ex.appCode)})` : `ตรวจสอบสถานะ / ส่งเอกสารเพิ่มเติม (${esc(ex.appCode)})`}
+            `)}
+            <button type="button" class="btn ${canContinueUpload ? 'btn-gold' : 'btn-primary'} btn-sm" id="btnGoSupplementFromScreen">
+              ${U.icon('upload', 15)} ${isStuckUpload ? `คลิกที่นี่เพื่ออัปโหลดเอกสารต่อให้ครบ (${esc(ex.appCode)})` : (isNeedsSupp ? `คลิกที่นี่เพื่ออัปโหลดเอกสารเพิ่มเติม (${esc(ex.appCode)})` : `ตรวจสอบสถานะ / ส่งเอกสารเพิ่มเติม (${esc(ex.appCode)})`)}
             </button>
           </div>
         ` : '';
 
         host.innerHTML = `
-          <div class="notice ${isNeedsSupp ? 'gold' : 'err'}" style="flex-direction:column; gap:10px;">
+          <div class="notice ${canContinueUpload ? 'gold' : 'err'}" style="flex-direction:column; gap:10px;">
             <div style="display:flex; gap:10px; align-items:flex-start;">
               ${U.icon('alertCircle', 22)}
               <div>
-                <strong>${isNeedsSupp ? `พบใบสมัครเดิมรหัส ${esc(ex.appCode)} (สถานะ: ขอเอกสารเพิ่มเติม)` : `ไม่ผ่านการคัดกรองคุณสมบัติสำหรับ ${esc(award.name)}`}</strong>
+                <strong>${isStuckUpload ? `พบใบสมัครเดิมรหัส ${esc(ex.appCode)} (สถานะ: กำลังอัปโหลดเอกสารค้างอยู่)` : (isNeedsSupp ? `พบใบสมัครเดิมรหัส ${esc(ex.appCode)} (สถานะ: ขอเอกสารเพิ่มเติม)` : `ไม่ผ่านการคัดกรองคุณสมบัติสำหรับ ${esc(award.name)}`)}</strong>
                 <ul style="margin:6px 0 0; padding-left:18px;">
                   ${(res.reasons || []).map(r => `<li>${esc(r)}</li>`).join('')}
                 </ul>
@@ -2076,22 +2082,24 @@ window.PublicViews = (() => {
       const meta = D.STATUS_META[app.status] || { cls: 'badge-muted', label: app.status };
       const annex = Number(app.awardAnnex || D.getAwardByCode(app.awardCode).annex || 1);
 
-      // ช่องอัปโหลดเพิ่มเติมตามแนบท้ายประกาศ (รองรับครบทุกไฟล์รวมรูปถ่ายและ ก.พ.7)
-      const canSupp = app.status === 'ขอเอกสารเพิ่มเติม' && !U.isApplicationDeadlinePassed() && app.canUploadSupplement !== false;
+      // ช่องอัปโหลดเพิ่มเติม/อัปโหลดต่อกรณีค้างตามแนบท้ายประกาศ (รองรับทั้ง "ขอเอกสารเพิ่มเติม" และ "กำลังอัปโหลดเอกสาร")
+      const isIncompleteUpload = app.status === 'กำลังอัปโหลดเอกสาร';
+      const isUploadableStatus = app.status === 'ขอเอกสารเพิ่มเติม' || isIncompleteUpload;
+      const canSupp = isUploadableStatus && !U.isApplicationDeadlinePassed() && app.canUploadSupplement !== false;
       const suppSlots = annex === 1
         ? [
+            { key: 'photo', label: 'รูปถ่ายหน้าตรงผู้สมัคร (JPG/PNG)', accept: '.jpg,.jpeg,.png', highlight: isIncompleteUpload && !app.hasPhoto },
+            { key: 'infographic', label: 'อินโฟกราฟิก (Infographic) 1 หน้า', accept: '.jpg,.jpeg,.png,.pdf', highlight: isIncompleteUpload && !app.hasInfographic },
             { key: 'kp7', label: 'สำเนา ก.พ.7 / ทะเบียนประวัติ / สมุดประจำตัวครู / สัญญาจ้าง หรือหนังสือรับรองการทำงาน (ข้อ 6.1 (1))', accept: '.pdf,.jpg,.jpeg,.png', highlight: !app.hasKp7 },
-            { key: 'evidence', label: 'เอกสารหลักฐานผลงานเพิ่มเติม/ฉบับรวมใหม่ (PDF 1 ไฟล์ — ข้อ 6.1 (2)–(4))', accept: '.pdf' },
-            { key: 'infographic', label: 'อินโฟกราฟิก (Infographic) 1 หน้า (กรณีแก้ไขใหม่)', accept: '.jpg,.jpeg,.png,.pdf' },
-            { key: 'photo', label: 'รูปถ่ายหน้าตรงผู้สมัคร (กรณีแก้ไข/เปลี่ยนรูปใหม่ — JPG/PNG)', accept: '.jpg,.jpeg,.png' },
-            { key: 'extra', label: 'เอกสารแนบเพิ่มเติมอื่นๆ (PDF / JPG / PNG)', accept: '.pdf,.jpg,.jpeg,.png' }
+            { key: 'evidence', label: 'เอกสารหลักฐานผลงานเพิ่มเติม/ฉบับรวมใหม่ (PDF 1 ไฟล์ — ข้อ 6.1 (2)–(4))', accept: '.pdf', highlight: isIncompleteUpload && !app.hasEvidence },
+            { key: 'extra', label: 'เอกสารแนบเพิ่มเติมอื่นๆ (PDF / JPG / PNG — ถ้ามี)', accept: '.pdf,.jpg,.jpeg,.png' }
           ]
         : [
+            { key: 'photo', label: 'รูปถ่ายหน้าตรงผู้สมัคร (JPG/PNG)', accept: '.jpg,.jpeg,.png', highlight: isIncompleteUpload && !app.hasPhoto },
+            { key: 'infographic', label: 'อินโฟกราฟิก (Infographic) 1 หน้า', accept: '.jpg,.jpeg,.png,.pdf', highlight: isIncompleteUpload && !app.hasInfographic },
             { key: 'certForm', label: annex === 3 ? 'หนังสือรับรองความประพฤติและการปลอดอบายมุข ลงนามผู้บังคับบัญชา (หน้า 13)' : 'แบบรับรองการเสนอชื่อ พร้อมสำเนาบัตร ปชช. ผู้เสนอชื่อ / สำเนารายงานการประชุม (หน้า 14)', accept: '.pdf,.jpg,.jpeg,.png', highlight: !app.hasCertForm },
-            { key: 'evidence', label: 'เอกสารหลักฐานหรือร่องรอยการปฏิบัติงานเพิ่มเติม (PDF 1 ไฟล์)', accept: '.pdf' },
-            { key: 'infographic', label: 'อินโฟกราฟิก (Infographic) 1 หน้า (กรณีแก้ไขใหม่)', accept: '.jpg,.jpeg,.png,.pdf' },
-            { key: 'photo', label: 'รูปถ่ายหน้าตรงผู้สมัคร (กรณีแก้ไข/เปลี่ยนรูปใหม่ — JPG/PNG)', accept: '.jpg,.jpeg,.png' },
-            { key: 'extra', label: 'เอกสารแนบเพิ่มเติมอื่นๆ (PDF / JPG / PNG)', accept: '.pdf,.jpg,.jpeg,.png' }
+            { key: 'evidence', label: 'เอกสารหลักฐานหรือร่องรอยการปฏิบัติงานเพิ่มเติม (PDF 1 ไฟล์)', accept: '.pdf', highlight: isIncompleteUpload && !app.hasEvidence },
+            { key: 'extra', label: 'เอกสารแนบเพิ่มเติมอื่นๆ (PDF / JPG / PNG — ถ้ามี)', accept: '.pdf,.jpg,.jpeg,.png' }
           ];
 
       resArea.innerHTML = `
@@ -2113,10 +2121,11 @@ window.PublicViews = (() => {
                 <tr><th>หน่วยงานต้นสังกัด</th><td>${esc(app.agency)}</td></tr>
                 <tr><th>อายุงาน (ถึง 25 ธ.ค. 2569)</th><td class="tabular">${esc(app.serviceText || '-')}</td></tr>
                 <tr><th>เอกสารแนบใน Google Drive</th><td style="display:flex; gap:6px; flex-wrap:wrap;">
-                  ${app.hasInfographic ? '<span class="badge badge-green">Infographic 1 หน้า ✓</span>' : '<span class="badge badge-muted">ยังไม่พบ Infographic</span>'}
+                  ${app.hasPhoto ? '<span class="badge badge-green">รูปถ่ายหน้าตรง ✓</span>' : (isIncompleteUpload ? '<span class="badge badge-red">ยังไม่พบรูปถ่าย</span>' : '')}
+                  ${app.hasInfographic ? '<span class="badge badge-green">Infographic 1 หน้า ✓</span>' : '<span class="badge badge-red">ยังไม่พบ Infographic</span>'}
                   ${annex === 1 ? (app.hasKp7 ? '<span class="badge badge-green">สำเนา ก.พ.7 / รับรองการทำงาน ✓</span>' : '<span class="badge badge-red">ยังไม่พบ ก.พ.7 แยกช่อง</span>') : ''}
-                  ${app.hasEvidence ? '<span class="badge badge-green">ไฟล์หลักฐาน PDF ✓</span>' : ''}
-                  ${app.hasCertForm ? '<span class="badge badge-green">แบบฟอร์มรับรอง ✓</span>' : ''}
+                  ${app.hasEvidence ? '<span class="badge badge-green">ไฟล์หลักฐาน PDF ✓</span>' : (isIncompleteUpload ? '<span class="badge badge-red">ยังไม่พบไฟล์หลักฐาน PDF</span>' : '')}
+                  ${annex !== 1 ? (app.hasCertForm ? '<span class="badge badge-green">แบบฟอร์มรับรอง ✓</span>' : '<span class="badge badge-red">ยังไม่พบแบบฟอร์มรับรอง</span>') : (app.hasCertForm ? '<span class="badge badge-green">แบบฟอร์มรับรอง ✓</span>' : '')}
                   ${app.hasExtra ? '<span class="badge badge-green">เอกสารเพิ่มเติม ✓</span>' : ''}
                 </td></tr>
                 <tr><th>วันที่ยื่นใบสมัคร</th><td class="tabular">${U.formatThaiDateTime(app.createdAt)}</td></tr>
@@ -2131,17 +2140,19 @@ window.PublicViews = (() => {
             </div>
           ` : ''}
 
-          ${app.status === 'ขอเอกสารเพิ่มเติม' ? (
+          ${isUploadableStatus ? (
             canSupp ? `
               <div class="supplement-upload-card">
                 <div class="panel-head" style="margin-bottom:12px;">
                   <h3 style="margin:0; color:var(--purple-950); display:flex; align-items:center; gap:8px;">
-                    ${U.icon('upload', 18)} อัปโหลดเอกสารเพิ่มเติมส่งเจ้าหน้าที่ตรวจสอบอีกครั้ง
+                    ${U.icon('upload', 18)} ${isIncompleteUpload ? 'อัปโหลดเอกสารให้ครบถ้วนเพื่อส่งใบสมัคร (ไม่ต้องกรอกใหม่)' : 'อัปโหลดเอกสารเพิ่มเติมส่งเจ้าหน้าที่ตรวจสอบอีกครั้ง'}
                   </h3>
                   <span class="badge badge-amber">ส่งได้ถึง 25 ธ.ค. 2569 เวลา 23.59 น.</span>
                 </div>
                 <p style="margin:0 0 14px; font-size:0.88rem; color:var(--ink-secondary);">
-                  กรุณายืนยัน <strong>เลขประจำตัวประชาชน 13 หลัก</strong> ของผู้สมัคร แล้วเลือกไฟล์เอกสารที่ขาดอย่างน้อย 1 รายการ (ระบบจะบันทึกเข้าโฟลเดอร์ Google Drive เดิมของรหัส <strong>${esc(app.appCode)}</strong> และแจ้งเตือนเจ้าหน้าที่ทาง Telegram ทันที)
+                  ${isIncompleteUpload
+                    ? `ข้อมูลใบสมัครของท่านบันทึกไว้เรียบร้อยแล้วที่รหัส <strong>${esc(app.appCode)}</strong> แต่การอัปโหลดเอกสารก่อนหน้าสะดุดไม่ครบถ้วน กรุณายืนยัน <strong>เลขประจำตัวประชาชน 13 หลัก</strong> แล้วเลือกแนบไฟล์ที่ยังขาดด้านล่างให้ครบ เมื่อกดยืนยันระบบจะเปลี่ยนสถานะเป็น <strong>“รอเจ้าหน้าที่ตรวจสอบ”</strong> ทันที`
+                    : `กรุณายืนยัน <strong>เลขประจำตัวประชาชน 13 หลัก</strong> ของผู้สมัคร แล้วเลือกไฟล์เอกสารที่ขาดอย่างน้อย 1 รายการ (ระบบจะบันทึกเข้าโฟลเดอร์ Google Drive เดิมของรหัส <strong>${esc(app.appCode)}</strong> และแจ้งเตือนเจ้าหน้าที่ทาง Telegram ทันที)`}
                 </p>
                 <form id="supplementUploadForm">
                   <div class="form-grid" style="margin-bottom:14px;">

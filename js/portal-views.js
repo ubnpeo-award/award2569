@@ -817,7 +817,10 @@ window.PortalViews = (() => {
                   </div>
 
                   <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:auto; padding-top:8px; border-top:1px solid var(--border-hairline);">
-                    <button type="button" class="btn btn-primary btn-sm" data-open-card="${a.appCode}">${U.icon('eye', 14)} เปิดการ์ดดีเทล / ประวัติแก้ไข</button>
+                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                      <button type="button" class="btn btn-primary btn-sm" data-open-card="${a.appCode}">${U.icon('eye', 14)} การ์ดดีเทล</button>
+                      <button type="button" class="btn btn-secondary btn-sm" data-edit-app="${a.appCode}">${U.icon('edit', 14)} แก้ไขข้อมูล</button>
+                    </div>
                     <div>
                       ${pub
                         ? `<button type="button" class="btn btn-success btn-sm" data-pub="${a.appCode}|false">ขึ้นประกาศแล้ว ✓</button>`
@@ -879,7 +882,12 @@ window.PortalViews = (() => {
                               ? `<button type="button" class="btn btn-secondary btn-sm" data-pub="${a.appCode}|true">อนุมัติขึ้นประกาศ</button>`
                               : '-')}
                       </td>
-                      <td><button type="button" class="btn btn-primary btn-sm" data-open-card="${a.appCode}">เปิดการ์ด</button></td>
+                      <td>
+                        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                          <button type="button" class="btn btn-primary btn-sm" data-open-card="${a.appCode}">เปิดการ์ด</button>
+                          <button type="button" class="btn btn-secondary btn-sm" data-edit-app="${a.appCode}">${U.icon('edit', 13)} แก้ไข</button>
+                        </div>
+                      </td>
                     </tr>
                   `;
                 }).join('')}
@@ -920,6 +928,13 @@ window.PortalViews = (() => {
         btn.addEventListener('click', () => {
           const app = applications.find(x => x.appCode === btn.getAttribute('data-open-card'));
           if (app) openScoreDetailCardModal(app, root, portalState.data.user.role === 'admin');
+        });
+      });
+
+      area.querySelectorAll('[data-edit-app]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const app = applications.find(x => x.appCode === btn.getAttribute('data-edit-app'));
+          if (app) openEditApplicantModal(app, root);
         });
       });
     };
@@ -1196,6 +1211,7 @@ window.PortalViews = (() => {
         ` : ''}
       </div>
       <div class="modal-footer">
+        ${['admin', 'staff', 'staff_committee'].includes(portalState.data?.user?.role) ? `<button type="button" class="btn btn-secondary" id="btnEditApplicantFromCard">${U.icon('edit', 16)} แก้ไขข้อมูลผู้สมัคร</button>` : ''}
         <button type="button" class="btn btn-gold" id="btnPrintScoreCard">${U.icon('printer', 16)} พิมพ์การ์ดฉบับแอดมิน (แสดงชื่อกรรมการ)</button>
         <button type="button" class="btn btn-primary" id="btnPrintScoreCardAnon">${U.icon('printer', 16)} พิมพ์การ์ดฉบับผู้สมัคร (กรรมการคนที่ 1, 2...)</button>
         <button type="button" class="btn btn-secondary" onclick="window.App.closeModal()">ปิด</button>
@@ -1204,6 +1220,7 @@ window.PortalViews = (() => {
 
     window.App.openModal(html);
 
+    document.querySelector('#btnEditApplicantFromCard')?.addEventListener('click', () => openEditApplicantModal(app, root));
     document.querySelector('#btnPrintScoreCard')?.addEventListener('click', () => printScoreDetailCard(app, false));
     document.querySelector('#btnPrintScoreCardAnon')?.addEventListener('click', () => printScoreDetailCard(app, true));
     document.querySelector('#btnAdminOverride')?.addEventListener('click', async () => {
@@ -1554,6 +1571,7 @@ window.PortalViews = (() => {
                     <td>
                       <div style="display:flex; gap:6px; flex-wrap:wrap;">
                         <button type="button" class="btn btn-primary btn-sm" data-staff-open="${a.appCode}">ตรวจสอบ</button>
+                        <button type="button" class="btn btn-secondary btn-sm" data-staff-edit="${a.appCode}">${U.icon('edit', 13)} แก้ไขข้อมูล</button>
                         <button type="button" class="btn btn-secondary btn-sm" data-staff-card="${a.appCode}">การ์ด</button>
                       </div>
                     </td>
@@ -1578,6 +1596,12 @@ window.PortalViews = (() => {
           if (app) openStaffReviewModal(app, root);
         });
       });
+      wrap.querySelectorAll('[data-staff-edit]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const app = applications.find(x => x.appCode === btn.getAttribute('data-staff-edit'));
+          if (app) openEditApplicantModal(app, root);
+        });
+      });
       wrap.querySelectorAll('[data-staff-card]').forEach(btn => {
         btn.addEventListener('click', () => {
           const app = applications.find(x => x.appCode === btn.getAttribute('data-staff-card'));
@@ -1592,6 +1616,274 @@ window.PortalViews = (() => {
     subBody.querySelector('#stStatus').addEventListener('change', () => { portalState.pages.staff = 1; paint(); });
     subBody.querySelector('#stReviewer').addEventListener('change', () => { portalState.pages.staff = 1; paint(); });
     subBody.querySelector('#stSort').addEventListener('change', () => { portalState.pages.staff = 1; paint(); });
+  }
+
+  function openEditApplicantModal(app, root) {
+    const award = D.getAwardByCode(app.awardCode);
+    const agencyOptions = D.AGENCIES.slice();
+    if (app.agency && !agencyOptions.includes(app.agency)) agencyOptions.unshift(app.agency);
+
+    const currentPt = String(app.personnelType || '').trim();
+    const ptList = D.PERSONNEL_TYPES || [];
+
+    const buildSubCategoryOptions = (ptVal, selectedSub) => {
+      const foundPt = ptList.find(p => p.value === ptVal);
+      const list = foundPt ? foundPt.subCategories.slice() : [];
+      if (selectedSub && !list.includes(selectedSub)) list.unshift(selectedSub);
+      if (!list.length) return '<option value="">- ไม่ระบุ -</option>';
+      return `<option value="">- เลือกสาขา/กลุ่มสาระฯ/ตำแหน่งย่อย -</option>` +
+        list.map(s => `<option value="${esc(s)}" ${s === selectedSub ? 'selected' : ''}>${esc(s)}</option>`).join('');
+    };
+
+    const html = `
+      <div class="modal-header" style="background:linear-gradient(135deg,#250C54 0%,#3E1782 100%); color:#FFFFFF; border-bottom:3px solid #D4AF37;">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <span style="display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; border-radius:10px; background:rgba(212,175,55,0.22); color:#F5E6B3;">${U.icon('edit', 19)}</span>
+          <div>
+            <h3 style="margin:0; color:#FFFFFF; font-size:1.05rem;">แก้ไขข้อมูลผู้สมัคร (${esc(app.appCode)})</h3>
+            <div style="font-size:0.78rem; color:#F5E6B3;">${esc(app.awardName)} • บันทึกแล้วอัปเดตหน้าเว็บทันทีพร้อมเก็บประวัติ Audit Log</div>
+          </div>
+        </div>
+        <button type="button" class="modal-close" style="color:#FFFFFF;" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
+      </div>
+      <form id="staffEditAppForm">
+        <div class="modal-body" style="max-height:72vh; overflow-y:auto;">
+          <div class="notice info" style="margin-bottom:14px; font-size:0.84rem;">
+            ${U.icon('shield', 16)}
+            <div>การแก้ไขข้อมูลนี้จะบันทึกเข้า Google Sheet, คำนวณอายุงานใหม่ถึง 25 ธ.ค. 2569 อัตโนมัติ, ล้างแคชให้เห็นผลทันที และบันทึกประวัติผู้แก้ไขลง <code>AuditLogs</code> ทุกครั้ง (หากผู้สมัครต้องการเปลี่ยนประเภทรางวัล ให้ปรับสถานะใบเดิมเป็น “ยกเลิก” ในการ์ดดีเทลแล้วให้ผู้สมัครยื่นใหม่)</div>
+          </div>
+
+          <div class="form-grid" style="margin-bottom:14px;">
+            <div class="field">
+              <label for="ea_prefix">คำนำหน้า <span class="req">*</span></label>
+              <input type="text" id="ea_prefix" value="${esc(app.prefix || '')}" placeholder="เช่น นาย / นาง / นางสาว / ดร. / ว่าที่ร้อยตรี" required>
+            </div>
+            <div class="field">
+              <label for="ea_firstName">ชื่อ <span class="req">*</span></label>
+              <input type="text" id="ea_firstName" value="${esc(app.firstName || '')}" required>
+            </div>
+            <div class="field">
+              <label for="ea_lastName">นามสกุล <span class="req">*</span></label>
+              <input type="text" id="ea_lastName" value="${esc(app.lastName || '')}" required>
+            </div>
+            <div class="field">
+              <label for="ea_citizenId">เลขประจำตัวประชาชน 13 หลัก <span class="req">*</span></label>
+              <input type="text" id="ea_citizenId" class="tabular" maxlength="17" inputmode="numeric" value="${esc(U.formatCitizenId(app.citizenId || ''))}" required>
+            </div>
+            <div class="field">
+              <label for="ea_phone">หมายเลขโทรศัพท์</label>
+              <input type="text" id="ea_phone" class="tabular" value="${esc(app.phone || '')}" placeholder="08XXXXXXXX">
+            </div>
+            <div class="field">
+              <label for="ea_email">อีเมลติดต่อ</label>
+              <input type="email" id="ea_email" value="${esc(app.email || '')}" placeholder="name@example.com">
+            </div>
+            <div class="field span-2">
+              <label for="ea_agency">สังกัดหน่วยงานทางการศึกษา (16 หน่วยงาน) <span class="req">*</span></label>
+              <select id="ea_agency" required>
+                ${agencyOptions.map(ag => `<option value="${esc(ag)}" ${ag === app.agency ? 'selected' : ''}>${esc(ag)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field span-2">
+              <label for="ea_schoolOrOrg">ชื่อสถานศึกษา / หน่วยงานที่ปฏิบัติงาน <span class="req">*</span></label>
+              <input type="text" id="ea_schoolOrOrg" value="${esc(app.schoolOrOrg || '')}" required>
+            </div>
+            <div class="field">
+              <label for="ea_personnelType">ประเภทบุคลากร</label>
+              <select id="ea_personnelType">
+                <option value="">- ไม่ระบุ -</option>
+                ${ptList.map(pt => `<option value="${esc(pt.value)}" ${pt.value === currentPt ? 'selected' : ''}>${esc(pt.label)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field">
+              <label for="ea_subCategory">สาขา / กลุ่มสาระฯ / ตำแหน่งย่อย</label>
+              <select id="ea_subCategory">${buildSubCategoryOptions(currentPt, String(app.subCategory || '').trim())}</select>
+            </div>
+            <div class="field">
+              <label for="ea_position">ตำแหน่งปัจจุบัน <span class="req">*</span></label>
+              <input type="text" id="ea_position" value="${esc(app.position || '')}" required>
+            </div>
+            <div class="field">
+              <label for="ea_academicRank">วิทยฐานะ / ระดับ (ถ้ามี)</label>
+              <input type="text" id="ea_academicRank" value="${esc(app.academicRank || '')}" placeholder="เช่น ชำนาญการพิเศษ / เชี่ยวชาญ">
+            </div>
+            <div class="field">
+              <label for="ea_nomineeStatus">สถานภาพการปฏิบัติงาน</label>
+              <select id="ea_nomineeStatus">
+                <option value="ปฏิบัติหน้าที่อยู่" ${String(app.nomineeStatus || '') !== 'เกษียณอายุราชการ' ? 'selected' : ''}>ปฏิบัติหน้าที่อยู่ (ยังอยู่ในราชการ / ยังไม่เกษียณ)</option>
+                <option value="เกษียณอายุราชการ" ${String(app.nomineeStatus || '') === 'เกษียณอายุราชการ' ? 'selected' : ''}>เกษียณอายุราชการแล้ว</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="ea_startDate">วันที่บรรจุ (ค.ศ. YYYY-MM-DD)</label>
+              <input type="date" id="ea_startDate" value="${esc(String(app.startDate || '').slice(0, 10))}">
+              <div id="ea_tenurePreview" style="font-size:0.8rem; color:var(--purple-900); font-weight:600; margin-top:4px;">อายุงานปัจจุบัน: ${esc(app.serviceText || '-')}</div>
+            </div>
+            <div class="field">
+              <label for="ea_positionStartDate">วันที่ดำรงตำแหน่งปัจจุบัน (ค.ศ. YYYY-MM-DD)</label>
+              <input type="date" id="ea_positionStartDate" value="${esc(String(app.positionStartDate || '').slice(0, 10))}">
+            </div>
+            <div class="field span-2">
+              <label for="ea_summaryHighlight">สรุปผลงานเด่น / จุดเด่น</label>
+              <textarea id="ea_summaryHighlight" rows="3">${esc(app.summaryHighlight || '')}</textarea>
+            </div>
+
+            ${award.code === 'PC' ? `
+              <div class="field">
+                <label for="ea_nominatorName">ชื่อ–สกุล ผู้เสนอชื่อ (ปูชนียกร)</label>
+                <input type="text" id="ea_nominatorName" value="${esc(app.nominatorName || '')}">
+              </div>
+              <div class="field">
+                <label for="ea_nominatorOrg">หน่วยงานผู้เสนอชื่อ</label>
+                <input type="text" id="ea_nominatorOrg" value="${esc(app.nominatorOrg || '')}">
+              </div>
+              <div class="field">
+                <label for="ea_nominatorPosition">ตำแหน่งผู้เสนอชื่อ</label>
+                <input type="text" id="ea_nominatorPosition" value="${esc(app.nominatorPosition || '')}">
+              </div>
+              <div class="field">
+                <label for="ea_nominatorPhone">เบอร์โทรผู้เสนอชื่อ</label>
+                <input type="text" id="ea_nominatorPhone" class="tabular" value="${esc(app.nominatorPhone || '')}">
+              </div>
+            ` : ''}
+
+            ${award.code === 'JR' ? `
+              <div class="field">
+                <label for="ea_supervisorName">ชื่อผู้บังคับบัญชาผู้รับรอง (จริยากร)</label>
+                <input type="text" id="ea_supervisorName" value="${esc(app.supervisorName || '')}">
+              </div>
+              <div class="field">
+                <label for="ea_supervisorPosition">ตำแหน่งผู้บังคับบัญชา</label>
+                <input type="text" id="ea_supervisorPosition" value="${esc(app.supervisorPosition || '')}">
+              </div>
+              <div class="field">
+                <label for="ea_supervisorPhone">เบอร์โทรผู้บังคับบัญชา</label>
+                <input type="text" id="ea_supervisorPhone" class="tabular" value="${esc(app.supervisorPhone || '')}">
+              </div>
+            ` : ''}
+
+            <div class="field span-2" style="padding:12px 14px; background:var(--warn-bg); border:1px solid var(--warn-border); border-radius:var(--radius-sm);">
+              <label for="ea_editReason" style="color:var(--warn-ink);">เหตุผลการแก้ไขข้อมูล (บังคับกรอกเพื่อบันทึก Audit Log) <span class="req">*</span></label>
+              <input type="text" id="ea_editReason" placeholder="เช่น ผู้สมัครแจ้งผ่าน LINE OA พิมพ์นามสกุลผิด / แก้ไขวันบรรจุให้ตรงตาม ก.พ.7" required>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.App.closeModal()">ยกเลิก</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="btnSaveEditApp">${U.icon('check', 15)} บันทึกการแก้ไขข้อมูล</button>
+        </div>
+      </form>
+    `;
+
+    window.App.openModal(html);
+    const panel = document.getElementById('modalPanel');
+    if (panel) panel.style.maxWidth = '780px';
+
+    const ptSel = document.getElementById('ea_personnelType');
+    const subSel = document.getElementById('ea_subCategory');
+    ptSel?.addEventListener('change', () => {
+      if (subSel) subSel.innerHTML = buildSubCategoryOptions(ptSel.value, '');
+    });
+
+    const cidEl = document.getElementById('ea_citizenId');
+    cidEl?.addEventListener('input', () => {
+      cidEl.value = U.formatCitizenId(cidEl.value);
+    });
+
+    const startEl = document.getElementById('ea_startDate');
+    const tenureEl = document.getElementById('ea_tenurePreview');
+    const refreshTenure = () => {
+      const val = (startEl?.value || '').trim();
+      if (!val) {
+        if (tenureEl) tenureEl.textContent = 'ไม่ได้ระบุวันที่บรรจุ';
+        return;
+      }
+      const dur = U.calcServiceDuration(val, window.APP_ENV.CUTOFF_DATE || '2026-12-25');
+      if (!dur || dur.invalid) {
+        if (tenureEl) tenureEl.innerHTML = `<span style="color:var(--err-ink);">${esc(dur ? dur.message : 'วันที่ไม่ถูกต้อง')}</span>`;
+      } else {
+        const beYear = Number(val.slice(0, 4)) + 543;
+        const warn = (award.minYears > 0 && dur.years < award.minYears)
+          ? ` <span style="color:var(--err-ink);">(ต่ำกว่าเกณฑ์ ${award.minYears} ปี!)</span>`
+          : '';
+        if (tenureEl) tenureEl.innerHTML = `พ.ศ. ${beYear} • อายุงานใหม่ถึง 25 ธ.ค. 2569: <strong>${esc(dur.text)}</strong>${warn}`;
+      }
+    };
+    startEl?.addEventListener('change', refreshTenure);
+    startEl?.addEventListener('input', refreshTenure);
+    refreshTenure();
+
+    document.getElementById('staffEditAppForm')?.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const citizenId = (cidEl?.value || '').replace(/\D/g, '');
+      if (!U.isValidThaiId(citizenId)) {
+        window.App.toast('เลขประจำตัวประชาชน 13 หลักไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', 'err');
+        cidEl?.focus();
+        return;
+      }
+      const editReason = (document.getElementById('ea_editReason')?.value || '').trim();
+      if (!editReason) {
+        window.App.toast('กรุณาระบุเหตุผลการแก้ไขข้อมูล', 'err');
+        document.getElementById('ea_editReason')?.focus();
+        return;
+      }
+
+      const payload = {
+        appCode: app.appCode,
+        prefix: (document.getElementById('ea_prefix')?.value || '').trim(),
+        firstName: (document.getElementById('ea_firstName')?.value || '').trim(),
+        lastName: (document.getElementById('ea_lastName')?.value || '').trim(),
+        citizenId,
+        phone: (document.getElementById('ea_phone')?.value || '').trim(),
+        email: (document.getElementById('ea_email')?.value || '').trim(),
+        agency: (document.getElementById('ea_agency')?.value || '').trim(),
+        schoolOrOrg: (document.getElementById('ea_schoolOrOrg')?.value || '').trim(),
+        personnelType: (ptSel?.value || '').trim(),
+        subCategory: (subSel?.value || '').trim(),
+        position: (document.getElementById('ea_position')?.value || '').trim(),
+        academicRank: (document.getElementById('ea_academicRank')?.value || '').trim(),
+        nomineeStatus: (document.getElementById('ea_nomineeStatus')?.value || 'ปฏิบัติหน้าที่อยู่').trim(),
+        startDate: (startEl?.value || '').trim(),
+        positionStartDate: (document.getElementById('ea_positionStartDate')?.value || '').trim(),
+        summaryHighlight: (document.getElementById('ea_summaryHighlight')?.value || '').trim(),
+        editReason
+      };
+
+      if (award.code === 'PC') {
+        payload.nominatorName = (document.getElementById('ea_nominatorName')?.value || '').trim();
+        payload.nominatorOrg = (document.getElementById('ea_nominatorOrg')?.value || '').trim();
+        payload.nominatorPosition = (document.getElementById('ea_nominatorPosition')?.value || '').trim();
+        payload.nominatorPhone = (document.getElementById('ea_nominatorPhone')?.value || '').trim();
+      }
+      if (award.code === 'JR') {
+        payload.supervisorName = (document.getElementById('ea_supervisorName')?.value || '').trim();
+        payload.supervisorPosition = (document.getElementById('ea_supervisorPosition')?.value || '').trim();
+        payload.supervisorPhone = (document.getElementById('ea_supervisorPhone')?.value || '').trim();
+      }
+
+      const btn = document.getElementById('btnSaveEditApp');
+      btn.disabled = true;
+      btn.innerHTML = 'กำลังบันทึกข้อมูล...';
+
+      const res = await window.ApiClient.call('staffEditApplication', payload);
+      if (!res.ok) {
+        window.App.toast(res.error || 'ไม่สามารถบันทึกการแก้ไขข้อมูลได้', 'err');
+        btn.disabled = false;
+        btn.innerHTML = `${U.icon('check', 15)} บันทึกการแก้ไขข้อมูล`;
+        return;
+      }
+
+      // อัปเดตข้อมูลในแคชหน้าเว็บทันทีโดยไม่ต้องรอรีเฟรชทั้งระบบ
+      const target = (portalState.data?.applications || []).find(x => x.appCode === app.appCode);
+      if (target && res.application) {
+        Object.assign(target, res.application);
+      }
+      savePortalCache(portalState.data.user.username, portalState.data);
+      window.App.closeModal();
+      window.App.toast(`บันทึกการแก้ไขข้อมูลรหัส ${app.appCode} เรียบร้อยแล้ว`, 'ok');
+      window.App.refreshBootstrap(true);
+      renderPortalWorkspace(root, getTabsForRole(portalState.data.user.role));
+    });
   }
 
   function renderStaffStatsPanel(subBody, tabHost, root, stats) {
