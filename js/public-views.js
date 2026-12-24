@@ -505,19 +505,29 @@ window.PublicViews = (() => {
     const deadlinePassed = U.isApplicationDeadlinePassed() || settings.deadlinePassed;
 
     if (deadlinePassed || !settings.applicationOpen) {
+      const suppTextApply = settings.supplementDeadlineText || U.formatSupplementDeadlineThai(settings.supplementDeadlineIso);
+      const suppStillOpen = !U.isSupplementDeadlinePassed(settings.supplementDeadlineIso);
       root.innerHTML = `
         <div class="page-band"><div class="container"><h1>ยื่นใบสมัคร / เสนอชื่อเข้ารับการคัดเลือกรางวัล ประจำปี 2569</h1></div></div>
         <section class="page-section"><div class="container">
           <div class="panel" style="max-width:740px; margin:0 auto; text-align:center; padding:38px 26px;">
             <div style="color:var(--err-ink); margin-bottom:10px;">${U.icon('lock', 42)}</div>
-            <h2 style="margin:0 0 8px; color:var(--purple-950);">ปิดรับการยื่นใบสมัคร / เสนอชื่อแล้ว</h2>
-            <p style="color:var(--ink-secondary); margin:0 0 20px;">
+            <h2 style="margin:0 0 8px; color:var(--purple-950);">ปิดรับการยื่นใบสมัคร / เสนอชื่อรายใหม่แล้ว</h2>
+            <p style="color:var(--ink-secondary); margin:0 0 18px; line-height:1.7;">
               ${deadlinePassed
-                ? 'ระบบได้ปิดรับการยื่นใบสมัครโดยอัตโนมัติตามกำหนดการ <strong>เวลา 23.59 น. ของวันศุกร์ที่ 25 ธันวาคม 2569</strong>'
+                ? 'ระบบได้ปิดรับการยื่นใบสมัครรายใหม่โดยอัตโนมัติตามประกาศสำนักงานฯ <strong>เวลา 23.59 น. ของวันศุกร์ที่ 25 ธันวาคม 2569</strong>'
                 : 'ขณะนี้ระบบปิดรับการยื่นใบสมัคร/เสนอชื่อชั่วคราวตามการตั้งค่าของสำนักงานฯ'}
-              <br>หากท่านได้ยื่นใบสมัครไว้แล้ว สามารถตรวจสอบสถานะการพิจารณาได้ที่เมนู “ตรวจสถานะ”
             </p>
-            <a href="#status" class="btn btn-primary" data-route="status">${U.icon('search', 16)} ตรวจสอบสถานะใบสมัคร</a>
+            ${suppStillOpen ? `
+              <div class="notice gold" style="text-align:left; margin-bottom:20px;">
+                ${U.icon('upload', 18)}
+                <div>
+                  <strong>สำหรับผู้ที่ยื่นใบสมัครและได้รับรหัส (UBN69-...) ก่อน 25 ธ.ค. 2569 เวลา 23.59 น. แล้ว:</strong><br>
+                  หากได้รับแจ้งสถานะ <strong>“ขอเอกสารเพิ่มเติม”</strong> หรือ <strong>“กำลังอัปโหลดเอกสาร”</strong> ท่านยังไม่เสียสิทธิ์ สามารถเข้าหน้า <strong>ตรวจสถานะ</strong> เพื่ออัปโหลดเอกสารเพิ่มเติมได้จนถึง <strong>${esc(suppTextApply)}</strong>
+                </div>
+              </div>
+            ` : ''}
+            <a href="#status" class="btn btn-primary" data-route="status">${U.icon('search', 16)} ตรวจสอบสถานะ / ส่งเอกสารเพิ่มเติม</a>
           </div>
         </div></section>
       `;
@@ -2050,6 +2060,9 @@ window.PublicViews = (() => {
     clearCountdown();
     const prefillCode = String(params.code || '').trim().toUpperCase();
 
+    const settingsStatus = appState.bootstrap?.settings || {};
+    const suppHintText = settingsStatus.supplementDeadlineText || U.formatSupplementDeadlineThai(settingsStatus.supplementDeadlineIso);
+
     root.innerHTML = `
       <div class="page-band">
         <div class="container">
@@ -2065,7 +2078,7 @@ window.PublicViews = (() => {
               <button type="submit" class="btn btn-primary">${U.icon('search', 17)} ตรวจสอบสถานะ / ผลคะแนน</button>
             </form>
             <div style="margin-top:10px; font-size:0.83rem; color:var(--ink-muted);">
-              ${window.ApiClient.isDemoMode() ? 'รหัสตัวอย่างสำหรับทดลองค้นหา: <strong>UBN69-PS-0001</strong>, <strong>UBN69-RT-0001</strong>, <strong>UBN69-KN-0001</strong>, <strong>UBN69-PC-0001</strong>, <strong>UBN69-JR-0001</strong>' : 'ตรวจสอบสถานะและส่งเอกสารเพิ่มเติมได้ตลอด 24 ชั่วโมง (ส่งเอกสารเพิ่มเติมภายใน 25 ธันวาคม 2569 เวลา 23.59 น. • การ์ดผลคะแนนเปิดดูหลังประกาศผลวันที่ 29 ธันวาคม 2569)'}
+              ${window.ApiClient.isDemoMode() ? 'รหัสตัวอย่างสำหรับทดลองค้นหา: <strong>UBN69-PS-0001</strong>, <strong>UBN69-RT-0001</strong>, <strong>UBN69-KN-0001</strong>, <strong>UBN69-PC-0001</strong>, <strong>UBN69-JR-0001</strong>' : `ตรวจสอบสถานะและส่งเอกสารเพิ่มเติมได้ตลอด 24 ชั่วโมง (ผู้ยื่นใบสมัครเดิมส่งเอกสารเพิ่มเติมได้ถึง <strong>${esc(suppHintText)}</strong> • การ์ดผลคะแนนเปิดดูหลังประกาศผลวันที่ 29 ธันวาคม 2569)`}
             </div>
             <div id="statusResultArea" style="margin-top:24px;"></div>
           </div>
@@ -2089,10 +2102,12 @@ window.PublicViews = (() => {
       const meta = D.STATUS_META[app.status] || { cls: 'badge-muted', label: app.status };
       const annex = Number(app.awardAnnex || D.getAwardByCode(app.awardCode).annex || 1);
 
-      // ช่องอัปโหลดเพิ่มเติม/อัปโหลดต่อกรณีค้างตามแนบท้ายประกาศ (รองรับทั้ง "ขอเอกสารเพิ่มเติม" และ "กำลังอัปโหลดเอกสาร")
+      // ช่องอัปโหลดเพิ่มเติม/อัปโหลดต่อกรณีค้างตามแนบท้ายประกาศ (รองรับทั้ง "ขอเอกสารเพิ่มเติม" และ "กำลังอัปโหลดเอกสาร" — แยกเวลาผ่อนผันออกจากปิดรับสมัคร!)
       const isIncompleteUpload = app.status === 'กำลังอัปโหลดเอกสาร';
       const isUploadableStatus = app.status === 'ขอเอกสารเพิ่มเติม' || isIncompleteUpload;
-      const canSupp = isUploadableStatus && !U.isApplicationDeadlinePassed() && app.canUploadSupplement !== false;
+      const appSuppIso = app.supplementDeadlineIso || settingsStatus.supplementDeadlineIso;
+      const appSuppText = app.supplementDeadlineText || U.formatSupplementDeadlineThai(appSuppIso);
+      const canSupp = isUploadableStatus && !U.isSupplementDeadlinePassed(appSuppIso) && app.canUploadSupplement !== false;
       const suppSlots = annex === 1
         ? [
             { key: 'photo', label: 'รูปถ่ายหน้าตรงผู้สมัคร (JPG/PNG)', accept: '.jpg,.jpeg,.png', highlight: isIncompleteUpload && !app.hasPhoto },
@@ -2154,7 +2169,7 @@ window.PublicViews = (() => {
                   <h3 style="margin:0; color:var(--purple-950); display:flex; align-items:center; gap:8px;">
                     ${U.icon('upload', 18)} ${isIncompleteUpload ? 'อัปโหลดเอกสารให้ครบถ้วนเพื่อส่งใบสมัคร (ไม่ต้องกรอกใหม่)' : 'อัปโหลดเอกสารเพิ่มเติมส่งเจ้าหน้าที่ตรวจสอบอีกครั้ง'}
                   </h3>
-                  <span class="badge badge-amber">ส่งได้ถึง 25 ธ.ค. 2569 เวลา 23.59 น.</span>
+                  <span class="badge badge-amber">ส่งได้ถึง ${esc(appSuppText)}</span>
                 </div>
                 <p style="margin:0 0 14px; font-size:0.88rem; color:var(--ink-secondary);">
                   ${isIncompleteUpload
@@ -2197,7 +2212,7 @@ window.PublicViews = (() => {
             ` : `
               <div class="notice err">
                 ${U.icon('lock', 18)}
-                <div>เลยกำหนดเวลาส่งเอกสารเพิ่มเติมแล้ว (สิ้นสุด 25 ธันวาคม 2569 เวลา 23.59 น.) กรุณาติดต่อสำนักงานศึกษาธิการจังหวัดอุบลราชธานีโดยตรง</div>
+                <div>เลยกำหนดเวลาส่งเอกสารเพิ่มเติมแล้ว (สิ้นสุด ${esc(appSuppText)}) กรุณาติดต่อสำนักงานศึกษาธิการจังหวัดอุบลราชธานี โทร. 045-959-660 ต่อ 105</div>
               </div>
             `
           ) : ''}

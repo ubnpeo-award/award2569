@@ -85,6 +85,27 @@ window.Utils = {
     return Date.now() > new Date(closeIso).getTime();
   },
 
+  normalizeSupplementIso(customIso) {
+    const raw = String(customIso || (window.APP_ENV && window.APP_ENV.SUPPLEMENT_CLOSE_ISO) || '2026-12-26T16:30:00+07:00').trim();
+    const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::(\d{2}))?/.exec(raw);
+    if (m) return `${m[1]}T${m[2]}:${m[3] || '00'}+07:00`;
+    return '2026-12-26T16:30:00+07:00';
+  },
+
+  isSupplementDeadlinePassed(customIso) {
+    const iso = this.normalizeSupplementIso(customIso);
+    return Date.now() > new Date(iso).getTime();
+  },
+
+  formatSupplementDeadlineThai(customIso) {
+    const iso = this.normalizeSupplementIso(customIso);
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso);
+    if (!m) return '26 ธันวาคม 2569 เวลา 16.30 น.';
+    const beYear = Number(m[1]) + 543;
+    const monthName = this.THAI_MONTHS[Number(m[2]) - 1] || '';
+    return `${Number(m[3])} ${monthName} ${beYear} เวลา ${m[4]}.${m[5]} น.`;
+  },
+
   isAnnouncementDateReached() {
     const unlockIso = (window.APP_ENV && window.APP_ENV.ANNOUNCEMENT_UNLOCK_ISO) || '2026-12-29T00:00:00+07:00';
     return Date.now() >= new Date(unlockIso).getTime();
@@ -581,7 +602,8 @@ window.Utils = {
       menu: '<line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>',
       x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
       refresh: '<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>',
-      eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>'
+      eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
+      image: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>'
     };
     return `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || ''}</svg>`;
   }

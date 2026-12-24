@@ -2516,12 +2516,13 @@ window.PortalViews = (() => {
       window.App.refreshBootstrap(true);
       window.App.pollNotificationsNow(true);
       if (r.earlyConfirmEmailNotification?.sent) {
-        window.App.toast(`ส่งอีเมลเชิญตอบรับล่วงหน้าให้ ${app.appCode} ผ่าน Brevo เรียบร้อยแล้ว (ไม่กินโควตา Gmail)`, 'ok');
+        window.App.toast(`ส่งอีเมลเชิญตอบรับล่วงหน้าให้ ${app.appCode} ผ่าน ${r.earlyConfirmEmailNotification.sentVia || 'Brevo'} เรียบร้อยแล้ว (ไม่กินโควตา Gmail หลัก)`, 'ok');
       }
 
       // กรณี "ขอเอกสารเพิ่มเติม" หรือ "ไม่ผ่านคุณสมบัติ" -> แสดงผลส่งอีเมล + ปุ่มคัดลอกข้อความส่ง LINE สำรอง
       if (dec === 'ขอเอกสารเพิ่มเติม' || dec === 'ไม่ผ่านคุณสมบัติ') {
         const em = r.emailNotification || {};
+        const suppTextStaff = U.formatSupplementDeadlineThai(portalState.data.settings?.supplementDeadlineIso);
         const lineText =
           `แจ้งผลการตรวจสอบเอกสาร รางวัลบุคลากรดีเด่น ประจำปี 2569 (ศธจ.อุบลราชธานี)\n` +
           `รหัสใบสมัคร: ${app.appCode}\n` +
@@ -2529,7 +2530,7 @@ window.PortalViews = (() => {
           `สถานะ: ${dec}\n` +
           `รายละเอียด: ${noteText}\n` +
           (dec === 'ขอเอกสารเพิ่มเติม'
-            ? `กรุณาอัปโหลดเอกสารเพิ่มเติมภายใน 25 ธ.ค. 2569 เวลา 23.59 น. ได้ที่ลิงก์:\n${statusDirectUrl}`
+            ? `กรุณาอัปโหลดเอกสารเพิ่มเติมภายใน ${suppTextStaff} ได้ที่ลิงก์:\n${statusDirectUrl}`
             : `ตรวจสอบรายละเอียดได้ที่: ${statusDirectUrl}`);
 
         const bodyEl = document.querySelector('#staffModalBody');
@@ -2545,7 +2546,8 @@ window.PortalViews = (() => {
               <div>
                 <strong>ส่งอีเมลแจ้งเตือนผู้สมัครอัตโนมัติสำเร็จแล้ว!</strong><br>
                 ส่งไปยัง: <strong>${esc(em.email)}</strong>
-                ${em.remainingQuota >= 0 ? ` • โควต้าอีเมลฟรีคงเหลือวันนี้: <strong>${em.remainingQuota}</strong> ฉบับ` : ''}
+                ${em.sentVia ? ` • ช่องทาง: <strong>${esc(em.sentVia)}</strong>` : ''}
+                ${em.remainingQuota >= 0 ? ` • คงเหลือในบัญชีนี้: <strong>${em.remainingQuota}</strong> ฉบับ` : ''}
               </div>
             </div>
           ` : `
@@ -3593,6 +3595,512 @@ window.PortalViews = (() => {
     win.document.close();
   }
 
+  /**
+   * สร้างรูปภาพสรุปยอดตอบรับและค่าจัดทำรางวัล (รูปแบบสรุปยอดบัญชี) ณ เวลาที่กดบันทึก
+   * สำหรับดาวน์โหลดเป็น PNG หรือคัดลอกวางส่งให้ผู้บริหารใน LINE ได้ทันที
+   */
+  async function generateConfirmAccountingCanvas(list, settings, nowDate) {
+    if (document.fonts && document.fonts.ready) {
+      try { await document.fonts.ready; } catch (e) {}
+    }
+
+    const loadImg = (src) => new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+
+    const [logoKsp, logoUbn, logoProv] = await Promise.all([
+      loadImg('assets/logo-ksp.png'),
+      loadImg('assets/logo-ubnpeo.png'),
+      loadImg('assets/logo-ubon.png')
+    ]);
+
+    const certFeeShow = getEffectiveFee(settings.certFeeAmount, 100);
+    const plaqueFeeShow = getEffectiveFee(settings.plaqueFeeAmount, 1000);
+    const plaqueBoxFeeShow = getEffectiveFee(settings.plaqueBoxFeeAmount, 1200);
+    const shipFeeShow = getEffectiveFee(settings.shippingFeeAmount, 100);
+
+    let selfCount = 0, officeCount = 0, postalCount = 0;
+    let certCount = 0, plaqueCount = 0, plaqueBoxCount = 0, slipCount = 0;
+    let certSum = 0, plaqueSum = 0, plaqueBoxSum = 0, shipSum = 0, grandTotal = 0;
+
+    const byAward = {};
+    D.AWARDS.forEach(a => {
+      byAward[a.code] = { code: a.code, name: a.name, count: 0, cert: 0, plaque: 0, plaqueBox: 0, total: 0 };
+    });
+
+    (list || []).forEach(c => {
+      const att = String(c.attendanceType || '');
+      const isPostal = att.includes('ไปรษณีย์') || Number(c.shippingFee || 0) > 0;
+      const isOffice = att.includes('สำนักงานศึกษาธิการจังหวัด');
+      if (isPostal) postalCount++;
+      else if (isOffice) officeCount++;
+      else selfCount++;
+
+      const wantCert = String(c.wantCertificate || '').includes('ประสงค์รับเกียรติบัตร') || Number(c.certFee || 0) > 0;
+      const wantPlaque = String(c.wantPlaque || '').includes('ประสงค์รับโล่รางวัล') || Number(c.plaqueFee || 0) > 0;
+      const wantPlaqueBox = String(c.wantPlaqueBox || '').includes('ประสงค์รับโล่รางวัลพร้อมกล่อง') || Number(c.plaqueBoxFee || 0) > 0;
+
+      const cf = Number(c.certFee || 0) > 0 ? Number(c.certFee) : (wantCert ? certFeeShow : 0);
+      const pf = Number(c.plaqueFee || 0) > 0 ? Number(c.plaqueFee) : (wantPlaque ? plaqueFeeShow : 0);
+      const pbf = Number(c.plaqueBoxFee || 0) > 0 ? Number(c.plaqueBoxFee) : (wantPlaqueBox ? plaqueBoxFeeShow : 0);
+      const sf = Number(c.shippingFee || 0) > 0 ? Number(c.shippingFee) : (isPostal ? shipFeeShow : 0);
+      const rowTotal = Number(c.totalAmount || c.plaqueAmount || 0) > 0
+        ? Number(c.totalAmount || c.plaqueAmount)
+        : (cf + pf + pbf + sf);
+
+      if (wantCert) { certCount++; certSum += cf; }
+      if (wantPlaque) { plaqueCount++; plaqueSum += pf; }
+      if (wantPlaqueBox) { plaqueBoxCount++; plaqueBoxSum += pbf; }
+      if (isPostal) { shipSum += sf; }
+      if (String(c.slipUrl || '').trim()) slipCount++;
+      grandTotal += rowTotal;
+
+      const code = String(c.awardCode || '').trim().toUpperCase();
+      if (byAward[code]) {
+        byAward[code].count++;
+        if (wantCert) byAward[code].cert++;
+        if (wantPlaque) byAward[code].plaque++;
+        if (wantPlaqueBox) byAward[code].plaqueBox++;
+        byAward[code].total += rowTotal;
+      }
+    });
+
+    const p2 = n => String(n).padStart(2, '0');
+    const beYear = nowDate.getFullYear() + 543;
+    const thaiMonth = U.THAI_MONTHS[nowDate.getMonth()] || '';
+    const timeText = `${p2(nowDate.getHours())}:${p2(nowDate.getMinutes())}`;
+    const fullTimestamp = `ข้อมูล ณ วันที่ ${nowDate.getDate()} ${thaiMonth} ${beYear} เวลา ${timeText} น.`;
+    const shortTimestamp = `${p2(nowDate.getDate())}/${p2(nowDate.getMonth() + 1)}/${beYear} ${timeText} น.`;
+    const fileStamp = `${beYear}-${p2(nowDate.getMonth() + 1)}-${p2(nowDate.getDate())}_${p2(nowDate.getHours())}${p2(nowDate.getMinutes())}`;
+
+    const W = 1080;
+    const H = 1480;
+    const SCALE = 1.5;
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(W * SCALE);
+    canvas.height = Math.round(H * SCALE);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(SCALE, SCALE);
+
+    const FONT = '"Google Sans", "Noto Sans Thai", "Tahoma", sans-serif';
+    const fmtBaht = (n) => Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const fmtInt = (n) => Number(n || 0).toLocaleString('en-US');
+
+    const roundRectPath = (x, y, w, h, r) => {
+      const rad = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rad, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rad);
+      ctx.arcTo(x + w, y + h, x, y + h, rad);
+      ctx.arcTo(x, y + h, x, y, rad);
+      ctx.arcTo(x, y, x + w, y, rad);
+      ctx.closePath();
+    };
+
+    const fillRoundRect = (x, y, w, h, r, fill, stroke, lineWidth = 1.5) => {
+      roundRectPath(x, y, w, h, r);
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lineWidth; ctx.stroke(); }
+    };
+
+    // 1. พื้นหลังสีงาช้างสะอาดแบบเอกสารสรุปยอดบัญชีทางการ
+    ctx.fillStyle = '#F9F7FC';
+    ctx.fillRect(0, 0, W, H);
+
+    // 2. แถบหัวรายงานสีม่วงวันครู + เส้นขอบทอง
+    const headGrad = ctx.createLinearGradient(0, 0, W, 248);
+    headGrad.addColorStop(0, '#1D0844');
+    headGrad.addColorStop(0.55, '#331270');
+    headGrad.addColorStop(1, '#4C1D95');
+    ctx.fillStyle = headGrad;
+    ctx.fillRect(0, 0, W, 248);
+
+    // ลายแสงสีทองอ่อนมุมขวาบนและซ้ายล่าง
+    const glow1 = ctx.createRadialGradient(W - 80, 40, 10, W - 80, 40, 260);
+    glow1.addColorStop(0, 'rgba(212, 175, 55, 0.22)');
+    glow1.addColorStop(1, 'rgba(212, 175, 55, 0)');
+    ctx.fillStyle = glow1;
+    ctx.fillRect(0, 0, W, 248);
+
+    ctx.fillStyle = '#D4AF37';
+    ctx.fillRect(0, 248, W, 6);
+
+    // วาดโลโก้ 3 หน่วยงานด้านบน (คุรุสภา + ศธจ.อุบลราชธานี + จังหวัดอุบลราชธานี)
+    const logos = [logoKsp, logoUbn, logoProv].filter(Boolean);
+    if (logos.length) {
+      const r = 27;
+      const gap = 16;
+      const totalW = logos.length * (r * 2) + (logos.length - 1) * gap;
+      let startX = (W - totalW) / 2 + r;
+      const cy = 48;
+      logos.forEach(img => {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(startX, cy, r, 0, Math.PI * 2);
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#F5E6B3';
+        ctx.stroke();
+        ctx.clip();
+        const pad = 4;
+        const maxD = (r - pad) * 2;
+        const ratio = Math.min(maxD / img.width, maxD / img.height);
+        const dw = img.width * ratio;
+        const dh = img.height * ratio;
+        ctx.drawImage(img, startX - dw / 2, cy - dh / 2, dw, dh);
+        ctx.restore();
+        startX += r * 2 + gap;
+      });
+    }
+
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `600 17px ${FONT}`;
+    ctx.fillStyle = '#F5E6B3';
+    ctx.fillText('สำนักงานเลขาธิการคุรุสภา ร่วมกับ สำนักงานศึกษาธิการจังหวัดอุบลราชธานี และจังหวัดอุบลราชธานี', W / 2, 102);
+
+    ctx.font = `700 32px ${FONT}`;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillText('รายงานสรุปยอดตอบรับและค่าจัดทำรางวัล', W / 2, 144);
+
+    ctx.font = `500 18px ${FONT}`;
+    ctx.fillStyle = '#E8DEF9';
+    ctx.fillText('รางวัลบุคลากรดีเด่นของหน่วยงานทางการศึกษา ประจำปี 2569  •  งานวันครู ครั้งที่ 71 พ.ศ. 2570', W / 2, 178);
+
+    // แถบวัน-เวลาที่บันทึก (Timestamp Pill สีทองเด่นชัดเจน)
+    ctx.font = `700 18px ${FONT}`;
+    const tsW = Math.min(620, Math.max(410, ctx.measureText(fullTimestamp).width + 52));
+    fillRoundRect((W - tsW) / 2, 200, tsW, 34, 17, '#FDE68A', '#D4AF37', 1.5);
+    ctx.fillStyle = '#1E0945';
+    ctx.fillText(fullTimestamp, W / 2, 217);
+
+    // 3. กล่อง KPI สรุปยอดบัญชีหลัก (Hero Grand Total + 2 กล่องย่อย)
+    const heroGrad = ctx.createLinearGradient(44, 276, 544, 444);
+    heroGrad.addColorStop(0, '#260C58');
+    heroGrad.addColorStop(1, '#441B91');
+    fillRoundRect(44, 276, 500, 168, 16, heroGrad, '#D4AF37', 2.5);
+
+    ctx.textAlign = 'left';
+    ctx.font = `600 18px ${FONT}`;
+    ctx.fillStyle = '#F5E6B3';
+    ctx.fillText('ยอดบัญชีรับโอนค่าจัดทำรวมทั้งสิ้น', 72, 310);
+
+    ctx.font = `700 46px ${FONT}`;
+    ctx.fillStyle = '#FDE047';
+    ctx.fillText(`${fmtBaht(grandTotal)} บาท`, 72, 366, 444);
+
+    fillRoundRect(72, 400, 444, 30, 8, 'rgba(255,255,255,0.12)', null);
+    ctx.font = `600 16px ${FONT}`;
+    ctx.fillStyle = '#DCFCE7';
+    ctx.fillText(`ผู้ตอบรับทั้งหมด ${fmtInt(list.length)} ราย   •   แนบสลิปชำระเงินแล้ว ${fmtInt(slipCount)} ราย`, 86, 415, 420);
+
+    // กล่องขวาบน: ช่องทางการรับรางวัล
+    fillRoundRect(564, 276, 472, 78, 14, '#FFFFFF', '#DDD3EF', 1.5);
+    ctx.font = `600 15px ${FONT}`;
+    ctx.fillStyle = '#5D5173';
+    ctx.fillText('แยกตามช่องทางการรับรางวัล', 588, 301);
+    ctx.font = `700 19px ${FONT}`;
+    ctx.fillStyle = '#250C54';
+    ctx.fillText(`งานวันครูฯ ${fmtInt(selfCount)} ราย  •  ศธจ. ${fmtInt(officeCount)} ราย  •  ไปรษณีย์ ${fmtInt(postalCount)} ราย`, 588, 333, 430);
+
+    // กล่องขวาล่าง: ยอดจำนวนจัดทำส่งร้าน
+    fillRoundRect(564, 366, 472, 78, 14, '#FFFFFF', '#DDD3EF', 1.5);
+    ctx.font = `600 15px ${FONT}`;
+    ctx.fillStyle = '#5D5173';
+    ctx.fillText('จำนวนรายการจัดทำรางวัลรวม (สำหรับสั่งร้าน)', 588, 391);
+    ctx.font = `700 19px ${FONT}`;
+    ctx.fillStyle = '#065F46';
+    ctx.fillText(`เกียรติบัตร ${fmtInt(certCount)} ใบ  •  โล่ ${fmtInt(plaqueCount)} ชิ้น  •  โล่+กล่อง ${fmtInt(plaqueBoxCount)} ชิ้น`, 588, 423, 430);
+
+    // 4. ส่วนที่ 1: ตารางสรุปยอดบัญชีแยกรายการ (Accounting Statement)
+    ctx.fillStyle = '#D4AF37';
+    ctx.fillRect(44, 474, 6, 26);
+    ctx.textAlign = 'left';
+    ctx.font = `700 22px ${FONT}`;
+    ctx.fillStyle = '#250C54';
+    ctx.fillText('1. ตารางสรุปยอดบัญชีแยกตามรายการจัดทำและค่าจัดส่ง', 60, 488);
+
+    const t1Y = 514;
+    fillRoundRect(44, t1Y, 992, 302, 14, '#FFFFFF', '#D9CEF0', 1.5);
+
+    // หัวตาราง 1
+    ctx.save();
+    roundRectPath(44, t1Y, 992, 302, 14);
+    ctx.clip();
+
+    ctx.fillStyle = '#F2ECFC';
+    ctx.fillRect(44, t1Y, 992, 46);
+    ctx.strokeStyle = '#DDD3EF';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(44, t1Y + 46); ctx.lineTo(1036, t1Y + 46); ctx.stroke();
+
+    ctx.font = `700 17px ${FONT}`;
+    ctx.fillStyle = '#250C54';
+    ctx.textAlign = 'left';  ctx.fillText('รายการ', 68, t1Y + 23);
+    ctx.textAlign = 'right'; ctx.fillText('อัตรา (บาท)', 575, t1Y + 23);
+    ctx.textAlign = 'right'; ctx.fillText('จำนวน', 770, t1Y + 23);
+    ctx.textAlign = 'right'; ctx.fillText('จำนวนเงิน (บาท)', 1012, t1Y + 23);
+
+    const accRows = [
+      { label: 'ค่าจัดทำเกียรติบัตร', rate: certFeeShow, qty: `${fmtInt(certCount)} ใบ`, amt: certSum },
+      { label: 'ค่าจัดทำโล่รางวัล', rate: plaqueFeeShow, qty: `${fmtInt(plaqueCount)} ชิ้น`, amt: plaqueSum },
+      { label: 'ค่าจัดทำโล่รางวัลพร้อมกล่อง', rate: plaqueBoxFeeShow, qty: `${fmtInt(plaqueBoxCount)} ชิ้น`, amt: plaqueBoxSum },
+      { label: 'ค่าจัดส่งรางวัลทางไปรษณีย์', rate: shipFeeShow, qty: `${fmtInt(postalCount)} ราย`, amt: shipSum }
+    ];
+
+    accRows.forEach((row, idx) => {
+      const ry = t1Y + 46 + idx * 48;
+      ctx.fillStyle = idx % 2 === 1 ? '#FAF8FE' : '#FFFFFF';
+      ctx.fillRect(44, ry, 992, 48);
+      ctx.strokeStyle = '#EDE7F6';
+      ctx.beginPath(); ctx.moveTo(44, ry + 48); ctx.lineTo(1036, ry + 48); ctx.stroke();
+
+      const cyRow = ry + 24;
+      ctx.font = `600 18px ${FONT}`;
+      ctx.fillStyle = '#1F1435';
+      ctx.textAlign = 'left';  ctx.fillText(row.label, 68, cyRow);
+
+      ctx.font = `500 18px ${FONT}`;
+      ctx.fillStyle = '#5D5173';
+      ctx.textAlign = 'right'; ctx.fillText(fmtInt(row.rate), 575, cyRow);
+
+      ctx.font = `600 18px ${FONT}`;
+      ctx.fillStyle = row.amt > 0 ? '#250C54' : '#8C81A0';
+      ctx.textAlign = 'right'; ctx.fillText(row.qty, 770, cyRow);
+
+      ctx.font = `700 19px ${FONT}`;
+      ctx.fillStyle = row.amt > 0 ? '#1F1435' : '#8C81A0';
+      ctx.textAlign = 'right'; ctx.fillText(fmtBaht(row.amt), 1012, cyRow);
+    });
+
+    // แถวรวมยอดบัญชี (Double-underline แบบงบบัญชี!)
+    const t1TotY = t1Y + 46 + 4 * 48;
+    ctx.fillStyle = '#FFFBEB';
+    ctx.fillRect(44, t1TotY, 992, 64);
+    ctx.strokeStyle = '#D4AF37';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(44, t1TotY); ctx.lineTo(1036, t1TotY); ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.font = `700 20px ${FONT}`;
+    ctx.fillStyle = '#250C54';
+    ctx.fillText('รวมยอดบัญชีรับโอนทั้งสิ้น', 68, t1TotY + 32);
+
+    ctx.textAlign = 'right';
+    ctx.font = `700 18px ${FONT}`;
+    ctx.fillStyle = '#5D5173';
+    ctx.fillText(`${fmtInt(list.length)} ราย`, 770, t1TotY + 32);
+
+    ctx.font = `700 26px ${FONT}`;
+    ctx.fillStyle = '#250C54';
+    const totStr = `${fmtBaht(grandTotal)} บาท`;
+    ctx.fillText(totStr, 1012, t1TotY + 29);
+
+    // เส้นขีดคู่ใต้ยอดรวม (มาตรฐานทางบัญชี)
+    const totW = ctx.measureText(totStr).width;
+    ctx.strokeStyle = '#250C54';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(1012 - totW, t1TotY + 48);
+    ctx.lineTo(1012, t1TotY + 48);
+    ctx.moveTo(1012 - totW, t1TotY + 53);
+    ctx.lineTo(1012, t1TotY + 53);
+    ctx.stroke();
+
+    ctx.restore();
+    // วาดขอบตาราง 1 ทับให้คม
+    fillRoundRect(44, t1Y, 992, 302, 14, null, '#D4C7EC', 1.5);
+
+    // 5. ส่วนที่ 2: ตารางสรุปแยกตามประเภทรางวัลทั้ง 5 ประเภท (ชื่อเต็มตามประกาศฯ)
+    ctx.fillStyle = '#D4AF37';
+    ctx.fillRect(44, 846, 6, 26);
+    ctx.textAlign = 'left';
+    ctx.font = `700 22px ${FONT}`;
+    ctx.fillStyle = '#250C54';
+    ctx.fillText('2. สรุปยอดตอบรับและยอดเงินแยกตามประเภทรางวัล (ครบทั้ง 5 รางวัล)', 60, 860);
+
+    const t2Y = 886;
+    const t2H = 382;
+    fillRoundRect(44, t2Y, 992, t2H, 14, '#FFFFFF', '#D9CEF0', 1.5);
+
+    ctx.save();
+    roundRectPath(44, t2Y, 992, t2H, 14);
+    ctx.clip();
+
+    ctx.fillStyle = '#F2ECFC';
+    ctx.fillRect(44, t2Y, 992, 46);
+    ctx.strokeStyle = '#DDD3EF';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(44, t2Y + 46); ctx.lineTo(1036, t2Y + 46); ctx.stroke();
+
+    ctx.font = `700 17px ${FONT}`;
+    ctx.fillStyle = '#250C54';
+    ctx.textAlign = 'left';  ctx.fillText('ประเภทรางวัล', 68, t2Y + 23);
+    ctx.textAlign = 'right'; ctx.fillText('ตอบรับ', 560, t2Y + 23);
+    ctx.textAlign = 'right'; ctx.fillText('เกียรติบัตร', 690, t2Y + 23);
+    ctx.textAlign = 'right'; ctx.fillText('โล่ / โล่+กล่อง', 845, t2Y + 23);
+    ctx.textAlign = 'right'; ctx.fillText('ยอดเงิน (บาท)', 1012, t2Y + 23);
+
+    D.AWARDS.forEach((aw, idx) => {
+      const row = byAward[aw.code];
+      const ry = t2Y + 46 + idx * 54;
+      ctx.fillStyle = idx % 2 === 1 ? '#FAF8FE' : '#FFFFFF';
+      ctx.fillRect(44, ry, 992, 54);
+      ctx.strokeStyle = '#EDE7F6';
+      ctx.beginPath(); ctx.moveTo(44, ry + 54); ctx.lineTo(1036, ry + 54); ctx.stroke();
+
+      const cyRow = ry + 27;
+      const active = row.count > 0;
+      ctx.textAlign = 'left';
+      ctx.font = `${active ? '700' : '500'} 18px ${FONT}`;
+      ctx.fillStyle = active ? '#250C54' : '#7C7290';
+      ctx.fillText(row.name, 68, cyRow);
+
+      ctx.textAlign = 'right';
+      ctx.font = `${active ? '700' : '500'} 18px ${FONT}`;
+      ctx.fillStyle = active ? '#065F46' : '#958BA8';
+      ctx.fillText(`${fmtInt(row.count)} ราย`, 560, cyRow);
+
+      ctx.fillStyle = active ? '#1F1435' : '#958BA8';
+      ctx.fillText(`${fmtInt(row.cert)} ใบ`, 690, cyRow);
+      ctx.fillText(`${fmtInt(row.plaque)} / ${fmtInt(row.plaqueBox)}`, 845, cyRow);
+
+      ctx.font = `${active ? '700' : '500'} 19px ${FONT}`;
+      ctx.fillStyle = active ? '#250C54' : '#958BA8';
+      ctx.fillText(fmtBaht(row.total), 1012, cyRow);
+    });
+
+    // แถวรวมท้ายตาราง 2
+    const t2TotY = t2Y + 46 + 5 * 54;
+    ctx.fillStyle = '#F3EEFC';
+    ctx.fillRect(44, t2TotY, 992, 66);
+    ctx.strokeStyle = '#4C1D95';
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(44, t2TotY); ctx.lineTo(1036, t2TotY); ctx.stroke();
+
+    ctx.textAlign = 'left';
+    ctx.font = `700 19px ${FONT}`;
+    ctx.fillStyle = '#250C54';
+    ctx.fillText('รวมทั้งสิ้น 5 ประเภทรางวัล', 68, t2TotY + 33);
+
+    ctx.textAlign = 'right';
+    ctx.font = `700 18px ${FONT}`;
+    ctx.fillStyle = '#250C54';
+    ctx.fillText(`${fmtInt(list.length)} ราย`, 560, t2TotY + 33);
+    ctx.fillText(`${fmtInt(certCount)} ใบ`, 690, t2TotY + 33);
+    ctx.fillText(`${fmtInt(plaqueCount)} / ${fmtInt(plaqueBoxCount)}`, 845, t2TotY + 33);
+    ctx.font = `700 22px ${FONT}`;
+    ctx.fillText(fmtBaht(grandTotal), 1012, t2TotY + 33);
+
+    ctx.restore();
+    fillRoundRect(44, t2Y, 992, t2H, 14, null, '#D4C7EC', 1.5);
+
+    // 6. กล่องข้อมูลบัญชีรับโอนและหน่วยงานผู้จัดทำด้านล่าง
+    fillRoundRect(44, 1296, 992, 136, 14, '#FFFFFF', '#DDD3EF', 1.5);
+
+    ctx.textAlign = 'left';
+    ctx.font = `700 17px ${FONT}`;
+    ctx.fillStyle = '#250C54';
+    ctx.fillText('บัญชีรับโอนค่าจัดทำรางวัล: นางสาว ตรงกมล บุตรโท  (พร้อมเพย์ xxx-xxx-6354  •  บัญชี 0200xxxx9757)', 68, 1330);
+
+    ctx.font = `500 16px ${FONT}`;
+    ctx.fillStyle = '#4A3E63';
+    ctx.fillText('จัดทำโดย: กลุ่มบริหารงานบุคคล สำนักงานศึกษาธิการจังหวัดอุบลราชธานี  •  โทร. 045-959-660 ต่อ 105', 68, 1366);
+
+    ctx.fillStyle = '#6B5E82';
+    ctx.fillText('กำหนดพิธีมอบรางวัล: วันเสาร์ที่ 16 มกราคม 2570 ณ โรงแรมสุนีย์แกรนด์ จังหวัดอุบลราชธานี', 68, 1400);
+
+    // ป้ายประทับเวลาด้านขวาล่าง
+    fillRoundRect(806, 1356, 206, 56, 10, '#ECFDF3', '#86EFAC', 1.2);
+    ctx.textAlign = 'center';
+    ctx.font = `700 14px ${FONT}`;
+    ctx.fillStyle = '#065F46';
+    ctx.fillText('สรุปยอดอัตโนมัติจากระบบฯ', 909, 1375);
+    ctx.font = `600 14px ${FONT}`;
+    ctx.fillStyle = '#047857';
+    ctx.fillText(shortTimestamp, 909, 1396);
+
+    // แถบม่วงปิดท้ายล่างสุด
+    ctx.fillStyle = '#250C54';
+    ctx.fillRect(0, H - 14, W, 14);
+
+    return {
+      canvas,
+      dataUrl: canvas.toDataURL('image/png'),
+      fileName: `สรุปยอดตอบรับรางวัลวันครู71_${fileStamp}.png`,
+      fullTimestamp,
+      summaryCaption: [
+        `📊 รายงานสรุปยอดตอบรับการเข้ารับรางวัล งานวันครู ครั้งที่ 71`,
+        `🕒 ${fullTimestamp}`,
+        `✅ ผู้ตอบรับทั้งหมด: ${fmtInt(list.length)} ราย (วันครูฯ ${fmtInt(selfCount)} / ศธจ. ${fmtInt(officeCount)} / ไปรษณีย์ ${fmtInt(postalCount)})`,
+        `🏅 รายการจัดทำ: เกียรติบัตร ${fmtInt(certCount)} ใบ • โล่รางวัล ${fmtInt(plaqueCount)} ชิ้น • โล่พร้อมกล่อง ${fmtInt(plaqueBoxCount)} ชิ้น`,
+        `💰 ยอดบัญชีรับโอนรวมทั้งสิ้น: ${fmtBaht(grandTotal)} บาท`
+      ].join('\n')
+    };
+  }
+
+  async function openConfirmationAccountingImageModal(list, settings) {
+    const nowDate = new Date();
+    const res = await generateConfirmAccountingCanvas(list, settings, nowDate);
+    const html = `
+      <div class="modal-header">
+        <h3>${U.icon('image', 18)} ภาพสรุปยอดตอบรับและบัญชีรับโอน (พร้อมส่งให้ผู้บริหาร)</h3>
+        <button type="button" class="modal-close" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
+      </div>
+      <div class="modal-body" style="background:#F3F0F8; text-align:center;">
+        <div style="font-size:0.86rem; color:var(--ink-secondary); margin-bottom:10px;">
+          <strong>${esc(res.fullTimestamp)}</strong> • กดปุ่ม <strong>บันทึกเป็นรูปภาพ (.png)</strong> หรือ <strong>คัดลอกรูปภาพ</strong> เพื่อวาง (Ctrl+V) ส่งใน LINE ได้ทันที
+        </div>
+        <div style="max-height:62vh; overflow:auto; border-radius:12px; border:1px solid var(--border-strong); background:#FFFFFF; padding:8px;">
+          <img id="accountingSummaryImgPreview" src="${res.dataUrl}" alt="ภาพสรุปยอดตอบรับและบัญชีรับโอน" style="width:100%; max-width:560px; height:auto; display:block; margin:0 auto; border-radius:8px; box-shadow:0 4px 18px rgba(37,12,84,0.12);">
+        </div>
+      </div>
+      <div class="modal-footer" style="flex-wrap:wrap; gap:8px;">
+        <button type="button" class="btn btn-gold" id="btnDownloadAccPng">${U.icon('download', 16)} บันทึกเป็นรูปภาพ (.png)</button>
+        <button type="button" class="btn btn-line-green" id="btnCopyAccPng">${U.icon('clipboard', 16)} คัดลอกรูปภาพ (วางส่ง LINE ได้เลย)</button>
+        <button type="button" class="btn btn-secondary" id="btnCopyAccCaption">${U.icon('fileText', 15)} คัดลอกข้อความสรุป</button>
+        <button type="button" class="btn btn-secondary" onclick="window.App.closeModal()">ปิด</button>
+      </div>
+    `;
+    window.App.openModal(html);
+
+    document.querySelector('#btnDownloadAccPng')?.addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.href = res.dataUrl;
+      a.download = res.fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.App.toast(`บันทึกรูปภาพ ${res.fileName} เรียบร้อยแล้ว!`, 'ok');
+    });
+
+    document.querySelector('#btnCopyAccPng')?.addEventListener('click', async () => {
+      try {
+        if (!navigator.clipboard || typeof ClipboardItem === 'undefined') {
+          throw new Error('เบราว์เซอร์ไม่รองรับการคัดลอกภาพโดยตรง');
+        }
+        const blob = await new Promise(resolve => res.canvas.toBlob(resolve, 'image/png'));
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        window.App.toast('คัดลอกรูปภาพแล้ว! เปิดแชท LINE แล้วกด Ctrl+V วางส่งให้ท่านศึกษาฯ ได้ทันทีครับ', 'ok');
+      } catch (err) {
+        window.App.toast('กรุณากดปุ่ม "บันทึกเป็นรูปภาพ (.png)" แล้วส่งไฟล์ภาพใน LINE แทนครับ', 'info');
+      }
+    });
+
+    document.querySelector('#btnCopyAccCaption')?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(res.summaryCaption);
+        window.App.toast('คัดลอกข้อความสรุปยอดเรียบร้อยแล้ว!', 'ok');
+      } catch (err) {
+        window.prompt('คัดลอกข้อความสรุป:', res.summaryCaption);
+      }
+    });
+  }
+
   function renderConfirmationsTab(host) {
     const { confirmations, settings, applications } = portalState.data;
     const list = confirmations || [];
@@ -3610,6 +4118,13 @@ window.PortalViews = (() => {
     const earlyUnconfirmedApps = earlyEligibleApps.filter(a => !confirmedSet.has(String(a.appCode || '').toUpperCase()));
     const earlyPendingEmailApps = earlyUnconfirmedApps.filter(a => !String(a.earlyConfirmEmailSentAt || '').trim() && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(a.email || '').trim()));
     const brevoActive = String(settings.brevoEnabled || '').toUpperCase() === 'TRUE';
+    const backupRelayCount = [1, 2, 3, 4].filter(i => /^https:\/\/script\.google\.com\//i.test(String(settings['emailRelayUrl' + i] || '').trim())).length;
+    const altPipeReady = brevoActive || backupRelayCount > 0;
+    const altPipeLabel = brevoActive && backupRelayCount > 0
+      ? `Brevo + Gmail สำรอง ${backupRelayCount} บัญชี (พร้อมส่งสูงสุด ${300 + backupRelayCount * 100} ฉบับ/วัน)`
+      : (backupRelayCount > 0
+          ? `Gmail สำรอง ${backupRelayCount} บัญชี (พร้อมส่งฟรี +${backupRelayCount * 100} ฉบับ/วัน)`
+          : (brevoActive ? 'Brevo API: พร้อมส่ง (ฟรี 300 ฉบับ/วัน)' : 'ยังไม่ได้ตั้งค่าท่อส่งสำรอง/Brevo (ตั้งค่าในแท็บตั้งค่าระบบ)'));
     const selfCount = list.filter(c => !String(c.attendanceType || '').includes('ไปรษณีย์') && !String(c.attendanceType || '').includes('สำนักงานศึกษาธิการจังหวัด')).length;
     const officeCount = list.filter(c => String(c.attendanceType || '').includes('สำนักงานศึกษาธิการจังหวัด')).length;
     const postalCount = list.filter(c => String(c.attendanceType || '').includes('ไปรษณีย์')).length;
@@ -3628,6 +4143,7 @@ window.PortalViews = (() => {
         <div class="panel-head">
           <h2>${U.icon('calendar', 20)} รายชื่อผู้ตอบรับการเข้ารับรางวัล งานวันครู ครั้งที่ 71 (${list.length} รายการ)</h2>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-line-green btn-sm" id="btnExportConfirmSummaryImg">${U.icon('image', 15)} บันทึกภาพสรุปยอดบัญชี (.png)</button>
             ${isAdminUser ? `<button type="button" class="btn btn-primary btn-sm" id="btnPreviewConfirmAsAdmin">${U.icon('eye', 15)} ทดลองใช้งานแบบตอบรับ (5 รางวัล)</button>` : ''}
             <button type="button" class="btn btn-gold btn-sm" id="btnPrintShippingLabels">${U.icon('printer', 15)} พิมพ์ใบปะหน้าพัสดุ (${postalCount} ราย)</button>
             <button type="button" class="btn btn-secondary btn-sm" id="btnExportConfExcel">${U.icon('download', 15)} พิมพ์ Excel แยกชีตร้านค้า (.xlsx)</button>
@@ -3660,15 +4176,15 @@ window.PortalViews = (() => {
                   ผ่านคุณสมบัติแล้ว <strong>${earlyEligibleApps.length} ราย</strong> •
                   ตอบรับแล้ว <strong>${earlyConfirmedCount} ราย</strong> •
                   ยังไม่ตอบรับ <strong style="color:#B45309;">${earlyUnconfirmedApps.length} ราย</strong>
-                  (รอส่งอีเมลแจ้งผ่าน Brevo <strong>${earlyPendingEmailApps.length} ราย</strong> — ไม่กินโควตา Gmail เดิม!)
+                  (รอส่งอีเมลแจ้งผ่านท่อแยก <strong>${earlyPendingEmailApps.length} ราย</strong> — ไม่กินโควตา Gmail หลัก!)
                 </div>
               </div>
-              <span class="badge ${brevoActive ? 'badge-green' : 'badge-amber'}">${brevoActive ? 'Brevo API: พร้อมส่ง (ฟรี 300 ฉบับ/วัน)' : 'Brevo API: ยังไม่ได้เปิด (ตั้งค่าในแท็บตั้งค่าระบบ)'}</span>
+              <span class="badge ${altPipeReady ? 'badge-green' : 'badge-amber'}">${esc(altPipeLabel)}</span>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
               ${isAdminUser ? `
                 <button type="button" class="btn btn-primary btn-sm" id="btnSendEarlyConfirmBatch" ${earlyPendingEmailApps.length === 0 ? 'disabled' : ''}>
-                  ${U.icon('send', 15)} ส่งอีเมลเชิญตอบรับย้อนหลังผ่าน Brevo (รอส่ง ${earlyPendingEmailApps.length} ราย / สูงสุด 50 รายต่อรอบ)
+                  ${U.icon('send', 15)} ส่งอีเมลเชิญตอบรับย้อนหลัง (รอส่ง ${earlyPendingEmailApps.length} ราย / สูงสุด 50 รายต่อรอบ)
                 </button>
               ` : ''}
               <button type="button" class="btn btn-line-green btn-sm" id="btnCopyEarlyBroadcast">
@@ -3720,6 +4236,10 @@ window.PortalViews = (() => {
         ${renderPaginationBar(pg, 'conf')}
       </div>
     `;
+
+    host.querySelector('#btnExportConfirmSummaryImg')?.addEventListener('click', () => {
+      openConfirmationAccountingImageModal(list, settings);
+    });
 
     host.querySelector('#btnPreviewConfirmAsAdmin')?.addEventListener('click', () => {
       window.App.navigate('confirm', { preview: '1' });
@@ -4062,6 +4582,13 @@ window.PortalViews = (() => {
               <input type="number" id="setShipFee" min="0" value="${esc(getEffectiveFee(s.shippingFeeAmount, 100))}">
             </div>
             <div class="field full">
+              <label for="setSupplementDeadline">กำหนดวัน–เวลาปิดรับ “เอกสารเพิ่มเติม” (ผ่อนผันเฉพาะผู้ที่ยื่นใบสมัครและได้รับรหัสก่อน 25 ธ.ค. 2569 เวลา 23.59 น. แล้วเท่านั้น)</label>
+              <input type="datetime-local" id="setSupplementDeadline" value="${esc(U.normalizeSupplementIso(s.supplementDeadlineIso).slice(0, 16))}" style="max-width:320px;">
+              <div style="font-size:0.81rem; color:var(--ink-muted); margin-top:4px;">
+                * ใบสมัครรายใหม่ยังคงปิดอัตโนมัติตรงเวลา <strong>25 ธันวาคม 2569 เวลา 23.59 น.</strong> ตามประกาศฯ • ค่าเริ่มต้นส่งเอกสารเพิ่มเติม: <strong>26 ธันวาคม 2569 เวลา 16.30 น.</strong> (ไม่ให้ผู้ยื่นวันสุดท้ายเสียสิทธิ์ และยังทันกรรมการตรวจก่อนประกาศผล 29 ธ.ค. 2569)
+              </div>
+            </div>
+            <div class="field full">
               <label for="setContact">เบอร์โทร / ช่องทางติดต่อสอบถาม</label>
               <input type="text" id="setContact" value="${esc(s.contactPhone || '')}">
             </div>
@@ -4162,6 +4689,42 @@ window.PortalViews = (() => {
             </div>
           </div>
 
+          <!-- ส่วนตั้งค่าท่อส่งอีเมล Gmail สำรอง 4 บัญชี (Auto-Failover +400 ฉบับ/วัน ฟรี 100% ไม่ติดรีวิวสแปม!) -->
+          <div style="margin-top:18px; padding:18px; background:#EEF2FF; border:1.5px solid #A5B4FC; border-radius:var(--radius-md);">
+            <div style="margin-bottom:12px;">
+              <strong style="color:#1E1B4B; display:flex; align-items:center; gap:7px;">${U.icon('send', 16)} ท่อส่งอีเมล Gmail สำรอง 4 บัญชี (สลับท่ออัตโนมัติ Auto-Failover ฟรี +400 ฉบับ/วัน!)</strong>
+              <div style="font-size:0.83rem; color:#3730A3; margin-top:3px;">
+                เมื่อโควตา Gmail หลัก (100/วัน) เต็ม ระบบจะสลับไปส่งแจ้งขอเอกสารเพิ่มเติมผ่าน <strong>Gmail สำรอง #1 → #2 → #3 → #4 → Brevo</strong> ให้อัตโนมัติ (วางโค้ด <code>gas/EmailRelay.gs</code> ในบัญชีสำรองแล้วนำ Web App URL มาวางด้านล่าง)
+              </div>
+            </div>
+            <div class="form-grid">
+              <div class="field span-2">
+                <label for="setEmailRelay1">ท่อสำรอง #1 — ubonpeo.moe@gmail.com (Web App URL ลงท้าย /exec)</label>
+                <input type="url" id="setEmailRelay1" value="${esc(s.emailRelayUrl1 || '')}" placeholder="https://script.google.com/macros/s/xxxxx/exec">
+              </div>
+              <div class="field span-2">
+                <label for="setEmailRelay2">ท่อสำรอง #2 — khanittha.harasan@gmail.com (Web App URL ลงท้าย /exec)</label>
+                <input type="url" id="setEmailRelay2" value="${esc(s.emailRelayUrl2 || '')}" placeholder="https://script.google.com/macros/s/xxxxx/exec">
+              </div>
+              <div class="field span-2">
+                <label for="setEmailRelay3">ท่อสำรอง #3 — kumwahn.khanittha@gmail.com (Web App URL ลงท้าย /exec)</label>
+                <input type="url" id="setEmailRelay3" value="${esc(s.emailRelayUrl3 || '')}" placeholder="https://script.google.com/macros/s/xxxxx/exec">
+              </div>
+              <div class="field span-2">
+                <label for="setEmailRelay4">ท่อสำรอง #4 — kumwahnharasan3@gmail.com (Web App URL ลงท้าย /exec)</label>
+                <input type="url" id="setEmailRelay4" value="${esc(s.emailRelayUrl4 || '')}" placeholder="https://script.google.com/macros/s/xxxxx/exec">
+              </div>
+              <div class="field">
+                <label for="setEmailRelaySecret">รหัสลับเชื่อมต่อท่อสำรอง (ต้องตรงกับ RELAY_SECRET ใน EmailRelay.gs)</label>
+                <input type="text" id="setEmailRelaySecret" value="${esc(s.emailRelaySecret || 'UBN69-PEO-RELAY-2569')}">
+              </div>
+            </div>
+            <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <button type="button" class="btn btn-primary btn-sm" id="btnTestEmailRelays">${U.icon('checkCircle', 14)} ตรวจโควตาคงเหลือ &amp; ทดสอบเชื่อมต่อทั้ง 4 ท่อสำรอง</button>
+            </div>
+            <div id="emailRelayStatusBox" style="margin-top:10px;"></div>
+          </div>
+
           <div style="display:flex; justify-content:flex-end; margin-top:20px;">
             <button type="submit" class="btn btn-primary" id="btnSaveSettings">${U.icon('checkCircle', 17)} บันทึกการตั้งค่าระบบทั้งหมด</button>
           </div>
@@ -4216,6 +4779,48 @@ window.PortalViews = (() => {
       window.App.toast(r.ok ? r.message : r.error, r.ok ? 'ok' : 'err');
     });
 
+    host.querySelector('#btnTestEmailRelays')?.addEventListener('click', async () => {
+      const btn = host.querySelector('#btnTestEmailRelays');
+      const box = host.querySelector('#emailRelayStatusBox');
+      btn.disabled = true;
+      btn.textContent = 'กำลังตรวจโควตาทั้ง 4 บัญชีสำรอง...';
+      const relayUrls = [
+        host.querySelector('#setEmailRelay1')?.value.trim() || '',
+        host.querySelector('#setEmailRelay2')?.value.trim() || '',
+        host.querySelector('#setEmailRelay3')?.value.trim() || '',
+        host.querySelector('#setEmailRelay4')?.value.trim() || ''
+      ];
+      const r = await window.ApiClient.call('adminTestEmailRelays', {
+        relayUrls,
+        emailRelaySecret: host.querySelector('#setEmailRelaySecret')?.value.trim() || 'UBN69-PEO-RELAY-2569'
+      });
+      btn.disabled = false;
+      btn.innerHTML = `${U.icon('checkCircle', 14)} ตรวจโควตาคงเหลือ &amp; ทดสอบเชื่อมต่อทั้ง 4 ท่อสำรอง`;
+      if (!r.ok) {
+        window.App.toast(r.error || 'ตรวจสอบไม่สำเร็จ', 'err');
+        return;
+      }
+      if (box) {
+        box.innerHTML = `
+          <div style="background:#FFFFFF; border:1px solid #C7D2FE; border-radius:10px; padding:12px 14px; font-size:0.84rem;">
+            <div style="font-weight:700; color:#1E1B4B; margin-bottom:8px;">
+              โควตารวมทั้งหมดวันนี้: <span style="color:#059669; font-size:1rem;">${Number(r.totalCombinedQuota || 0).toLocaleString()} ฉบับ</span>
+              (Gmail หลัก ${Number(r.primaryRemainingQuota || 0)} + สำรอง ${Number(r.totalBackupQuota || 0)} ฉบับ)
+            </div>
+            <div style="display:flex; flex-direction:column; gap:5px;">
+              ${(r.relays || []).map(x => `
+                <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; padding:5px 8px; border-radius:6px; background:${x.ok ? '#ECFDF3' : (x.configured ? '#FEF2F2' : '#F8FAFC')};">
+                  <span><strong>ท่อ #${x.slot}:</strong> ${esc(x.senderEmail || x.hintEmail)}</span>
+                  <span style="font-weight:600; color:${x.ok ? '#065F46' : (x.configured ? '#B91C1C' : '#64748B')};">${esc(x.status)}</span>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }
+      window.App.toast(`ตรวจสอบครบแล้ว! โควตาส่งอีเมลรวมวันนี้ ${Number(r.totalCombinedQuota || 0).toLocaleString()} ฉบับ`, 'ok');
+    });
+
     host.querySelector('#btnRecalcAllEvals')?.addEventListener('click', async () => {
       if (!confirm('คำนวณผลผ่าน/ไม่ผ่านและสิทธิ์โอนราชธานีใหม่ทุกรายการตามเกณฑ์คะแนนที่บันทึกไว้ใช่หรือไม่?')) return;
       const r = await window.ApiClient.call('adminRecalculateAllEvaluations', {});
@@ -4260,7 +4865,13 @@ window.PortalViews = (() => {
           brevoEnabled: host.querySelector('#setBrevoEnabled').checked ? 'TRUE' : 'FALSE',
           brevoApiKey: host.querySelector('#setBrevoApiKey').value.trim(),
           brevoSenderEmail: host.querySelector('#setBrevoSenderEmail').value.trim(),
-          brevoSenderName: host.querySelector('#setBrevoSenderName').value.trim()
+          brevoSenderName: host.querySelector('#setBrevoSenderName').value.trim(),
+          supplementDeadlineIso: (host.querySelector('#setSupplementDeadline')?.value || '2026-12-26T16:30') + ':00+07:00',
+          emailRelayUrl1: host.querySelector('#setEmailRelay1')?.value.trim() || '',
+          emailRelayUrl2: host.querySelector('#setEmailRelay2')?.value.trim() || '',
+          emailRelayUrl3: host.querySelector('#setEmailRelay3')?.value.trim() || '',
+          emailRelayUrl4: host.querySelector('#setEmailRelay4')?.value.trim() || '',
+          emailRelaySecret: host.querySelector('#setEmailRelaySecret')?.value.trim() || 'UBN69-PEO-RELAY-2569'
         }
       });
       if (r.ok) {

@@ -49,10 +49,10 @@ window.ApiClient = (() => {
     const slowActions = [
       'createApplication', 'finalizeApplication', 'uploadDocument', 'uploadSupplementDocument',
       'finalizeSupplementUpload', 'uploadConfirmationSlip', 'bulkSaveEvaluations',
-      'adminUpdateSettings', 'adminTestBrevoEmail', 'adminSendEarlyConfirmBatch',
+      'adminUpdateSettings', 'adminTestBrevoEmail', 'adminTestEmailRelays', 'adminSendEarlyConfirmBatch',
       'adminSendResultEmailBatch', 'adminTestLineOaBot', 'adminTestTelegram', 'adminRecalculateAllEvaluations'
     ];
-    const noRetryActions = ['adminTestBrevoEmail', 'adminSendEarlyConfirmBatch', 'adminSendResultEmailBatch'];
+    const noRetryActions = ['adminTestBrevoEmail', 'adminTestEmailRelays', 'adminSendEarlyConfirmBatch', 'adminSendResultEmailBatch'];
     const maxRetries = noRetryActions.includes(action) ? 0 : (action === 'createApplication' ? 1 : retries);
     let lastErr = null;
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -107,6 +107,12 @@ window.ApiClient = (() => {
       settings: {
         applicationOpen: 'TRUE',
         applicationDeadline: '2026-12-25',
+        supplementDeadlineIso: '2026-12-26T16:30:00+07:00',
+        emailRelaySecret: 'UBN69-PEO-RELAY-2569',
+        emailRelayUrl1: '',
+        emailRelayUrl2: '',
+        emailRelayUrl3: '',
+        emailRelayUrl4: '',
         announcementPublished: 'FALSE', // ล็อกไว้จนถึงวันที่ 29 ธันวาคม 2569 ตามประกาศฯ
         announcementUnlockDate: '2026-12-29',
         announcementDateText: 'วันอังคารที่ 29 ธันวาคม 2569',
@@ -419,6 +425,9 @@ window.ApiClient = (() => {
           applicationOpen: db.settings.applicationOpen === 'TRUE' && !deadlinePassed,
           deadlinePassed,
           applicationDeadline: db.settings.applicationDeadline,
+          supplementDeadlineIso: window.Utils.normalizeSupplementIso(db.settings.supplementDeadlineIso),
+          supplementDeadlineText: window.Utils.formatSupplementDeadlineThai(db.settings.supplementDeadlineIso),
+          supplementDeadlinePassed: window.Utils.isSupplementDeadlinePassed(db.settings.supplementDeadlineIso),
           announcementPublished: annActive,
           announcementDateUnlocked: dateUnlocked,
           announcementDateText: db.settings.announcementDateText,
@@ -586,8 +595,11 @@ window.ApiClient = (() => {
           hasCertForm: !!found.certFormFileId,
           hasExtra: !!found.extraFileId,
           awardAnnex: window.AWARD_DATA.getAwardByCode(found.awardCode).annex,
-          canUploadSupplement: (found.status === 'ขอเอกสารเพิ่มเติม' || found.status === 'กำลังอัปโหลดเอกสาร') && !window.Utils.isApplicationDeadlinePassed(),
+          canUploadSupplement: (found.status === 'ขอเอกสารเพิ่มเติม' || found.status === 'กำลังอัปโหลดเอกสาร') && !window.Utils.isSupplementDeadlinePassed(db.settings.supplementDeadlineIso),
           deadlinePassed: window.Utils.isApplicationDeadlinePassed(),
+          supplementDeadlineIso: window.Utils.normalizeSupplementIso(db.settings.supplementDeadlineIso),
+          supplementDeadlineText: window.Utils.formatSupplementDeadlineThai(db.settings.supplementDeadlineIso),
+          supplementDeadlinePassed: window.Utils.isSupplementDeadlinePassed(db.settings.supplementDeadlineIso),
           lastApplicantNotifAt: found.lastApplicantNotifAt || '',
           staffChecklistJson: found.staffChecklistJson || '',
           announcementDateUnlocked: dateUnlocked,
@@ -806,8 +818,8 @@ window.ApiClient = (() => {
     }
 
     if (action === 'uploadSupplementDocument') {
-      if (window.Utils.isApplicationDeadlinePassed()) {
-        return { ok: false, error: 'เลยกำหนดส่งเอกสารแล้ว (สิ้นสุดเวลา 23.59 น. ของวันศุกร์ที่ 25 ธันวาคม 2569)' };
+      if (window.Utils.isSupplementDeadlinePassed(db.settings.supplementDeadlineIso)) {
+        return { ok: false, error: `เลยกำหนดส่งเอกสารเพิ่มเติมแล้ว (สิ้นสุด ${window.Utils.formatSupplementDeadlineThai(db.settings.supplementDeadlineIso)})` };
       }
       const code = String(data.appCode || '').trim().toUpperCase();
       const cid = String(data.citizenId || '').replace(/\D/g, '');
@@ -1582,6 +1594,20 @@ window.ApiClient = (() => {
       });
       saveDb(db);
       return { ok: true, updatedCount: cnt };
+    }
+
+    if (action === 'adminTestEmailRelays') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      const urls = Array.isArray(data.relayUrls) ? data.relayUrls : [db.settings.emailRelayUrl1, db.settings.emailRelayUrl2, db.settings.emailRelayUrl3, db.settings.emailRelayUrl4];
+      const hints = ['ubonpeo.moe@gmail.com', 'khanittha.harasan@gmail.com', 'kumwahn.khanittha@gmail.com', 'kumwahnharasan3@gmail.com'];
+      let totalBackup = 0;
+      const relays = hints.map((h, idx) => {
+        const u = String(urls[idx] || '').trim();
+        if (!u) return { slot: idx + 1, hintEmail: h, configured: false, ok: false, remainingQuota: 0, status: 'ยังไม่วางลิงก์' };
+        totalBackup += 100;
+        return { slot: idx + 1, hintEmail: h, configured: true, ok: true, senderEmail: h, remainingQuota: 100, status: 'พร้อมใช้งาน (เหลือ 100 ฉบับ — Demo)' };
+      });
+      return { ok: true, primaryRemainingQuota: 100, totalBackupQuota: totalBackup, totalCombinedQuota: 100 + totalBackup, relays };
     }
 
     if (action === 'adminGetAuditLogs') {
