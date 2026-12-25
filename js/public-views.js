@@ -171,7 +171,7 @@ window.PublicViews = (() => {
     const visitToday = Number(visits.today ?? visits.todayVisits ?? 0);
     const deadlinePassed = U.isApplicationDeadlinePassed() || !settings.applicationOpen;
     const isResultsReady = settings.announcementPublished && U.isAnnouncementDateReached();
-    const earlyAwards = Array.isArray(settings.earlyConfirmAwards) ? settings.earlyConfirmAwards : ['KN', 'JR'];
+    const earlyAwards = (Array.isArray(settings.earlyConfirmAwards) ? settings.earlyConfirmAwards : ['RT', 'KN', 'PC', 'JR']).filter(x => x !== 'PS');
     const isEarlyConfirmActive = !isResultsReady && settings.earlyConfirmEnabled !== false && earlyAwards.length > 0;
     const pdfAnn = U.getOfficialFormPdf('ANNOUNCEMENT');
     const pdfJR = U.getOfficialFormPdf('JR');
@@ -211,7 +211,7 @@ window.PublicViews = (() => {
               </a>
               ${isEarlyConfirmActive ? `
                 <a href="#confirm" class="btn btn-line-green" data-route="confirm">
-                  ${U.icon('checkCircle', 18)} ตอบรับล่วงหน้า (รางวัลอุบลเสมาคุณูปการ / รางวัลอุบลเสมาจริยากร)
+                  ${U.icon('checkCircle', 18)} ตอบรับล่วงหน้า (4 รางวัลที่ผ่านตรวจเอกสารแล้ว)
                 </a>
               ` : ''}
               <a href="#status" class="btn btn-ghost-light" data-route="status">
@@ -2256,9 +2256,17 @@ window.PublicViews = (() => {
               <div>
                 <strong>ขอแสดงความยินดี! ท่านมีรายชื่อในประกาศผลผู้ได้รับ${esc(app.awardName)}</strong><br>
                 ${app.confirmed
-                  ? `ท่านได้ตอบรับการเข้ารับรางวัลเรียบร้อยแล้ว (${esc(app.confirmationSummary?.attendanceType || '')} • ${esc(app.confirmationSummary?.wantCertificate || '')} • ${esc(app.confirmationSummary?.wantPlaque || '')}${app.confirmationSummary?.totalAmount ? ` • ยอดชำระ ${Number(app.confirmationSummary.totalAmount).toLocaleString()} บาท` : ''})`
+                  ? `ท่านได้ตอบรับการเข้ารับรางวัลเรียบร้อยแล้ว (${esc([
+                      app.confirmationSummary?.attendanceType,
+                      String(app.confirmationSummary?.wantCertificate || '').includes('ประสงค์รับเกียรติบัตร') ? app.confirmationSummary.wantCertificate : '',
+                      String(app.confirmationSummary?.wantPlaque || '').includes('ประสงค์รับโล่รางวัล') ? app.confirmationSummary.wantPlaque : '',
+                      String(app.confirmationSummary?.wantPlaqueBox || '').includes('ประสงค์รับโล่รางวัลพร้อมกล่อง') ? app.confirmationSummary.wantPlaqueBox : '',
+                      app.confirmationSummary?.totalAmount ? `ยอดชำระ ${Number(app.confirmationSummary.totalAmount).toLocaleString()} บาท` : ''
+                    ].filter(Boolean).join(' • '))})`
                   : (app.confirmationOpen
-                      ? 'ระบบเปิดให้ตอบรับการเข้ารับรางวัล พร้อมคำนวณค่าจัดทำเกียรติบัตร/โล่รางวัลและแนบสลิปแล้ว กรุณาดำเนินการยืนยันการตอบรับ'
+                      ? (settingsStatus.certOptionEnabled === true
+                          ? 'ระบบเปิดให้ตอบรับการเข้ารับรางวัล พร้อมคำนวณค่าจัดทำเกียรติบัตร/โล่รางวัลและแนบสลิปแล้ว กรุณาดำเนินการยืนยันการตอบรับ'
+                          : 'ระบบเปิดให้ตอบรับการเข้ารับรางวัล พร้อมคำนวณค่าจัดทำโล่รางวัล (1,000 บาท) / โล่รางวัลพร้อมกล่อง (1,200 บาท) และแนบสลิปแล้ว กรุณาดำเนินการยืนยันการตอบรับ')
                       : 'ระบบตอบรับการเข้ารับรางวัลจะเปิดใช้งานในวันอังคารที่ 29 ธันวาคม 2569')}
               </div>
             </div>
@@ -2269,8 +2277,16 @@ window.PublicViews = (() => {
               <div>
                 <strong>${app.confirmed ? 'บันทึกแบบตอบรับการเข้ารับรางวัลล่วงหน้าเรียบร้อยแล้ว!' : `เปิดให้ตอบรับการเข้ารับรางวัลล่วงหน้าสำหรับ “${esc(app.awardName)}”`}</strong><br>
                 ${app.confirmed
-                  ? `ข้อมูลตอบรับล่าสุด: ${esc(app.confirmationSummary?.attendanceType || '')} • ${esc(app.confirmationSummary?.wantCertificate || '')} • ${esc(app.confirmationSummary?.wantPlaque || '')}${app.confirmationSummary?.totalAmount ? ` • ยอดชำระ ${Number(app.confirmationSummary.totalAmount).toLocaleString()} บาท` : ''}`
-                  : 'ใบสมัครของท่านผ่านการตรวจสอบคุณสมบัติเบื้องต้นจากเจ้าหน้าที่แล้ว ท่านสามารถกรอกแบบตอบรับ เลือกรายการเกียรติบัตร/โล่รางวัล และชำระค่าจัดทำล่วงหน้าได้ทันที (กรณีไม่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการ คืนค่าใช้จ่ายเต็มจำนวน 100%)'}
+                  ? `ข้อมูลตอบรับล่าสุด: ${esc([
+                      app.confirmationSummary?.attendanceType,
+                      String(app.confirmationSummary?.wantCertificate || '').includes('ประสงค์รับเกียรติบัตร') ? app.confirmationSummary.wantCertificate : '',
+                      String(app.confirmationSummary?.wantPlaque || '').includes('ประสงค์รับโล่รางวัล') ? app.confirmationSummary.wantPlaque : '',
+                      String(app.confirmationSummary?.wantPlaqueBox || '').includes('ประสงค์รับโล่รางวัลพร้อมกล่อง') ? app.confirmationSummary.wantPlaqueBox : '',
+                      app.confirmationSummary?.totalAmount ? `ยอดชำระ ${Number(app.confirmationSummary.totalAmount).toLocaleString()} บาท` : ''
+                    ].filter(Boolean).join(' • '))}`
+                  : (settingsStatus.certOptionEnabled === true
+                      ? 'ใบสมัครของท่านผ่านการตรวจสอบคุณสมบัติเบื้องต้นจากเจ้าหน้าที่แล้ว ท่านสามารถกรอกแบบตอบรับ เลือกรายการเกียรติบัตร/โล่รางวัล และชำระค่าจัดทำล่วงหน้าได้ทันที (กรณีไม่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการ คืนค่าใช้จ่ายเต็มจำนวน 100%)'
+                      : 'ใบสมัครของท่านผ่านการตรวจสอบคุณสมบัติและเอกสารเบื้องต้นจากเจ้าหน้าที่แล้ว ท่านสามารถกรอกแบบตอบรับ เลือกรายการโล่รางวัล (1,000 บาท) หรือโล่รางวัลพร้อมกล่อง (1,200 บาท) และชำระค่าจัดทำล่วงหน้าได้ทันที (กรณีไม่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการ คืนค่าใช้จ่ายเต็มจำนวน 100%)')}
               </div>
             </div>
             <a href="#confirm?code=${encodeURIComponent(app.appCode)}" class="btn btn-gold" data-route="confirm">${U.icon('checkCircle', 17)} ${app.confirmed ? 'ดู / แก้ไขแบบตอบรับการเข้ารับรางวัล' : 'กรอกแบบตอบรับการเข้ารับรางวัลล่วงหน้าทันที'}</a>
@@ -2611,9 +2627,13 @@ window.PublicViews = (() => {
     const settings = appState.bootstrap?.settings || {};
     const dateUnlocked = U.isAnnouncementDateReached() && settings.announcementDateUnlocked !== false;
     const isGlobalConfirmReady = dateUnlocked && !!settings.announcementPublished && !!settings.confirmationOpen;
-    const earlyAwards = Array.isArray(settings.earlyConfirmAwards) ? settings.earlyConfirmAwards : ['KN', 'JR'];
+    const earlyAwards = (Array.isArray(settings.earlyConfirmAwards) ? settings.earlyConfirmAwards : ['RT', 'KN', 'PC', 'JR']).filter(x => x !== 'PS');
     const isEarlyOpen = !isGlobalConfirmReady && settings.earlyConfirmEnabled !== false && earlyAwards.length > 0;
     const isConfirmFormOpen = isGlobalConfirmReady || isEarlyOpen;
+    const certEnabled = settings.certOptionEnabled === true;
+    const feeItemsShort = certEnabled
+      ? '<span class="nowrap">เกียรติบัตร 100 บาท</span> / <span class="nowrap">โล่รางวัล 1,000 บาท</span> / <span class="nowrap">โล่รางวัลพร้อมกล่อง 1,200 บาท</span>'
+      : '<span class="nowrap">โล่รางวัล 1,000 บาท</span> / <span class="nowrap">โล่รางวัลพร้อมกล่อง 1,200 บาท</span>';
     const storedUser = window.ApiClient.getStoredUser ? window.ApiClient.getStoredUser() : null;
     const isAdminLoggedIn = !!(storedUser && storedUser.role === 'admin');
     const startPreview = isAdminLoggedIn && String(params.preview || '') === '1';
@@ -2623,7 +2643,7 @@ window.PublicViews = (() => {
       <div class="page-band">
         <div class="container">
           <h1>ตอบรับการเข้ารับรางวัล (งานวันครู ครั้งที่ 71 พ.ศ. 2570)</h1>
-          <p>${isEarlyOpen ? 'เปิดรอบตอบรับล่วงหน้าเฉพาะรางวัลอุบลเสมาคุณูปการและรางวัลอุบลเสมาจริยากรที่ผ่านตรวจคุณสมบัติแล้ว • รางวัลอื่นเปิดวันที่ 29 ธันวาคม 2569' : 'สงวนสิทธิ์เฉพาะผู้ที่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการและมีรายชื่อในประกาศผลเท่านั้น'} • พิธีมอบรางวัล<span class="nowrap">วันเสาร์ที่ 16 มกราคม 2570</span> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span> <span class="nowrap">จังหวัดอุบลราชธานี</span></p>
+          <p>${isEarlyOpen ? 'เปิดรอบตอบรับล่วงหน้า 4 รางวัลที่ผ่านตรวจสอบเอกสารแล้ว (ยกเว้นรางวัลอุบลคุรุคุณากรเพชรเสมา ล็อกไว้จนถึงวันที่ 29 ธันวาคม 2569)' : 'สงวนสิทธิ์เฉพาะผู้ที่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการและมีรายชื่อในประกาศผลเท่านั้น'} • พิธีมอบรางวัล<span class="nowrap">วันเสาร์ที่ 16 มกราคม 2570</span> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span> <span class="nowrap">จังหวัดอุบลราชธานี</span></p>
         </div>
       </div>
 
@@ -2643,9 +2663,9 @@ window.PublicViews = (() => {
                 <div style="line-height:1.78;">
                   <strong>เงื่อนไขการรับรางวัลและอัตราค่าจัดทำ (<span class="nowrap">งานวันครู ครั้งที่ 71</span> • <span class="nowrap">16 มกราคม 2570</span> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span>):</strong>
                   <ul style="margin:6px 0 0; padding-left:18px; display:flex; flex-direction:column; gap:5px;">
-                    <li><strong><span class="nowrap">รางวัลอุบลคุรุคุณากรเพชรเสมา</span></strong> และ <strong><span class="nowrap">รางวัลอุบลเสมาจริยากร</span>:</strong> ต้อง<span class="nowrap">เข้ารับรางวัลด้วยตนเองเท่านั้น</span> (เลือกได้มากกว่า 1 รายการ: <span class="nowrap">เกียรติบัตร 100 บาท</span> / <span class="nowrap">โล่รางวัล 1,000 บาท</span> / <span class="nowrap">โล่รางวัลพร้อมกล่อง 1,200 บาท</span>)</li>
-                    <li><strong><span class="nowrap">รางวัลอุบลเสมาปูชนียกร</span>:</strong> ผู้ได้รับรางวัลหรือผู้ที่เสนอชื่อต้อง<span class="nowrap">เข้ารับรางวัลด้วยตนเอง</span> (<span class="nowrap">เกียรติบัตร 100 บาท</span> / <span class="nowrap">โล่รางวัล 1,000 บาท</span> / <span class="nowrap">โล่รางวัลพร้อมกล่อง 1,200 บาท</span>)</li>
-                    <li><strong><span class="nowrap">รางวัลอุบลคุรุคุณากรราชธานี</span></strong> และ <strong><span class="nowrap">รางวัลอุบลเสมาคุณูปการ</span>:</strong> เลือกได้ 3 ช่องทาง คือ <span class="nowrap">(1) เข้ารับด้วยตนเองในงานวันครู ครั้งที่ 71</span> <span class="nowrap">(2) รับรางวัลที่สำนักงานศึกษาธิการจังหวัดอุบลราชธานี</span> หรือ <span class="nowrap">(3) จัดส่งทางไปรษณีย์</span> (<span class="nowrap">+ ค่าจัดส่ง 100 บาท</span>) พร้อมเลือก <span class="nowrap">เกียรติบัตร 100 บาท</span> / <span class="nowrap">โล่รางวัล 1,000 บาท</span> / <span class="nowrap">โล่รางวัลพร้อมกล่อง 1,200 บาท</span></li>
+                    <li><strong><span class="nowrap">รางวัลอุบลคุรุคุณากรเพชรเสมา</span></strong> และ <strong><span class="nowrap">รางวัลอุบลเสมาจริยากร</span>:</strong> ต้อง<span class="nowrap">เข้ารับรางวัลด้วยตนเองเท่านั้น</span> (เลือกได้: ${feeItemsShort})</li>
+                    <li><strong><span class="nowrap">รางวัลอุบลเสมาปูชนียกร</span>:</strong> ผู้ได้รับรางวัลหรือผู้ที่เสนอชื่อต้อง<span class="nowrap">เข้ารับรางวัลด้วยตนเอง</span> (${feeItemsShort})</li>
+                    <li><strong><span class="nowrap">รางวัลอุบลคุรุคุณากรราชธานี</span></strong> และ <strong><span class="nowrap">รางวัลอุบลเสมาคุณูปการ</span>:</strong> เลือกได้ 3 ช่องทาง คือ <span class="nowrap">(1) เข้ารับด้วยตนเองในงานวันครู ครั้งที่ 71</span> <span class="nowrap">(2) รับรางวัลที่สำนักงานศึกษาธิการจังหวัดอุบลราชธานี</span> หรือ <span class="nowrap">(3) จัดส่งทางไปรษณีย์</span> (<span class="nowrap">+ ค่าจัดส่ง 100 บาท</span>) พร้อมเลือก ${feeItemsShort}</li>
                     <li><strong>การชำระเงิน:</strong> ระบบคำนวณยอดอัตโนมัติ พร้อมแสดง <span class="nowrap">QR Code พร้อมเพย์</span> และช่อง<span class="nowrap">อัปโหลดสลิป</span>ในหน้านี้ทันทีเมื่อเปิดระบบ</li>
                   </ul>
                 </div>
@@ -2662,29 +2682,32 @@ window.PublicViews = (() => {
               ${isEarlyOpen ? `
                 <div class="notice ok" style="margin-bottom:14px;">
                   ${U.icon('checkCircle', 20)}
-                  <div>
-                    <strong>เปิดตอบรับการเข้ารับรางวัลล่วงหน้าแล้ววันนี้! (เฉพาะ 2 รางวัลที่ผ่านตรวจสอบคุณสมบัติเบื้องต้นแล้ว)</strong><br>
-                    • <strong>รางวัลอุบลเสมาคุณูปการ</strong> และ <strong>รางวัลอุบลเสมาจริยากร</strong> ที่เจ้าหน้าที่ตรวจเอกสารผ่านแล้ว สามารถยืนยันตัวตนด้านล่างเพื่อกรอกแบบตอบรับและชำระค่าจัดทำล่วงหน้าได้ทันที<br>
-                    • <em>หมายเหตุ:</em> รางวัลอุบลคุรุคุณากรเพชรเสมา, รางวัลอุบลคุรุคุณากรราชธานี และรางวัลอุบลเสมาปูชนียกร จะเปิดให้ตอบรับพร้อมประกาศผลใน<strong>วันอังคารที่ 29 ธันวาคม 2569</strong> (กรณีไม่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการ สำนักงานฯ คืนค่าใช้จ่ายเต็มจำนวน 100%)
+                  <div style="line-height:1.7;">
+                    <strong>เปิดตอบรับการเข้ารับรางวัลล่วงหน้าแล้ววันนี้! (4 รางวัลที่เจ้าหน้าที่ตรวจสอบเอกสารผ่านแล้ว)</strong><br>
+                    • <strong>รางวัลที่เปิดตอบรับล่วงหน้า:</strong> <span class="nowrap">รางวัลอุบลคุรุคุณากรราชธานี</span>, <span class="nowrap">รางวัลอุบลเสมาคุณูปการ</span>, <span class="nowrap">รางวัลอุบลเสมาปูชนียกร</span> และ <span class="nowrap">รางวัลอุบลเสมาจริยากร</span><br>
+                    • <strong>รายการที่เปิดสั่งจอง:</strong> ${certEnabled ? 'เกียรติบัตร (100 บาท) / โล่รางวัล (1,000 บาท) / โล่รางวัลพร้อมกล่อง (1,200 บาท)' : '<strong>โล่รางวัล (1,000 บาท)</strong> และ <strong>โล่รางวัลพร้อมกล่อง (1,200 บาท)</strong> เท่านั้น'}<br>
+                    • <em>หมายเหตุ:</em> <strong>รางวัลอุบลคุรุคุณากรเพชรเสมา</strong> ล็อกไว้จนถึงวันประกาศผลอย่างเป็นทางการใน<strong>วันอังคารที่ 29 ธันวาคม 2569</strong> (กรณีไม่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการ สำนักงานศึกษาธิการจังหวัดอุบลราชธานีคืนค่าใช้จ่ายเต็มจำนวน 100%)
                   </div>
                 </div>
               ` : ''}
               <div class="panel-head">
-                <h2>${U.icon('shield', 20)} ${isEarlyOpen ? 'ยืนยันตัวตนเพื่อทำแบบตอบรับล่วงหน้า (รางวัลอุบลเสมาคุณูปการ / รางวัลอุบลเสมาจริยากร)' : 'ยืนยันตัวตนผู้มีรายชื่อในประกาศผล'}</h2>
+                <h2>${U.icon('shield', 20)} ${isEarlyOpen ? 'ยืนยันตัวตนเพื่อทำแบบตอบรับล่วงหน้า (กรอกแค่เลข 13 หลักก็เข้าได้ทันที)' : 'ยืนยันตัวตนผู้มีรายชื่อในประกาศผล'}</h2>
                 ${isAdminLoggedIn ? `<button type="button" class="btn btn-secondary btn-sm" id="btnOpenAdminConfirmPreview">${U.icon('eye', 15)} ทดลองใช้งาน (โหมดแอดมิน)</button>` : ''}
               </div>
               <form id="verifyWinnerForm" class="form-grid" style="align-items:end;">
                 <div class="field">
-                  <label for="cnfAppCode">รหัสใบสมัคร <span class="req">*</span></label>
-                  <input type="text" id="cnfAppCode" value="${esc(prefillCode)}" placeholder="${isEarlyOpen ? 'เช่น UBN69-KN-0001 หรือ UBN69-JR-0001' : 'เช่น UBN69-PS-0001'}" required>
-                </div>
-                <div class="field">
                   <label for="cnfCitizenId">เลขประจำตัวประชาชน 13 หลัก <span class="req">*</span></label>
                   <input type="text" id="cnfCitizenId" maxlength="17" inputmode="numeric" placeholder="X-XXXX-XXXXX-XX-X" required>
+                  <span class="field-hint">กรอกเลขประจำตัวประชาชน 13 หลักของผู้สมัคร เพื่อดึงข้อมูลใบสมัครอัตโนมัติ</span>
+                </div>
+                <div class="field">
+                  <label for="cnfAppCode">รหัสใบสมัคร <span style="font-weight:400; color:var(--ink-muted);">(ถ้าจำไม่ได้เว้นว่างได้)</span></label>
+                  <input type="text" id="cnfAppCode" value="${esc(prefillCode)}" placeholder="เว้นว่างได้ หรือกรอกเช่น UBN69-RT-0001">
+                  <span class="field-hint">หากจำรหัสใบสมัครไม่ได้ ไม่ต้องกรอกช่องนี้ ระบบค้นหาจากเลข 13 หลักให้ทันที</span>
                 </div>
                 <div class="field full">
                   <button type="submit" class="btn btn-primary">${U.icon('checkCircle', 17)} ตรวจสอบสิทธิ์และเปิดแบบตอบรับการเข้ารับรางวัล</button>
-                  ${window.ApiClient.isDemoMode() ? '<span class="field-hint">ข้อมูลทดสอบใน Demo: รหัส <strong>UBN69-PS-0001</strong> เลข ปชช. <strong>1100800123457</strong> หรือ รหัส <strong>UBN69-RT-0001</strong> เลข ปชช. <strong>1349900234567</strong></span>' : ''}
+                  ${window.ApiClient.isDemoMode() ? '<span class="field-hint">ข้อมูลทดสอบใน Demo: เลข ปชช. <strong>1349900234567</strong> (ราชธานี), <strong>1340100345676</strong> (คุณูปการ), <strong>3340500456781</strong> (ปูชนียกร) • เพชรเสมา <strong>1100800123457</strong> จะถูกล็อก</span>' : ''}
                 </div>
               </form>
               <div id="confirmFormHost" style="margin-top:24px;"></div>
@@ -2713,9 +2736,13 @@ window.PublicViews = (() => {
     const host = root.querySelector('#confirmFormHost');
     verifyForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const appCode = root.querySelector('#cnfAppCode').value.trim().toUpperCase();
-      const citizenId = root.querySelector('#cnfCitizenId').value.replace(/\D/g, '');
-      host.innerHTML = '<div class="loading-shell" style="padding:28px 0;"><div class="spinner"></div><p>กำลังตรวจสอบสิทธิ์กับฐานข้อมูลประกาศผล...</p></div>';
+      const appCode = (root.querySelector('#cnfAppCode')?.value || '').trim().toUpperCase();
+      const citizenId = (root.querySelector('#cnfCitizenId')?.value || '').replace(/\D/g, '');
+      if (citizenId.length !== 13) {
+        host.innerHTML = `<div class="notice err">${U.icon('alertCircle', 18)}<div>กรุณากรอกเลขประจำตัวประชาชน 13 หลักให้ครบถ้วนครับ</div></div>`;
+        return;
+      }
+      host.innerHTML = '<div class="loading-shell" style="padding:28px 0;"><div class="spinner"></div><p>กำลังตรวจสอบสิทธิ์กับฐานข้อมูล...</p></div>';
 
       const res = await window.ApiClient.call('verifyWinnerForConfirmation', { appCode, citizenId });
       if (!res.ok) {
@@ -2724,6 +2751,7 @@ window.PublicViews = (() => {
       }
 
       const defaultFeeCfg = {
+        certOptionEnabled: settings.certOptionEnabled === true,
         certFee: Number(settings.certFeeAmount) > 0 ? Number(settings.certFeeAmount) : 100,
         plaqueFee: Number(settings.plaqueFeeAmount) > 0 ? Number(settings.plaqueFeeAmount) : 1000,
         plaqueBoxFee: Number(settings.plaqueBoxFeeAmount) > 0 ? Number(settings.plaqueBoxFeeAmount) : 1200,
@@ -2774,6 +2802,7 @@ window.PublicViews = (() => {
         allowShipping: aw.code === 'RT' || aw.code === 'KN'
       };
       const feeCfg = {
+        certOptionEnabled: settings.certOptionEnabled === true,
         certFee: Number(settings.certFeeAmount) > 0 ? Number(settings.certFeeAmount) : 100,
         plaqueFee: Number(settings.plaqueFeeAmount) > 0 ? Number(settings.plaqueFeeAmount) : 1000,
         plaqueBoxFee: Number(settings.plaqueBoxFeeAmount) > 0 ? Number(settings.plaqueBoxFeeAmount) : 1200,
@@ -2796,6 +2825,7 @@ window.PublicViews = (() => {
     const isPC = code === 'PC';
     const isSelfOnly = code === 'PS' || code === 'JR';
 
+    const certEnabled = !!feeCfg.certOptionEnabled;
     const certFeeVal = Number(feeCfg.certFee) > 0 ? Number(feeCfg.certFee) : 100;
     const plaqueFeeVal = Number(feeCfg.plaqueFee) > 0 ? Number(feeCfg.plaqueFee) : 1000;
     const plaqueBoxFeeVal = Number(feeCfg.plaqueBoxFee) > 0 ? Number(feeCfg.plaqueBoxFee) : 1200;
@@ -2805,7 +2835,7 @@ window.PublicViews = (() => {
     const normAtt = (prevAtt === 'มารับด้วยตนเอง' || prevAtt === 'ประสงค์เข้ารับรางวัลด้วยตนเอง')
       ? 'ประสงค์เข้ารับรางวัลด้วยตนเอง (งานวันครู ครั้งที่ 71)'
       : prevAtt;
-    const prevWantCert = existing ? String(existing.wantCertificate || '').includes('ประสงค์รับเกียรติบัตร') : true;
+    const prevWantCert = certEnabled && (existing ? String(existing.wantCertificate || '').includes('ประสงค์รับเกียรติบัตร') : true);
     const prevWantPlaque = existing ? String(existing.wantPlaque || '').includes('ประสงค์รับโล่รางวัล') : false;
     const prevWantPlaqueBox = existing ? String(existing.wantPlaqueBox || '').includes('ประสงค์รับโล่รางวัลพร้อมกล่อง') : false;
 
@@ -2875,7 +2905,7 @@ window.PublicViews = (() => {
             ${U.icon('shield', 18)}
             <div>
               <strong>หมายเหตุสำคัญ (รอบตอบรับล่วงหน้าก่อนประกาศผลอย่างเป็นทางการ 29 ธ.ค. 2569):</strong>
-              การตอบรับและชำระค่าจัดทำรางวัลนี้เปิดเฉพาะผู้ยื่น<strong>รางวัลอุบลเสมาคุณูปการ</strong>และ<strong>รางวัลอุบลเสมาจริยากร</strong>ที่ผ่านการตรวจสอบคุณสมบัติเบื้องต้นแล้ว เพื่อจัดเตรียมเกียรติบัตรและโล่รางวัลให้ทันพิธีมอบรางวัลในงานวันครู ครั้งที่ 71 ทั้งนี้ การตัดสินผลการคัดเลือกขึ้นอยู่กับคณะกรรมการเป็นที่สุด <strong>หากผู้สมัครไม่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการ สำนักงานศึกษาธิการจังหวัดอุบลราชธานีจะดำเนินการคืนค่าใช้จ่ายเต็มจำนวน 100%</strong>
+              การตอบรับและชำระค่าจัดทำรางวัลนี้เปิดสำหรับ 4 รางวัลที่ผ่านตรวจสอบเอกสารแล้ว (<span class="nowrap">รางวัลอุบลคุรุคุณากรราชธานี</span>, <span class="nowrap">รางวัลอุบลเสมาคุณูปการ</span>, <span class="nowrap">รางวัลอุบลเสมาปูชนียกร</span> และ <span class="nowrap">รางวัลอุบลเสมาจริยากร</span>) เพื่อจัดเตรียมโล่รางวัลให้ทันพิธีมอบรางวัลในงานวันครู ครั้งที่ 71 ทั้งนี้ การตัดสินผลการคัดเลือกขึ้นอยู่กับคณะกรรมการเป็นที่สุด <strong>หากผู้สมัครไม่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการ สำนักงานศึกษาธิการจังหวัดอุบลราชธานีจะดำเนินการคืนค่าใช้จ่ายเต็มจำนวน 100%</strong>
             </div>
           </div>
         ` : ''}
@@ -2883,10 +2913,10 @@ window.PublicViews = (() => {
         ${existing ? `<div class="notice info">${U.icon('checkCircle', 18)}<div>ท่านได้บันทึกการตอบรับไว้แล้วเมื่อ ${U.formatThaiDateTime(existing.updatedAt)} (ยอดชำระ ${Number(existing.totalAmount || existing.plaqueAmount || 0).toLocaleString()} บาท) — สามารถตรวจสอบหรือแก้ไขข้อมูลแล้วกดบันทึกใหม่ได้</div></div>` : ''}
 
         <form id="winnerConfirmSubmitForm" novalidate>
-          <h3 style="margin:12px 0 14px; color:var(--purple-950);">1. ตรวจสอบข้อมูลสำหรับพิมพ์บนเกียรติบัตร / โล่รางวัล</h3>
+          <h3 style="margin:12px 0 14px; color:var(--purple-950);">1. ตรวจสอบข้อมูลสำหรับพิมพ์บน${certEnabled ? 'เกียรติบัตร / โล่รางวัล' : 'โล่รางวัล'}</h3>
           <div class="form-grid" style="margin-bottom:20px;">
             <div class="field">
-              <label for="wFullName">ชื่อ–สกุล (สำหรับพิมพ์ลงเกียรติบัตร/โล่รางวัล) <span class="req">*</span></label>
+              <label for="wFullName">ชื่อ–สกุล (สำหรับพิมพ์ลง${certEnabled ? 'เกียรติบัตร/โล่รางวัล' : 'โล่รางวัล'}) <span class="req">*</span></label>
               <input type="text" id="wFullName" value="${esc(existing?.confirmedFullName || winner.fullName)}" required>
             </div>
             <div class="field">
@@ -2933,13 +2963,15 @@ window.PublicViews = (() => {
             </div>
           </div>
 
-          <h3 style="margin:18px 0 8px; color:var(--purple-950);">3. ตัวเลือกย่อยรายการรางวัลที่ประสงค์รับ (สามารถเลือกได้มากกว่า 1 ตัวเลือก)</h3>
-          <p style="margin:0 0 12px; font-size:0.86rem; color:var(--ink-muted);">กรุณาติ๊กเลือกอย่างน้อย 1 รายการ ระบบจะคำนวณยอดชำระทั้งหมดให้อัตโนมัติ</p>
+          <h3 style="margin:18px 0 8px; color:var(--purple-950);">3. ${certEnabled ? 'ตัวเลือกย่อยรายการรางวัลที่ประสงค์รับ (สามารถเลือกได้มากกว่า 1 ตัวเลือก)' : 'เลือกรายการโล่รางวัลที่ประสงค์รับ (เปิดรับเฉพาะประเภทโล่รางวัล / โล่รางวัลพร้อมกล่อง)'}</h3>
+          <p style="margin:0 0 12px; font-size:0.86rem; color:var(--ink-muted);">${certEnabled ? 'กรุณาติ๊กเลือกอย่างน้อย 1 รายการ ระบบจะคำนวณยอดชำระทั้งหมดให้อัตโนมัติ' : 'กรุณาติ๊กเลือก โล่รางวัล (1,000 บาท) หรือ โล่รางวัลพร้อมกล่อง (1,200 บาท) อย่างน้อย 1 รายการ ระบบจะคำนวณยอดชำระทั้งหมดให้อัตโนมัติ'}</p>
           <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:20px;">
-            <label class="check-box-row" style="background:#FFFFFF;">
-              <input type="checkbox" id="chkWantCert" ${prevWantCert ? 'checked' : ''}>
-              <span><strong>ประสงค์รับเกียรติบัตร</strong> — ค่าใช้จ่าย <strong class="tabular" style="color:var(--purple-900);">${certFeeVal.toLocaleString()} บาท</strong></span>
-            </label>
+            ${certEnabled ? `
+              <label class="check-box-row" style="background:#FFFFFF;">
+                <input type="checkbox" id="chkWantCert" ${prevWantCert ? 'checked' : ''}>
+                <span><strong>ประสงค์รับเกียรติบัตร</strong> — ค่าใช้จ่าย <strong class="tabular" style="color:var(--purple-900);">${certFeeVal.toLocaleString()} บาท</strong></span>
+              </label>
+            ` : ''}
             <label class="check-box-row" style="background:var(--gold-50); border-color:var(--gold-400);">
               <input type="checkbox" id="chkWantPlaque" ${prevWantPlaque ? 'checked' : ''}>
               <span><strong>ประสงค์รับโล่รางวัล</strong> — ค่าใช้จ่าย <strong class="tabular" style="color:var(--purple-900);">${plaqueFeeVal.toLocaleString()} บาท</strong></span>
@@ -3016,7 +3048,7 @@ window.PublicViews = (() => {
       host.querySelector('#proxyFields')?.classList.toggle('hidden', !isNom);
       host.querySelector('#shippingFields')?.classList.toggle('hidden', !isPostal);
 
-      const wantCert = !!host.querySelector('#chkWantCert')?.checked;
+      const wantCert = certEnabled && !!host.querySelector('#chkWantCert')?.checked;
       const wantPlaque = !!host.querySelector('#chkWantPlaque')?.checked;
       const wantPlaqueBox = !!host.querySelector('#chkWantPlaqueBox')?.checked;
       const cFee = wantCert ? certFeeVal : 0;
@@ -3032,7 +3064,7 @@ window.PublicViews = (() => {
       if (wantPlaque) lines.push(`<div class="fee-line"><span>โล่รางวัล</span><strong class="tabular">${pFee.toLocaleString()} บาท</strong></div>`);
       if (wantPlaqueBox) lines.push(`<div class="fee-line"><span>โล่รางวัลพร้อมกล่อง</span><strong class="tabular">${pbFee.toLocaleString()} บาท</strong></div>`);
       if (isPostal) lines.push(`<div class="fee-line"><span>ค่าจัดส่งทางไปรษณีย์</span><strong class="tabular">${sFee.toLocaleString()} บาท</strong></div>`);
-      if (!lines.length) lines.push('<div class="fee-line" style="color:var(--err-ink);"><span>กรุณาติ๊กเลือกอย่างน้อย 1 รายการ (เกียรติบัตร / โล่รางวัล / โล่รางวัลพร้อมกล่อง)</span><strong>-</strong></div>');
+      if (!lines.length) lines.push(`<div class="fee-line" style="color:var(--err-ink);"><span>${certEnabled ? 'กรุณาติ๊กเลือกอย่างน้อย 1 รายการ (เกียรติบัตร / โล่รางวัล / โล่รางวัลพร้อมกล่อง)' : 'กรุณาติ๊กเลือกอย่างน้อย 1 รายการ (โล่รางวัล 1,000 บาท หรือ โล่รางวัลพร้อมกล่อง 1,200 บาท)'}</span><strong>-</strong></div>`);
       if (listEl) listEl.innerHTML = lines.join('');
       if (totalEl) totalEl.textContent = `${total.toLocaleString()} บาท`;
       return { att, isPostal, isNom, wantCert, wantPlaque, wantPlaqueBox, cFee, pFee, pbFee, sFee, total };
@@ -3074,7 +3106,9 @@ window.PublicViews = (() => {
         return;
       }
       if (!state.wantCert && !state.wantPlaque && !state.wantPlaqueBox) {
-        window.App.toast('กรุณาติ๊กเลือกอย่างน้อย 1 รายการ (เกียรติบัตร / โล่รางวัล / โล่รางวัลพร้อมกล่อง)', 'err');
+        window.App.toast(certEnabled
+          ? 'กรุณาติ๊กเลือกอย่างน้อย 1 รายการ (เกียรติบัตร / โล่รางวัล / โล่รางวัลพร้อมกล่อง)'
+          : 'กรุณาติ๊กเลือกอย่างน้อย 1 รายการ (โล่รางวัล 1,000 บาท หรือ โล่รางวัลพร้อมกล่อง 1,200 บาท)', 'err');
         return;
       }
       if (state.isNom && !proxyName) {
@@ -3120,7 +3154,7 @@ window.PublicViews = (() => {
                 <tbody>
                   <tr><th style="width:36%;">รหัสใบสมัคร</th><td><span class="code-chip">${esc(winner.appCode)}</span></td></tr>
                   <tr><th>ประเภทรางวัล</th><td><strong>${esc(winner.awardName)}</strong></td></tr>
-                  <tr><th>ชื่อ–สกุล บนเกียรติบัตร/โล่</th><td><strong>${esc(c.confirmedFullName)}</strong> (${esc(c.confirmedPosition)} • ${esc(c.confirmedOrg)})</td></tr>
+                  <tr><th>ชื่อ–สกุล บน${certEnabled ? 'เกียรติบัตร/โล่' : 'โล่รางวัล'}</th><td><strong>${esc(c.confirmedFullName)}</strong> (${esc(c.confirmedPosition)} • ${esc(c.confirmedOrg)})</td></tr>
                   <tr><th>รูปแบบการรับรางวัล</th><td><strong>${esc(c.attendanceType)}</strong>${c.proxyName ? ` (ผู้เสนอชื่อมารับแทน: ${esc(c.proxyName)})` : ''}</td></tr>
                   ${c.shippingAddress ? `<tr><th>ที่อยู่และเบอร์โทรจัดส่งไปรษณีย์</th><td>${esc(c.shippingAddress)}<br><strong>โทร. ${esc(c.shippingPhone || c.phone)}</strong></td></tr>` : ''}
                   <tr><th>รายการที่เลือก</th><td>${esc(itemsList)}</td></tr>

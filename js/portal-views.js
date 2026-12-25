@@ -4186,8 +4186,11 @@ window.PortalViews = (() => {
 
     const isAdminUser = portalState.data.user?.role === 'admin';
     const confirmedSet = new Set(list.map(c => String(c.appCode || '').trim().toUpperCase()));
-    const earlyAwards = String(settings.earlyConfirmAwards || 'KN,JR').split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
+    const earlyAwards = String(settings.earlyConfirmAwardsV2 !== undefined && settings.earlyConfirmAwardsV2 !== '' ? settings.earlyConfirmAwardsV2 : 'RT,KN,PC,JR')
+      .split(',').map(x => x.trim().toUpperCase()).filter(x => x && x !== 'PS');
     const earlyEnabled = String(settings.earlyConfirmEnabled !== undefined && settings.earlyConfirmEnabled !== '' ? settings.earlyConfirmEnabled : 'TRUE').toUpperCase() !== 'FALSE';
+    const earlyEmailAuto = String(settings.earlyConfirmEmailAutoSend || '').toUpperCase() === 'TRUE';
+    const certEnabled = String(settings.certOptionEnabled || '').toUpperCase() === 'TRUE';
     const earlyEligibleApps = (applications || []).filter(a =>
       earlyAwards.includes(String(a.awardCode || '').toUpperCase()) &&
       (a.status === 'ผ่านคุณสมบัติ-รอคัดเลือก' || a.status === 'ผ่านการคัดเลือก')
@@ -4240,8 +4243,8 @@ window.PortalViews = (() => {
         <div class="notice ${settings.confirmationOpen !== 'FALSE' ? 'ok' : 'warn'}">
           ${U.icon('alertCircle', 18)}
           <div>
-            สถานะเปิดรับตอบรับ: <strong>${earlyEnabled ? 'เปิดรอบตอบรับล่วงหน้าแล้วเฉพาะ รางวัลอุบลเสมาคุณูปการ และ รางวัลอุบลเสมาจริยากร • รางวัลอื่นเปิด 29 ธ.ค. 2569' : (settings.confirmationOpen !== 'FALSE' ? 'เปิดอัตโนมัติพร้อมประกาศผล 29 ธ.ค. 2569' : 'ปิดไว้ชั่วคราว')}</strong> •
-            อัตราค่าจัดทำ: เกียรติบัตร <strong>${certFeeShow.toLocaleString()} บาท</strong> | โล่รางวัล <strong>${plaqueFeeShow.toLocaleString()} บาท</strong> | โล่รางวัลพร้อมกล่อง <strong>${plaqueBoxFeeShow.toLocaleString()} บาท</strong> | ค่าจัดส่งไปรษณีย์ <strong>${shipFeeShow.toLocaleString()} บาท</strong>
+            สถานะเปิดรับตอบรับ: <strong>${earlyEnabled ? 'เปิดรอบตอบรับล่วงหน้าแล้ว 4 รางวัล (รางวัลอุบลคุรุคุณากรราชธานี, รางวัลอุบลเสมาคุณูปการ, รางวัลอุบลเสมาปูชนียกร และรางวัลอุบลเสมาจริยากร) • ล็อกรางวัลอุบลคุรุคุณากรเพชรเสมาไว้จนถึง 29 ธ.ค. 2569' : (settings.confirmationOpen !== 'FALSE' ? 'เปิดอัตโนมัติพร้อมประกาศผล 29 ธ.ค. 2569' : 'ปิดไว้ชั่วคราว')}</strong> •
+            อัตราค่าจัดทำที่เปิดสั่งจอง: ${certEnabled ? `เกียรติบัตร <strong>${certFeeShow.toLocaleString()} บาท</strong> | ` : '<strong>เฉพาะโล่รางวัล</strong> (ตัดเกียรติบัตรออก — ยอดเดิมยังเก็บในบัญชีครบ) | '}โล่รางวัล <strong>${plaqueFeeShow.toLocaleString()} บาท</strong> | โล่รางวัลพร้อมกล่อง <strong>${plaqueBoxFeeShow.toLocaleString()} บาท</strong> | ค่าจัดส่งไปรษณีย์ <strong>${shipFeeShow.toLocaleString()} บาท</strong>
           </div>
         </div>
 
@@ -4249,28 +4252,34 @@ window.PortalViews = (() => {
           <div style="margin-bottom:18px; padding:16px 18px; background:#ECFDF3; border:1.5px solid #86EFAC; border-radius:var(--radius-md);">
             <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:12px; flex-wrap:wrap; margin-bottom:10px;">
               <div>
-                <strong style="color:#065F46; font-size:0.98rem;">📣 ศูนย์แจ้งเตือนย้อนหลัง — ตอบรับล่วงหน้ารางวัลอุบลเสมาคุณูปการ และรางวัลอุบลเสมาจริยากร</strong>
+                <strong style="color:#065F46; font-size:0.98rem;">📣 ศูนย์ตอบรับล่วงหน้า 4 รางวัล (ยกเว้นรางวัลอุบลคุรุคุณากรเพชรเสมา) &amp; ลิงก์ส่งไลน์ส่วนตัวสำหรับท่านศึกษาฯ</strong>
                 <div style="font-size:0.84rem; color:#047857; margin-top:3px;">
-                  ผ่านคุณสมบัติแล้ว <strong>${earlyEligibleApps.length} ราย</strong> •
+                  4 รางวัลที่ผ่านตรวจเอกสารแล้ว <strong>${earlyEligibleApps.length} ราย</strong> •
                   ตอบรับแล้ว <strong>${earlyConfirmedCount} ราย</strong> •
                   ยังไม่ตอบรับ <strong style="color:#B45309;">${earlyUnconfirmedApps.length} ราย</strong>
-                  (รอส่งอีเมลแจ้งผ่านท่อแยก <strong>${earlyPendingEmailApps.length} ราย</strong> — ไม่กินโควตา Gmail หลัก!)
+                  ${earlyEmailAuto ? ` (รอส่งอีเมลแจ้งผ่านท่อแยก <strong>${earlyPendingEmailApps.length} ราย</strong>)` : ' • <strong>ระงับส่งอีเมลแจ้งตอบรับชั่วคราว</strong> (ให้เช็คสถานะเองบนเว็บ หรือส่งลิงก์ตรง — เมลขอเอกสารเพิ่มเติมยังส่งปกติ 100%)'}
                 </div>
               </div>
-              <span class="badge ${altPipeReady ? 'badge-green' : 'badge-amber'}">${esc(altPipeLabel)}</span>
+              <span class="badge ${earlyEmailAuto ? (altPipeReady ? 'badge-green' : 'badge-amber') : 'badge-amber'}">${esc(earlyEmailAuto ? altPipeLabel : 'ระงับส่งอีเมลเชิญตอบรับชั่วคราว (เช็คเว็บ / ส่งลิงก์ตรง)')}</span>
             </div>
             <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-              ${isAdminUser ? `
-                <button type="button" class="btn btn-primary btn-sm" id="btnSendEarlyConfirmBatch" ${earlyPendingEmailApps.length === 0 ? 'disabled' : ''}>
-                  ${U.icon('send', 15)} ส่งอีเมลเชิญตอบรับย้อนหลัง (รอส่ง ${earlyPendingEmailApps.length} ราย / สูงสุด 50 รายต่อรอบ)
-                </button>
-              ` : ''}
+              <button type="button" class="btn btn-gold btn-sm" id="btnCopyDirectorLineLink">
+                ${U.icon('send', 15)} คัดลอกลิงก์ + ข้อความให้ท่านศึกษาฯ ส่งใน LINE ส่วนตัว
+              </button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnCopyConfirmDirectUrl">
+                ${U.icon('clipboard', 15)} คัดลอกเฉพาะลิงก์ตอบรับ (#confirm)
+              </button>
               <button type="button" class="btn btn-line-green btn-sm" id="btnCopyEarlyBroadcast">
-                ${U.icon('send', 15)} คัดลอกข้อความแจ้งตอบรับล่วงหน้า (ส่ง LINE OA / กลุ่มไลน์)
+                ${U.icon('send', 15)} คัดลอกข้อความประชาสัมพันธ์ (LINE OA / กลุ่มไลน์)
               </button>
               <button type="button" class="btn btn-secondary btn-sm" id="btnExportPendingEarlyCsv">
-                ${U.icon('download', 15)} Export รายชื่อ &amp; เบอร์โทรผู้ยังไม่ตอบรับ (${earlyUnconfirmedApps.length} ราย)
+                ${U.icon('download', 15)} Export รายชื่อ 4 รางวัลที่ยังไม่ตอบรับ (${earlyUnconfirmedApps.length} ราย)
               </button>
+              ${isAdminUser ? `
+                <button type="button" class="btn btn-secondary btn-sm" id="btnSendEarlyConfirmBatch" ${(!earlyEmailAuto || earlyPendingEmailApps.length === 0) ? 'disabled' : ''}>
+                  ${U.icon('send', 15)} ${earlyEmailAuto ? `ส่งอีเมลเชิญตอบรับย้อนหลัง (รอส่ง ${earlyPendingEmailApps.length} ราย / สูงสุด 50 รายต่อรอบ)` : 'ระงับส่งอีเมลเชิญตอบรับชั่วคราว (เปิดได้ที่ตั้งค่าระบบ)'}
+                </button>
+              ` : ''}
             </div>
           </div>
         ` : ''}
@@ -4416,48 +4425,87 @@ window.PortalViews = (() => {
     });
 
     host.querySelector('#btnSendEarlyConfirmBatch')?.addEventListener('click', async () => {
+      if (!earlyEmailAuto) {
+        window.App.toast('ขณะนี้ระงับการส่งอีเมลเชิญตอบรับล่วงหน้าไว้ชั่วคราว (เปิดได้ที่แท็บตั้งค่าระบบ)', 'info');
+        return;
+      }
       const btn = host.querySelector('#btnSendEarlyConfirmBatch');
-      if (!confirm(`ยืนยันส่งอีเมลเชิญตอบรับล่วงหน้าผ่าน Brevo ให้ผู้ผ่านคุณสมบัติ KN/JR ที่ยังไม่ตอบรับ (สูงสุด 50 รายในรอบนี้) ใช่หรือไม่?\n(แยกท่อส่ง Brevo ฟรี 300 ฉบับ/วัน ไม่กินโควตา Gmail ขอเอกสารเพิ่มเติม)`)) return;
+      if (!confirm(`ยืนยันส่งอีเมลเชิญตอบรับล่วงหน้าให้ผู้ผ่านคุณสมบัติ 4 รางวัลที่ยังไม่ตอบรับ (สูงสุด 50 รายในรอบนี้) ใช่หรือไม่?`)) return;
       btn.disabled = true;
-      btn.innerHTML = 'กำลังทยอยส่งอีเมลผ่าน Brevo...';
+      btn.innerHTML = 'กำลังทยอยส่งอีเมล...';
       const r = await window.ApiClient.call('adminSendEarlyConfirmBatch', { batchLimit: 50 });
       if (!r.ok) {
         window.App.toast(r.error || 'ส่งอีเมลไม่สำเร็จ', 'err');
         btn.disabled = false;
-        btn.innerHTML = `${U.icon('send', 15)} ส่งอีเมลเชิญตอบรับย้อนหลังผ่าน Brevo`;
+        btn.innerHTML = `${U.icon('send', 15)} ส่งอีเมลเชิญตอบรับย้อนหลัง`;
         return;
       }
-      window.App.toast(`ส่งอีเมลผ่าน Brevo สำเร็จ ${r.sentCount} ราย${r.failedCount ? ` (ไม่สำเร็จ ${r.failedCount} ราย)` : ''}${r.remainingCount ? ` • คงเหลืออีก ${r.remainingCount} ราย` : ' • ส่งครบทุกรายแล้ว!'}`, r.sentCount > 0 ? 'ok' : 'info');
+      window.App.toast(`ส่งอีเมลสำเร็จ ${r.sentCount} ราย${r.failedCount ? ` (ไม่สำเร็จ ${r.failedCount} ราย)` : ''}${r.remainingCount ? ` • คงเหลืออีก ${r.remainingCount} ราย` : ' • ส่งครบทุกรายแล้ว!'}`, r.sentCount > 0 ? 'ok' : 'info');
       renderPortal(host.closest('main') || document.getElementById('appRoot'), { forceNetwork: true });
+    });
+
+    host.querySelector('#btnCopyDirectorLineLink')?.addEventListener('click', async () => {
+      const directorMsg =
+        `🏅✨ เชิญกรอกแบบตอบรับการเข้ารับรางวัล งานวันครู ครั้งที่ 71 พ.ศ. 2570 (จังหวัดอุบลราชธานี) ✨🏅\n\n` +
+        `สำหรับผู้สมัครที่ผ่านการตรวจสอบเอกสารแล้วทั้ง 4 รางวัล:\n` +
+        `• รางวัลอุบลคุรุคุณากรราชธานี\n` +
+        `• รางวัลอุบลเสมาคุณูปการ\n` +
+        `• รางวัลอุบลเสมาปูชนียกร\n` +
+        `• รางวัลอุบลเสมาจริยากร\n\n` +
+        `👉 กดลิงก์ทำแบบตอบรับได้ที่นี่เลยครับ:\n` +
+        `https://ubnpeo-award.github.io/award2569/#confirm\n\n` +
+        `✅ วิธีเข้าใช้งานง่ายมาก: กรอกเพียง “เลขประจำตัวประชาชน 13 หลัก” ก็เข้าทำแบบตอบรับได้ทันที (ไม่ต้องจำรหัสใบสมัครครับ)\n` +
+        `🏆 รายการที่เปิดสั่งจอง: โล่รางวัล (1,000 บาท) หรือ โล่รางวัลพร้อมกล่อง (1,200 บาท)\n` +
+        `🛡️ กรณีไม่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการ ศธจ.อุบลราชธานีคืนค่าใช้จ่ายเต็มจำนวน 100%\n` +
+        `🔒 หมายเหตุ: รางวัลอุบลคุรุคุณากรเพชรเสมา ล็อกรอประกาศผลอย่างเป็นทางการวันที่ 29 ธ.ค. 2569\n` +
+        `☎️ สอบถามเพิ่มเติม: กลุ่มบริหารงานบุคคล ศธจ.อุบลราชธานี โทร. 045-959-660 ต่อ 105 หรือ LINE OA @695mmoke`;
+      try {
+        await navigator.clipboard.writeText(directorMsg);
+        window.App.toast('คัดลอกลิงก์ + ข้อความสำหรับท่านศึกษาฯ ส่งใน LINE ส่วนตัวเรียบร้อยแล้ว!', 'ok');
+      } catch (err) {
+        window.prompt('คัดลอกข้อความสำหรับท่านศึกษาฯ ส่งใน LINE:', directorMsg);
+      }
+    });
+
+    host.querySelector('#btnCopyConfirmDirectUrl')?.addEventListener('click', async () => {
+      const directUrl = 'https://ubnpeo-award.github.io/award2569/#confirm';
+      try {
+        await navigator.clipboard.writeText(directUrl);
+        window.App.toast('คัดลอกลิงก์ https://ubnpeo-award.github.io/award2569/#confirm แล้ว!', 'ok');
+      } catch (err) {
+        window.prompt('คัดลอกลิงก์แบบตอบรับ:', directUrl);
+      }
     });
 
     host.querySelector('#btnCopyEarlyBroadcast')?.addEventListener('click', async () => {
       const msg =
         `📣✨ แจ้งด่วน! เปิดตอบรับการเข้ารับรางวัลล่วงหน้าแล้ววันนี้ ✨📣\n` +
-        `เฉพาะผู้สมัคร 2 รางวัล ที่เจ้าหน้าที่ตรวจสอบคุณสมบัติและเอกสารผ่านแล้ว:\n` +
-        `🏅 รางวัลอุบลเสมาคุณูปการ (รหัส UBN69-KN-xxxx)\n` +
-        `🏅 รางวัลอุบลเสมาจริยากร (รหัส UBN69-JR-xxxx)\n\n` +
-        `✅ เช็คสถานะได้ทันทีใน LINE OA @695mmoke (พิมพ์รหัสใบสมัคร หรือเลข 13 หลัก หรือชื่อ–นามสกุล)\n` +
-        `✅ หรือเข้ากรอกแบบตอบรับและชำระค่าจัดทำล่วงหน้าได้ที่:\n` +
+        `สำหรับผู้สมัคร 4 รางวัล ที่เจ้าหน้าที่ตรวจสอบคุณสมบัติและเอกสารผ่านแล้ว:\n` +
+        `🏅 รางวัลอุบลคุรุคุณากรราชธานี\n` +
+        `🏅 รางวัลอุบลเสมาคุณูปการ\n` +
+        `🏅 รางวัลอุบลเสมาปูชนียกร\n` +
+        `🏅 รางวัลอุบลเสมาจริยากร\n\n` +
+        `✅ เช็คสถานะผ่านหน้าเว็บหรือ LINE OA @695mmoke (พิมพ์รหัสใบสมัคร / เลข 13 หลัก / ชื่อ–นามสกุล)\n` +
+        `✅ หรือกดเข้าทำแบบตอบรับได้ทันที (กรอกแค่เลข 13 หลักก็ได้):\n` +
         `👉 https://ubnpeo-award.github.io/award2569/#confirm\n\n` +
-        `📌 เกียรติบัตร 100 บาท | โล่รางวัล 1,000 บาท | โล่พร้อมกล่อง 1,200 บาท\n` +
+        `📌 รายการโล่รางวัล: โล่รางวัล 1,000 บาท | โล่รางวัลพร้อมกล่อง 1,200 บาท\n` +
         `(กรณีไม่ผ่านการพิจารณาจากคณะกรรมการ คืนค่าใช้จ่ายเต็มจำนวน 100%)\n` +
-        `⚠️ ส่วนรางวัลอุบลคุรุคุณากรเพชรเสมา / รางวัลอุบลคุรุคุณากรราชธานี / รางวัลอุบลเสมาปูชนียกร เปิดตอบรับพร้อมประกาศผลวันที่ 29 ธ.ค. 2569\n` +
+        `🔒 ส่วนรางวัลอุบลคุรุคุณากรเพชรเสมา ล็อกรอประกาศผลพร้อมกันวันที่ 29 ธ.ค. 2569\n` +
         `☎️ กลุ่มบริหารงานบุคคล ศธจ.อุบลราชธานี โทร. 045-959-660 ต่อ 105 💜💛`;
       try {
         await navigator.clipboard.writeText(msg);
-        window.App.toast('คัดลอกข้อความประกาศส่ง LINE OA / กลุ่มไลน์เรียบร้อยแล้ว!', 'ok');
+        window.App.toast('คัดลอกข้อความประชาสัมพันธ์ (LINE OA / กลุ่มไลน์) เรียบร้อยแล้ว!', 'ok');
       } catch (err) {
         window.prompt('คัดลอกข้อความนี้ไปวางใน LINE OA / กลุ่มไลน์:', msg);
       }
     });
 
     host.querySelector('#btnExportPendingEarlyCsv')?.addEventListener('click', () => {
-      const headers = ['ลำดับ', 'รหัสใบสมัคร', 'ประเภทรางวัล', 'ชื่อ-สกุล', 'ตำแหน่ง', 'สถานศึกษา/หน่วยงาน', 'สังกัด', 'เบอร์โทรศัพท์', 'อีเมล', 'สถานะปัจจุบัน', 'แจ้งอีเมล Brevo ล่าสุด'];
+      const headers = ['ลำดับ', 'รหัสใบสมัคร', 'ประเภทรางวัล', 'ชื่อ-สกุล', 'ตำแหน่ง', 'สถานศึกษา/หน่วยงาน', 'สังกัด', 'เบอร์โทรศัพท์', 'อีเมล', 'สถานะปัจจุบัน', 'แจ้งอีเมลล่าสุด'];
       const rows = earlyUnconfirmedApps.map((a, idx) => [
         idx + 1, a.appCode, a.awardName, a.fullName, a.position, a.schoolOrOrg, a.agency, a.phone || '', a.email || '', a.status, a.earlyConfirmEmailSentAt || 'ยังไม่เคยส่ง'
       ]);
-      U.exportToCsv('รายชื่อKN_JRผ่านคุณสมบัติ_ยังไม่ตอบรับล่วงหน้า_2569.csv', headers, rows);
+      U.exportToCsv('รายชื่อ4รางวัลผ่านคุณสมบัติ_ยังไม่ตอบรับล่วงหน้า_2569.csv', headers, rows);
     });
 
     host.querySelector('#btnExportConf')?.addEventListener('click', () => {
@@ -4808,20 +4856,36 @@ window.PortalViews = (() => {
             </div>
           </div>
 
-          <!-- ส่วนตั้งค่าตอบรับล่วงหน้า KN/JR + Brevo Email API (ฟรี 300 ฉบับ/วัน แยกท่อไม่แย่งโควตา Gmail!) -->
+          <!-- ส่วนตั้งค่าตอบรับล่วงหน้า 4 รางวัล (ยกเว้นเพชรเสมา) + ควบคุมตัวเลือกเกียรติบัตรและอีเมลแจ้งตอบรับ -->
           <div style="margin-top:18px; padding:18px; background:#FFFBEB; border:1.5px solid #FCD34D; border-radius:var(--radius-md);">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; flex-wrap:wrap; padding-bottom:12px; border-bottom:1px solid #FDE68A;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; flex-wrap:wrap; padding-bottom:12px; border-bottom:1px solid #FDE68A;">
               <div>
-                <strong style="color:#92400E; display:flex; align-items:center; gap:7px;">${U.icon('award', 16)} เปิดตอบรับล่วงหน้าเฉพาะรางวัลอุบลเสมาคุณูปการ และรางวัลอุบลเสมาจริยากร</strong>
-                <div style="font-size:0.83rem; color:#78350F;">เมื่อเจ้าหน้าที่กด “ผ่านคุณสมบัติ-รอคัดเลือก” ผู้สมัคร 2 รางวัลนี้จะเข้ากรอกแบบตอบรับและแนบสลิปได้ทันที (รางวัลอุบลคุรุคุณากรเพชรเสมา รางวัลอุบลคุรุคุณากรราชธานี และรางวัลอุบลเสมาปูชนียกร ยังล็อกรอ 29 ธ.ค. 2569)</div>
+                <strong style="color:#92400E; display:flex; align-items:center; gap:7px;">${U.icon('award', 16)} เปิดตอบรับล่วงหน้า 4 รางวัลที่ผ่านตรวจเอกสารแล้ว (ล็อกเฉพาะรางวัลอุบลคุรุคุณากรเพชรเสมา)</strong>
+                <div style="font-size:0.83rem; color:#78350F;">เปิดให้ผู้ผ่านตรวจเอกสารในรางวัลอุบลคุรุคุณากรราชธานี, รางวัลอุบลเสมาคุณูปการ, รางวัลอุบลเสมาปูชนียกร และรางวัลอุบลเสมาจริยากร เข้ากรอกแบบตอบรับได้ทันที (ส่วนรางวัลอุบลคุรุคุณากรเพชรเสมาล็อกไว้จนถึง 29 ธ.ค. 2569 เสมอ)</div>
               </div>
               <label class="switch"><input type="checkbox" id="setEarlyConfirmEnabled" ${String(s.earlyConfirmEnabled !== undefined && s.earlyConfirmEnabled !== '' ? s.earlyConfirmEnabled : 'TRUE').toUpperCase() !== 'FALSE' ? 'checked' : ''}><span class="slider"></span></label>
             </div>
 
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; flex-wrap:wrap; padding-bottom:12px; border-bottom:1px solid #FDE68A;">
+              <div>
+                <strong style="color:#9A3412; display:flex; align-items:center; gap:7px;">${U.icon('send', 16)} ส่งอีเมลเชิญตอบรับล่วงหน้าอัตโนมัติ (แนะนำ: ปิดไว้ชั่วคราวตามนโยบาย)</strong>
+                <div style="font-size:0.83rem; color:#7C2D12;">ปิด = <strong>ระงับการส่งอีเมลเชิญตอบรับล่วงหน้าทั้งหมด</strong> ให้ผู้สมัครเข้ามาเช็คสถานะหน้าเว็บเองหรือเข้าผ่านลิงก์ตรง (หมายเหตุ: อีเมลแจ้งขอเอกสารเพิ่มเติมยังคงทำงานปกติ 100%)</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="setEarlyConfirmEmailAutoSend" ${String(s.earlyConfirmEmailAutoSend || '').toUpperCase() === 'TRUE' ? 'checked' : ''}><span class="slider"></span></label>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:14px; flex-wrap:wrap; padding-bottom:12px; border-bottom:1px solid #FDE68A;">
+              <div>
+                <strong style="color:#4C1D95; display:flex; align-items:center; gap:7px;">${U.icon('award', 16)} เปิดตัวเลือก “เกียรติบัตร (100 บาท)” ในหน้าแบบตอบรับ</strong>
+                <div style="font-size:0.83rem; color:#5B21B6;">ปิด = <strong>ตัดตัวเลือกเกียรติบัตรออก</strong> เหลือเฉพาะ <strong>โล่รางวัล (1,000 บาท)</strong> และ <strong>โล่รางวัลพร้อมกล่อง (1,200 บาท)</strong> (ข้อมูลผู้ที่เคยชำระเกียรติบัตรไปแล้วก่อนหน้านี้ยังคงอยู่ในบัญชีครบถ้วน)</div>
+              </div>
+              <label class="switch"><input type="checkbox" id="setCertOptionEnabled" ${String(s.certOptionEnabled || '').toUpperCase() === 'TRUE' ? 'checked' : ''}><span class="slider"></span></label>
+            </div>
+
             <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; flex-wrap:wrap;">
               <div>
-                <strong style="color:#1E3A8A; display:flex; align-items:center; gap:7px;">${U.icon('send', 16)} Brevo Email API (ฟรี 300 ฉบับ/วัน — แยกท่อส่งเชิญตอบรับไม่แย่งโควตา Gmail!)</strong>
-                <div style="font-size:0.83rem; color:#1E40AF;">ส่งอีเมลเชิญตอบรับล่วงหน้าอัตโนมัติทันทีเมื่อเจ้าหน้าที่กดผ่านคุณสมบัติ KN/JR (เก็บโควตา Gmail 100/วัน ไว้ให้เอกสารเพิ่มเติมอย่างเดียว)</div>
+                <strong style="color:#1E3A8A; display:flex; align-items:center; gap:7px;">${U.icon('send', 16)} Brevo Email API (ฟรี 300 ฉบับ/วัน — ท่อส่งอีเมลเสริม)</strong>
+                <div style="font-size:0.83rem; color:#1E40AF;">ใช้เป็นท่อสำรองเมื่อท่อ Gmail เต็ม หรือส่งอีเมลเชิญตอบรับเมื่อเปิดสวิตช์ด้านบน</div>
               </div>
               <label class="switch"><input type="checkbox" id="setBrevoEnabled" ${s.brevoEnabled === 'TRUE' ? 'checked' : ''}><span class="slider"></span></label>
             </div>
@@ -5016,7 +5080,9 @@ window.PortalViews = (() => {
           lineOaEnabled: host.querySelector('#setLineOaEnabled').checked ? 'TRUE' : 'FALSE',
           lineChannelAccessToken: host.querySelector('#setLineToken').value.trim(),
           earlyConfirmEnabled: host.querySelector('#setEarlyConfirmEnabled').checked ? 'TRUE' : 'FALSE',
-          earlyConfirmAwards: 'KN,JR',
+          earlyConfirmAwardsV2: 'RT,KN,PC,JR',
+          earlyConfirmEmailAutoSend: host.querySelector('#setEarlyConfirmEmailAutoSend')?.checked ? 'TRUE' : 'FALSE',
+          certOptionEnabled: host.querySelector('#setCertOptionEnabled')?.checked ? 'TRUE' : 'FALSE',
           brevoEnabled: host.querySelector('#setBrevoEnabled').checked ? 'TRUE' : 'FALSE',
           brevoApiKey: host.querySelector('#setBrevoApiKey').value.trim(),
           brevoSenderEmail: host.querySelector('#setBrevoSenderEmail').value.trim(),

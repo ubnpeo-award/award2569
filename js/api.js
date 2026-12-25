@@ -125,13 +125,15 @@ window.ApiClient = (() => {
         ceremonyDateText: 'วันเสาร์ที่ 16 มกราคม 2570 ณ โรงแรมสุนีย์แกรนด์ จังหวัดอุบลราชธานี',
         confirmationOpen: 'TRUE', // เปิดอัตโนมัติพร้อมประกาศผลวันที่ 29 ธ.ค. 2569
         earlyConfirmEnabled: 'TRUE',
-        earlyConfirmAwards: 'KN,JR',
+        earlyConfirmAwardsV2: 'RT,KN,PC,JR',
+        earlyConfirmEmailAutoSend: 'FALSE',
+        certOptionEnabled: 'FALSE',
         plaqueOrderOpen: 'TRUE',
         certFeeAmount: '100',
         plaqueFeeAmount: '1000',
         plaqueBoxFeeAmount: '1200',
         shippingFeeAmount: '100',
-        plaquePaymentInfo: 'เกียรติบัตร 100 บาท | โล่รางวัล 1,000 บาท | โล่รางวัลพร้อมกล่อง 1,200 บาท | ค่าจัดส่งไปรษณีย์ 100 บาท (เฉพาะรางวัลอุบลคุรุคุณากรราชธานีและรางวัลอุบลเสมาคุณูปการ)',
+        plaquePaymentInfo: 'โล่รางวัล 1,000 บาท | โล่รางวัลพร้อมกล่อง 1,200 บาท | ค่าจัดส่งไปรษณีย์ 100 บาท (เฉพาะรางวัลอุบลคุรุคุณากรราชธานีและรางวัลอุบลเสมาคุณูปการ)',
         evalPassThreshold: '95',
         psFallbackThreshold: '85',
         evalMode: 'all',
@@ -441,7 +443,9 @@ window.ApiClient = (() => {
           confirmationOpen: annActive && db.settings.confirmationOpen !== 'FALSE',
           confirmationSettingEnabled: db.settings.confirmationOpen !== 'FALSE',
           earlyConfirmEnabled: db.settings.earlyConfirmEnabled !== 'FALSE',
-          earlyConfirmAwards: String(db.settings.earlyConfirmAwards || 'KN,JR').split(',').map(x => x.trim().toUpperCase()).filter(Boolean),
+          earlyConfirmAwards: String(db.settings.earlyConfirmAwardsV2 || 'RT,KN,PC,JR').split(',').map(x => x.trim().toUpperCase()).filter(x => x && x !== 'PS'),
+          earlyConfirmEmailAutoSend: String(db.settings.earlyConfirmEmailAutoSend || '').toUpperCase() === 'TRUE',
+          certOptionEnabled: String(db.settings.certOptionEnabled || '').toUpperCase() === 'TRUE',
           plaqueOrderOpen: true,
           certFeeAmount: Number(db.settings.certFeeAmount || 100),
           plaqueFeeAmount: Number(db.settings.plaqueFeeAmount || 1000),
@@ -615,8 +619,8 @@ window.ApiClient = (() => {
           psFallbackThreshold,
           passThreshold,
           isWinnerPublished: isWinnerPub,
-          canEarlyConfirm: (db.settings.earlyConfirmEnabled !== 'FALSE') && ['KN', 'JR'].includes(found.awardCode) && (found.status === 'ผ่านคุณสมบัติ-รอคัดเลือก' || found.status === 'ผ่านการคัดเลือก'),
-          confirmationOpen: (isGlobalOpen && db.settings.confirmationOpen !== 'FALSE') || ((db.settings.earlyConfirmEnabled !== 'FALSE') && ['KN', 'JR'].includes(found.awardCode) && (found.status === 'ผ่านคุณสมบัติ-รอคัดเลือก' || found.status === 'ผ่านการคัดเลือก')),
+          canEarlyConfirm: (db.settings.earlyConfirmEnabled !== 'FALSE') && String(db.settings.earlyConfirmAwardsV2 || 'RT,KN,PC,JR').split(',').map(x => x.trim().toUpperCase()).filter(x => x && x !== 'PS').includes(found.awardCode) && (found.status === 'ผ่านคุณสมบัติ-รอคัดเลือก' || found.status === 'ผ่านการคัดเลือก'),
+          confirmationOpen: (isGlobalOpen && db.settings.confirmationOpen !== 'FALSE') || ((db.settings.earlyConfirmEnabled !== 'FALSE') && String(db.settings.earlyConfirmAwardsV2 || 'RT,KN,PC,JR').split(',').map(x => x.trim().toUpperCase()).filter(x => x && x !== 'PS').includes(found.awardCode) && (found.status === 'ผ่านคุณสมบัติ-รอคัดเลือก' || found.status === 'ผ่านการคัดเลือก')),
           confirmed: !!conf,
           confirmationSummary: conf || null
         }
@@ -866,25 +870,27 @@ window.ApiClient = (() => {
 
     if (action === 'verifyWinnerForConfirmation') {
       const earlyEnabled = db.settings.earlyConfirmEnabled !== 'FALSE';
-      const earlyList = String(db.settings.earlyConfirmAwards || 'KN,JR').split(',').map(x => x.trim().toUpperCase()).filter(Boolean);
+      const earlyList = String(db.settings.earlyConfirmAwardsV2 || 'RT,KN,PC,JR').split(',').map(x => x.trim().toUpperCase()).filter(x => x && x !== 'PS');
       const isGlobalOpen = window.Utils.isAnnouncementDateReached() && db.settings.announcementPublished === 'TRUE' && db.settings.confirmationOpen !== 'FALSE';
       if (!isGlobalOpen && (!earlyEnabled || !earlyList.length)) {
         return { ok: false, closed: true, error: 'หน้าประกาศผลและระบบตอบรับการเข้ารับรางวัลถูกล็อกไว้จนถึงวันอังคารที่ 29 ธันวาคม 2569' };
       }
       const code = String(data.appCode || '').trim().toUpperCase();
       const cid = String(data.citizenId || '').replace(/\D/g, '');
-      const found = db.applications.find(a => a.status !== 'ยกเลิก' && a.appCode === code && a.citizenId === cid);
-      if (!found) return { ok: false, error: 'ไม่พบข้อมูลที่ตรงกับรหัสใบสมัครและเลขประจำตัวประชาชน 13 หลัก' };
+      if (cid.length !== 13) return { ok: false, error: 'กรุณากรอกเลขประจำตัวประชาชน 13 หลักให้ครบถ้วน' };
+      const found = db.applications.find(a => a.status !== 'ยกเลิก' && a.citizenId === cid && (!code || a.appCode === code));
+      if (!found) return { ok: false, error: code ? 'ไม่พบข้อมูลที่ตรงกับรหัสใบสมัครและเลขประจำตัวประชาชน 13 หลัก' : 'ไม่พบข้อมูลใบสมัครจากเลขประจำตัวประชาชน 13 หลักที่ระบุ' };
       const isPubWin = isGlobalOpen && found.published === 'TRUE' && found.status === 'ผ่านการคัดเลือก';
       const isEarlyOk = earlyEnabled && earlyList.includes(found.awardCode) && (found.status === 'ผ่านคุณสมบัติ-รอคัดเลือก' || found.status === 'ผ่านการคัดเลือก');
       if (!isPubWin && !isEarlyOk) {
         if (!isGlobalOpen && !earlyList.includes(found.awardCode)) {
-          return { ok: false, error: `ขณะนี้เปิดตอบรับล่วงหน้าเฉพาะรางวัลอุบลเสมาคุณูปการและรางวัลอุบลเสมาจริยากรที่ผ่านตรวจคุณสมบัติแล้วเท่านั้น ส่วน${found.awardName}จะเปิดในวันที่ 29 ธันวาคม 2569` };
+          return { ok: false, error: `ขณะนี้เปิดตอบรับล่วงหน้าเฉพาะ 4 รางวัลที่ผ่านตรวจสอบเอกสารแล้ว (รางวัลอุบลคุรุคุณากรราชธานี, รางวัลอุบลเสมาคุณูปการ, รางวัลอุบลเสมาปูชนียกร และรางวัลอุบลเสมาจริยากร) ส่วน “${found.awardName}” ล็อกไว้จนถึงวันที่ 29 ธันวาคม 2569` };
         }
-        return { ok: false, error: 'ท่านยังไม่มีสิทธิ์ทำแบบตอบรับการเข้ารับรางวัลในขณะนี้' };
+        return { ok: false, error: `ใบสมัครรหัส ${found.appCode} ปัจจุบันอยู่ในสถานะ “${found.status}” ต้องผ่านตรวจสอบเอกสารจากเจ้าหน้าที่ก่อนจึงจะสามารถทำแบบตอบรับล่วงหน้าได้` };
       }
       const info = window.AWARD_DATA.getAwardByCode(found.awardCode);
       const allowShipping = found.awardCode === 'RT' || found.awardCode === 'KN';
+      const certEnabled = String(db.settings.certOptionEnabled || '').toUpperCase() === 'TRUE';
       return {
         ok: true,
         isEarlyConfirm: !isPubWin && isEarlyOk,
@@ -898,6 +904,7 @@ window.ApiClient = (() => {
           allowShipping, isEarlyConfirm: !isPubWin && isEarlyOk
         },
         feeConfig: {
+          certOptionEnabled: certEnabled,
           certFee: Number(db.settings.certFeeAmount || 100),
           plaqueFee: Number(db.settings.plaqueFeeAmount || 1000),
           plaqueBoxFee: Number(db.settings.plaqueBoxFeeAmount || 1200),
@@ -912,7 +919,7 @@ window.ApiClient = (() => {
           plaqueBoxFeeAmount: Number(db.settings.plaqueBoxFeeAmount || 1200),
           plaquePaymentInfo: db.settings.plaquePaymentInfo
         },
-        existingConfirmation: db.confirmations.find(c => c.appCode === code) || null
+        existingConfirmation: db.confirmations.find(c => c.appCode === found.appCode) || null
       };
     }
 
@@ -925,10 +932,12 @@ window.ApiClient = (() => {
       const isPostal = att === 'ประสงค์ให้จัดส่งรางวัลทางไปรษณีย์';
       const isOffice = att === 'ประสงค์รับรางวัลที่สำนักงานศึกษาธิการจังหวัดอุบลราชธานี';
       const isNom = att.includes('ผู้ที่เสนอชื่อ');
-      const wantCertBool = !!data.wantCert;
+      const wantCertBool = !!f.certOptionEnabled && !!data.wantCert;
       const wantPlaqueBool = !!data.wantPlaque;
       const wantPlaqueBoxBool = !!data.wantPlaqueBox;
-      if (!wantCertBool && !wantPlaqueBool && !wantPlaqueBoxBool) return { ok: false, error: 'กรุณาเลือกอย่างน้อย 1 รายการ (เกียรติบัตร / โล่รางวัล / โล่รางวัลพร้อมกล่อง)' };
+      if (!wantCertBool && !wantPlaqueBool && !wantPlaqueBoxBool) {
+        return { ok: false, error: f.certOptionEnabled ? 'กรุณาเลือกอย่างน้อย 1 รายการ (เกียรติบัตร / โล่รางวัล / โล่รางวัลพร้อมกล่อง)' : 'กรุณาเลือกอย่างน้อย 1 รายการ (โล่รางวัล 1,000 บาท หรือ โล่รางวัลพร้อมกล่อง 1,200 บาท)' };
+      }
       if ((w.awardCode === 'PS' || w.awardCode === 'JR') && (isPostal || isOffice || isNom)) return { ok: false, error: `ผู้ได้รับ${w.awardName} ต้องเข้ารับรางวัลด้วยตนเองเท่านั้น` };
       if (w.awardCode === 'PC' && (isPostal || isOffice)) return { ok: false, error: 'รางวัลอุบลเสมาปูชนียกร ผู้รับรางวัลหรือผู้เสนอชื่อต้องเข้ารับด้วยตนเอง' };
       if (isPostal && !String(data.shippingAddress || '').trim()) return { ok: false, error: 'กรุณาระบุที่อยู่จัดส่งทางไปรษณีย์' };
@@ -1298,10 +1307,14 @@ window.ApiClient = (() => {
 
     if (action === 'adminSendEarlyConfirmBatch') {
       if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      if (String(db.settings.earlyConfirmEmailAutoSend || '').toUpperCase() !== 'TRUE') {
+        return { ok: false, paused: true, error: 'ขณะนี้ระงับการส่งอีเมลเชิญตอบรับล่วงหน้าไว้ชั่วคราวตามนโยบาย (เปิดสวิตช์ได้ในแท็บตั้งค่าระบบ)' };
+      }
+      const earlyList = String(db.settings.earlyConfirmAwardsV2 || 'RT,KN,PC,JR').split(',').map(x => x.trim().toUpperCase()).filter(x => x && x !== 'PS');
       const confSet = new Set(db.confirmations.map(c => c.appCode));
       let sent = 0;
       db.applications.forEach(a => {
-        if (['KN', 'JR'].includes(a.awardCode) && (a.status === 'ผ่านคุณสมบัติ-รอคัดเลือก' || a.status === 'ผ่านการคัดเลือก') && !confSet.has(a.appCode) && !a.earlyConfirmEmailSentAt) {
+        if (earlyList.includes(a.awardCode) && (a.status === 'ผ่านคุณสมบัติ-รอคัดเลือก' || a.status === 'ผ่านการคัดเลือก') && !confSet.has(a.appCode) && !a.earlyConfirmEmailSentAt) {
           a.earlyConfirmEmailSentAt = nowStr() + ' (Demo Brevo)';
           sent++;
         }
