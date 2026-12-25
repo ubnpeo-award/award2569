@@ -2734,14 +2734,31 @@ input, select, textarea {
   overflow-wrap: break-word;
 }
 
+/* ช่องเลือก วัน / เดือน / ปี พ.ศ. ในหน้าต่างแก้ไขข้อมูล */
+.be-date-row {
+  display: grid;
+  grid-template-columns: 82px 1fr 102px;
+  gap: 8px;
+  align-items: center;
+}
+.be-date-row input,
+.be-date-row select {
+  width: 100% !important;
+  min-width: 0 !important;
+}
+
 @media (max-width: 768px) {
+  .be-date-row {
+    grid-template-columns: 76px 1fr 94px;
+    gap: 6px;
+  }
   .badge {
     white-space: normal;
-    word-break: break-word;
-    overflow-wrap: anywhere;
-    text-align: left;
-    line-height: 1.4;
-    border-radius: 12px;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    text-align: center;
+    line-height: 1.35;
+    border-radius: 999px;
   }
   .filter-bar {
     flex-direction: column;
@@ -2770,11 +2787,139 @@ input, select, textarea {
     text-align: center;
     line-height: 1.35;
   }
+  /* การ์ดสรุปคะแนนบนมือถือ: แถวบนวางรูปคู่กล่องคะแนน แถวล่างขยายข้อมูลผู้สมัครเต็ม 100% ไม่บีบเป็นเส้นยาว! */
+  .score-detail-card {
+    padding: 15px 14px;
+    gap: 12px;
+  }
   .sdc-top {
     flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
   }
-  .sdc-score-pill {
+  .sdc-top > .sdc-avatar {
+    order: 1;
+    width: 68px;
+    height: 84px;
+  }
+  .sdc-top > .sdc-score-pill {
+    order: 2;
     margin-left: auto;
+    min-width: 116px;
+    padding: 10px 14px;
+  }
+  .sdc-top > div:not(.sdc-score-pill) {
+    order: 3;
+    flex: 1 1 100% !important;
+    min-width: 100% !important;
+    width: 100%;
+  }
+
+  /* ตารางตรวจสอบคุณสมบัติ (เจ้าหน้าที่) บนมือถือ: แปลงเป็นกลุ่มการ์ดสมดุลสวยงาม อ่านง่าย ไม่ต้องเลื่อนซ้าย-ขวา */
+  .staff-table-wrap {
+    border: none;
+    background: transparent;
+    overflow: visible;
+  }
+  .staff-review-table,
+  .staff-review-table tbody {
+    display: block;
+    width: 100%;
+  }
+  .staff-review-table thead {
+    display: none;
+  }
+  .staff-review-table tbody tr {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    background: #FFFFFF;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    padding: 14px;
+    margin-bottom: 12px;
+    box-shadow: var(--shadow-sm);
+  }
+  .staff-review-table tbody tr:hover td {
+    background: transparent;
+  }
+  .staff-review-table tbody td {
+    display: block;
+    width: 100%;
+    padding: 0;
+    border: none;
+  }
+  .staff-review-table td.stf-col-code {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid var(--border-hairline);
+  }
+  .staff-review-table td.stf-col-code > div {
+    margin-top: 0 !important;
+  }
+  .staff-review-table td.stf-col-award,
+  .staff-review-table td.stf-col-tenure {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 0.86rem;
+    padding: 6px 10px;
+    background: #FAF8FE;
+    border-radius: 8px;
+  }
+  .staff-review-table td.stf-col-award::before {
+    content: "ประเภทรางวัล";
+    font-size: 0.76rem;
+    color: var(--ink-muted);
+    font-weight: 600;
+  }
+  .staff-review-table td.stf-col-tenure::before {
+    content: "อายุงาน / สถานภาพ";
+    font-size: 0.76rem;
+    color: var(--ink-muted);
+    font-weight: 600;
+  }
+  .staff-review-table td.stf-col-docs > div {
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+  .staff-review-table td.stf-col-docs a {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    background: var(--purple-50);
+    border: 1px solid var(--purple-100);
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 600;
+  }
+  .staff-review-table td.stf-col-status {
+    padding-top: 6px;
+    border-top: 1px dashed var(--border-hairline);
+  }
+  .staff-review-table td.stf-col-status div[style*="max-width:200px"] {
+    max-width: 100% !important;
+  }
+  .staff-review-table td.stf-col-actions {
+    padding-top: 8px;
+    border-top: 1px solid var(--border-hairline);
+  }
+  .staff-review-table td.stf-col-actions > div {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px !important;
+  }
+  .staff-review-table td.stf-col-actions [data-staff-open] {
+    grid-column: 1 / -1;
+    width: 100%;
+    padding: 9px 12px;
   }
 }
 

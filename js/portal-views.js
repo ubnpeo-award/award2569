@@ -1510,13 +1510,13 @@ window.PortalViews = (() => {
       }
 
       wrap.innerHTML = `
-        <div class="table-wrap">
-          <table class="data-table">
+        <div class="table-wrap staff-table-wrap">
+          <table class="data-table staff-review-table">
             <thead>
               <tr>
                 <th>รหัสใบสมัคร</th>
                 <th>ผู้สมัคร / สังกัด</th>
-                <th>รางวัล</th>
+                <th>ประเภทรางวัล</th>
                 <th>อายุงาน (ถึง 25 ธ.ค.69)</th>
                 <th>ไฟล์เอกสารใน Drive</th>
                 <th>สถานะ / ผู้ตรวจ</th>
@@ -1526,6 +1526,7 @@ window.PortalViews = (() => {
             <tbody>
               ${pg.slice.map(a => {
                 const meta = D.STATUS_META[a.status] || { cls: 'badge-muted', label: a.status };
+                const awardFullName = a.awardName || D.getAwardByCode(a.awardCode).name;
                 const annex = D.getAwardByCode(a.awardCode).annex;
                 const suppInfo = getLatestSupplementInfo(a);
                 const otherLock = (a.activeReviewLock && a.activeReviewLock.username && a.activeReviewLock.username !== portalState.data.user.username)
@@ -1533,26 +1534,26 @@ window.PortalViews = (() => {
                   : null;
                 return `
                   <tr>
-                    <td>
+                    <td class="stf-col-code">
                       <span class="code-chip">${esc(a.appCode)}</span>
                       <div class="tabular" style="font-size:0.74rem; color:var(--ink-muted); margin-top:4px;">${U.formatThaiDateTime(a.createdAt)}</div>
                     </td>
-                    <td>
+                    <td class="stf-col-person">
                       <div style="display:flex; align-items:center; gap:10px;">
-                        <img src="${esc(getPhotoSrc(a))}" alt="" style="width:36px; height:44px; object-fit:cover; border-radius:6px; border:1px solid var(--gold-400);" onerror="this.src='${U.avatarPlaceholder(a.fullName)}'">
-                        <div>
-                          <strong>${esc(a.fullName)}</strong>
-                          <div style="font-size:0.8rem; color:var(--ink-muted);">${esc(a.position)} • ${esc(a.schoolOrOrg)}</div>
+                        <img src="${esc(getPhotoSrc(a))}" alt="" style="width:42px; height:52px; object-fit:cover; border-radius:6px; border:1.5px solid var(--gold-400); flex-shrink:0;" onerror="this.src='${U.avatarPlaceholder(a.fullName)}'">
+                        <div style="min-width:0; flex:1;">
+                          <strong style="font-size:0.96rem; color:var(--purple-950);">${esc(a.fullName)}</strong>
+                          <div style="font-size:0.81rem; color:var(--ink-secondary);">${esc(a.position)} • ${esc(a.schoolOrOrg)}</div>
                           <div style="font-size:0.78rem; color:var(--ink-muted);">${esc(a.agency)}</div>
                         </div>
                       </div>
                     </td>
-                    <td><strong>${esc(D.getAwardByCode(a.awardCode).shortName)}</strong></td>
-                    <td class="tabular" style="font-size:0.84rem;">
+                    <td class="stf-col-award"><strong style="color:var(--purple-900);">${esc(awardFullName)}</strong></td>
+                    <td class="stf-col-tenure tabular" style="font-size:0.84rem;">
                       <div>${esc(a.serviceText || '-')}</div>
                       <div style="margin-top:4px;">${nomineeStatusBadge(a)}</div>
                     </td>
-                    <td>
+                    <td class="stf-col-docs">
                       <div style="display:flex; flex-direction:column; gap:3px; font-size:0.81rem;">
                         ${a.infographicUrl ? `<a href="${esc(a.infographicUrl)}" target="_blank" rel="noopener">Infographic 1 หน้า ↗</a>` : '<span style="color:var(--err-ink);">ขาด Infographic</span>'}
                         ${annex === 1 ? (a.kp7Url ? `<a href="${esc(a.kp7Url)}" target="_blank" rel="noopener" style="color:var(--ok-ink); font-weight:600;">สำเนา ก.พ.7 / รับรองงาน ↗</a>` : '<span style="color:var(--err-ink); font-weight:600;">ยังไม่มีไฟล์ ก.พ.7 แยก</span>') : ''}
@@ -1561,7 +1562,7 @@ window.PortalViews = (() => {
                         ${a.extraUrl ? `<a href="${esc(a.extraUrl)}" target="_blank" rel="noopener">เอกสารเพิ่มเติม ↗</a>` : ''}
                       </div>
                     </td>
-                    <td>
+                    <td class="stf-col-status">
                       <span class="badge ${meta.cls}">${esc(meta.label)}</span>
                       ${otherLock ? `<div style="margin-top:4px;"><span class="badge badge-purple">กำลังตรวจโดย: ${esc(otherLock.fullName)}</span></div>` : ''}
                       ${suppInfo ? `<div style="margin-top:4px;"><span class="badge badge-indigo">ส่งเอกสารเพิ่มเติมแล้ว • รอตรวจซ้ำ</span></div>` : ''}
@@ -1569,7 +1570,7 @@ window.PortalViews = (() => {
                       ${a.lastApplicantNotifAt ? `<div style="font-size:0.75rem; color:var(--ok-ink); margin-top:2px;">ส่งอีเมลแจ้งเตือนแล้ว</div>` : ''}
                       ${a.staffNote ? `<div style="font-size:0.78rem; color:var(--ink-muted); margin-top:4px; max-width:200px;">${esc(a.staffNote)}</div>` : ''}
                     </td>
-                    <td>
+                    <td class="stf-col-actions">
                       <div style="display:flex; gap:6px; flex-wrap:wrap;">
                         <button type="button" class="btn btn-primary btn-sm" data-staff-open="${a.appCode}">ตรวจสอบ</button>
                         <button type="button" class="btn btn-secondary btn-sm" data-staff-edit="${a.appCode}">${U.icon('edit', 13)} แก้ไขข้อมูล</button>
@@ -1635,6 +1636,33 @@ window.PortalViews = (() => {
       return `<option value="">- เลือกสาขา/กลุ่มสาระฯ/ตำแหน่งย่อย -</option>` +
         list.map(s => `<option value="${esc(s)}" ${s === selectedSub ? 'selected' : ''}>${esc(s)}</option>`).join('');
     };
+
+    const parseIsoToThaiParts = (isoStr) => {
+      const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(isoStr || '').trim());
+      if (!m) return { d: '', m: '', yBe: '' };
+      return { d: String(Number(m[3])), m: String(Number(m[2])), yBe: String(Number(m[1]) + 543) };
+    };
+    const buildBeDateControls = (prefixId, isoVal) => {
+      const parts = parseIsoToThaiParts(isoVal);
+      const dayOpts = ['<option value="">วัน</option>'];
+      for (let d = 1; d <= 31; d++) {
+        dayOpts.push(`<option value="${d}" ${String(d) === parts.d ? 'selected' : ''}>${d}</option>`);
+      }
+      const monthOpts = ['<option value="">เดือน</option>'];
+      (U.THAI_MONTHS || []).forEach((mn, idx) => {
+        const mv = String(idx + 1);
+        monthOpts.push(`<option value="${mv}" ${mv === parts.m ? 'selected' : ''}>${esc(mn)}</option>`);
+      });
+      return `
+        <div class="be-date-row">
+          <select id="${prefixId}_d" aria-label="วัน">${dayOpts.join('')}</select>
+          <select id="${prefixId}_m" aria-label="เดือน">${monthOpts.join('')}</select>
+          <input type="number" id="${prefixId}_y" list="eaBeYearDatalist" min="2480" max="2569" inputmode="numeric" value="${esc(parts.yBe)}" placeholder="พ.ศ. เช่น 2562" aria-label="ปี พ.ศ.">
+        </div>
+      `;
+    };
+    const beYearsList = [];
+    for (let y = 2569; y >= 2500; y--) beYearsList.push(`<option value="${y}"></option>`);
 
     const html = `
       <div class="modal-header" style="background:linear-gradient(135deg,#250C54 0%,#3E1782 100%); color:#FFFFFF; border-bottom:3px solid #D4AF37;">
@@ -1715,14 +1743,15 @@ window.PortalViews = (() => {
                 <option value="เกษียณอายุราชการ" ${String(app.nomineeStatus || '') === 'เกษียณอายุราชการ' ? 'selected' : ''}>เกษียณอายุราชการแล้ว</option>
               </select>
             </div>
-            <div class="field">
-              <label for="ea_startDate">วันที่บรรจุ (ค.ศ. YYYY-MM-DD)</label>
-              <input type="date" id="ea_startDate" value="${esc(String(app.startDate || '').slice(0, 10))}">
-              <div id="ea_tenurePreview" style="font-size:0.8rem; color:var(--purple-900); font-weight:600; margin-top:4px;">อายุงานปัจจุบัน: ${esc(app.serviceText || '-')}</div>
+            <div class="field span-2">
+              <label>วันที่บรรจุ (วัน / เดือน / ปี พ.ศ. — พิมพ์ปี พ.ศ. เองได้)</label>
+              ${buildBeDateControls('ea_start', app.startDate)}
+              <div id="ea_tenurePreview" style="font-size:0.81rem; color:var(--purple-900); font-weight:600; margin-top:4px;">อายุงานปัจจุบัน: ${esc(app.serviceText || '-')}</div>
             </div>
-            <div class="field">
-              <label for="ea_positionStartDate">วันที่ดำรงตำแหน่งปัจจุบัน (ค.ศ. YYYY-MM-DD)</label>
-              <input type="date" id="ea_positionStartDate" value="${esc(String(app.positionStartDate || '').slice(0, 10))}">
+            <div class="field span-2">
+              <label>วันที่ดำรงตำแหน่งปัจจุบัน (วัน / เดือน / ปี พ.ศ. — พิมพ์ปี พ.ศ. เองได้)</label>
+              ${buildBeDateControls('ea_pos', app.positionStartDate)}
+              <datalist id="eaBeYearDatalist">${beYearsList.join('')}</datalist>
             </div>
             <div class="field span-2">
               <label for="ea_summaryHighlight">สรุปผลงานเด่น / จุดเด่น</label>
@@ -1771,7 +1800,7 @@ window.PortalViews = (() => {
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-secondary btn-sm" onclick="window.App.closeModal()">ยกเลิก</button>
-          <button type="submit" class="btn btn-primary btn-sm" id="btnSaveEditApp">${U.icon('check', 15)} บันทึกการแก้ไขข้อมูล</button>
+          <button type="submit" class="btn btn-primary btn-sm" id="btnSaveEditApp">${U.icon('checkCircle', 15)} บันทึกการแก้ไขข้อมูล</button>
         </div>
       </form>
     `;
@@ -1791,27 +1820,47 @@ window.PortalViews = (() => {
       cidEl.value = U.formatCitizenId(cidEl.value);
     });
 
-    const startEl = document.getElementById('ea_startDate');
+    const readBeDateToIso = (prefixId, label) => {
+      const d = Number(document.getElementById(`${prefixId}_d`)?.value || 0);
+      const m = Number(document.getElementById(`${prefixId}_m`)?.value || 0);
+      const yBe = Number(document.getElementById(`${prefixId}_y`)?.value || 0);
+      if (!d && !m && !yBe) return { iso: '', empty: true };
+      if (!d || !m || !yBe) return { error: `กรุณาระบุวัน เดือน และปี พ.ศ. ของ${label}ให้ครบทั้ง 3 ช่อง (หรือเว้นว่างทั้งหมด)` };
+      if (yBe < 2480 || yBe > 2569) return { error: `ปี พ.ศ. ของ${label} ต้องอยู่ระหว่าง พ.ศ. 2480–2569` };
+      const ce = yBe - 543;
+      const dt = new Date(ce, m - 1, d);
+      if (dt.getFullYear() !== ce || dt.getMonth() !== m - 1 || dt.getDate() !== d) {
+        return { error: `วันที่ของ${label}ไม่ถูกต้องตามปฏิทิน (เช่น เดือนกุมภาพันธ์ไม่มีวันที่ 30/31)` };
+      }
+      return { iso: `${ce}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`, beYear: yBe };
+    };
+
     const tenureEl = document.getElementById('ea_tenurePreview');
     const refreshTenure = () => {
-      const val = (startEl?.value || '').trim();
-      if (!val) {
+      const parsed = readBeDateToIso('ea_start', 'วันที่บรรจุ');
+      if (parsed.empty) {
         if (tenureEl) tenureEl.textContent = 'ไม่ได้ระบุวันที่บรรจุ';
         return;
       }
-      const dur = U.calcServiceDuration(val, window.APP_ENV.CUTOFF_DATE || '2026-12-25');
+      if (parsed.error) {
+        if (tenureEl) tenureEl.innerHTML = `<span style="color:var(--err-ink);">${esc(parsed.error)}</span>`;
+        return;
+      }
+      const dur = U.calcServiceDuration(parsed.iso, window.APP_ENV.CUTOFF_DATE || '2026-12-25');
       if (!dur || dur.invalid) {
         if (tenureEl) tenureEl.innerHTML = `<span style="color:var(--err-ink);">${esc(dur ? dur.message : 'วันที่ไม่ถูกต้อง')}</span>`;
       } else {
-        const beYear = Number(val.slice(0, 4)) + 543;
         const warn = (award.minYears > 0 && dur.years < award.minYears)
           ? ` <span style="color:var(--err-ink);">(ต่ำกว่าเกณฑ์ ${award.minYears} ปี!)</span>`
           : '';
-        if (tenureEl) tenureEl.innerHTML = `พ.ศ. ${beYear} • อายุงานใหม่ถึง 25 ธ.ค. 2569: <strong>${esc(dur.text)}</strong>${warn}`;
+        if (tenureEl) tenureEl.innerHTML = `วันบรรจุ: ${U.formatThaiDate(parsed.iso)} • อายุงานใหม่ถึง 25 ธ.ค. 2569: <strong>${esc(dur.text)}</strong>${warn}`;
       }
     };
-    startEl?.addEventListener('change', refreshTenure);
-    startEl?.addEventListener('input', refreshTenure);
+    ['ea_start_d', 'ea_start_m', 'ea_start_y'].forEach(id => {
+      const el = document.getElementById(id);
+      el?.addEventListener('change', refreshTenure);
+      el?.addEventListener('input', refreshTenure);
+    });
     refreshTenure();
 
     document.getElementById('staffEditAppForm')?.addEventListener('submit', async (ev) => {
@@ -1820,6 +1869,16 @@ window.PortalViews = (() => {
       if (!U.isValidThaiId(citizenId)) {
         window.App.toast('เลขประจำตัวประชาชน 13 หลักไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง', 'err');
         cidEl?.focus();
+        return;
+      }
+      const startParsed = readBeDateToIso('ea_start', 'วันที่บรรจุ');
+      if (startParsed.error) {
+        window.App.toast(startParsed.error, 'err');
+        return;
+      }
+      const posParsed = readBeDateToIso('ea_pos', 'วันที่ดำรงตำแหน่งปัจจุบัน');
+      if (posParsed.error) {
+        window.App.toast(posParsed.error, 'err');
         return;
       }
       const editReason = (document.getElementById('ea_editReason')?.value || '').trim();
@@ -1844,8 +1903,8 @@ window.PortalViews = (() => {
         position: (document.getElementById('ea_position')?.value || '').trim(),
         academicRank: (document.getElementById('ea_academicRank')?.value || '').trim(),
         nomineeStatus: (document.getElementById('ea_nomineeStatus')?.value || 'ปฏิบัติหน้าที่อยู่').trim(),
-        startDate: (startEl?.value || '').trim(),
-        positionStartDate: (document.getElementById('ea_positionStartDate')?.value || '').trim(),
+        startDate: startParsed.iso || '',
+        positionStartDate: posParsed.iso || '',
         summaryHighlight: (document.getElementById('ea_summaryHighlight')?.value || '').trim(),
         editReason
       };
@@ -1870,7 +1929,7 @@ window.PortalViews = (() => {
       if (!res.ok) {
         window.App.toast(res.error || 'ไม่สามารถบันทึกการแก้ไขข้อมูลได้', 'err');
         btn.disabled = false;
-        btn.innerHTML = `${U.icon('check', 15)} บันทึกการแก้ไขข้อมูล`;
+        btn.innerHTML = `${U.icon('checkCircle', 15)} บันทึกการแก้ไขข้อมูล`;
         return;
       }
 
