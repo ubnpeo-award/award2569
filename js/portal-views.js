@@ -24,8 +24,9 @@ window.PortalViews = (() => {
     syncing: false,
     filters: { search: '', award: 'ALL', status: 'ALL', agency: 'ALL' },
     staffFilters: { search: '', award: 'ALL', status: 'ALL', reviewer: 'ALL', sort: 'newest' },
+    confFilter: { search: '', award: 'ALL', channel: 'ALL', sort: 'newest' },
     pages: { overview: 1, staff: 1, cmQuick: 1, cmDone: 1, conf: 1, pastps: 1, surveys: 1 },
-    surveyFilter: { search: '', onlySuggestions: false },
+    surveyFilter: { search: '', onlySuggestions: false, sort: 'newest' },
     excelPreview: null
   };
 
@@ -4214,13 +4215,84 @@ window.PortalViews = (() => {
             </div>
           </div>
         ` : ''}
+        <!-- ฟิลเตอร์ค้นหาชื่อและกรองประเภทรางวัล (ยอดตอบรับรับรางวัล) -->
+        <div class="filter-bar" style="margin-bottom:10px;">
+          <input type="search" id="confSearchInput" value="${esc(portalState.confFilter.search)}" placeholder="ค้นหาชื่อ–สกุล, รหัสใบสมัคร, สถานศึกษา หรือเบอร์โทรศัพท์...">
+          <select id="confAwardFilter">
+            <option value="ALL" ${portalState.confFilter.award === 'ALL' ? 'selected' : ''}>ทุกประเภทรางวัล (5 ประเภท)</option>
+            ${D.AWARDS.map(a => `<option value="${a.code}" ${portalState.confFilter.award === a.code ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
+          </select>
+          <select id="confChannelFilter">
+            <option value="ALL" ${portalState.confFilter.channel === 'ALL' ? 'selected' : ''}>ทุกช่องทางการรับรางวัล</option>
+            <option value="SELF" ${portalState.confFilter.channel === 'SELF' ? 'selected' : ''}>งานวันครู ครั้งที่ 71</option>
+            <option value="OFFICE" ${portalState.confFilter.channel === 'OFFICE' ? 'selected' : ''}>รับที่สำนักงานศึกษาธิการจังหวัดอุบลราชธานี</option>
+            <option value="POSTAL" ${portalState.confFilter.channel === 'POSTAL' ? 'selected' : ''}>จัดส่งทางไปรษณีย์</option>
+          </select>
+          <select id="confSortOrder">
+            <option value="newest" ${portalState.confFilter.sort !== 'oldest' ? 'selected' : ''}>เรียง: ใหม่ที่สุด → เก่าที่สุด</option>
+            <option value="oldest" ${portalState.confFilter.sort === 'oldest' ? 'selected' : ''}>เรียง: เก่าที่สุด → ใหม่ที่สุด</option>
+          </select>
+        </div>
+        <div id="confFilterStatsBar" style="font-size:0.84rem; color:var(--ink-secondary); margin-bottom:10px;"></div>
+        <div id="confTableHost"></div>
+      </div>
+    `;
+
+    const paintConfirmationsTable = () => {
+      const q = (host.querySelector('#confSearchInput')?.value || '').trim().toLowerCase();
+      const aw = host.querySelector('#confAwardFilter')?.value || 'ALL';
+      const ch = host.querySelector('#confChannelFilter')?.value || 'ALL';
+      const sort = host.querySelector('#confSortOrder')?.value || 'newest';
+      portalState.confFilter = { search: q, award: aw, channel: ch, sort };
+
+      const indexed = list.map((item, idx) => ({ item, idx }));
+      const filteredWrap = indexed.filter(({ item: c }) => {
+        if (aw !== 'ALL' && String(c.awardCode || '').toUpperCase() !== aw) return false;
+        const att = String(c.attendanceType || '');
+        const isPost = att.includes('ไปรษณีย์');
+        const isOff = att.includes('สำนักงานศึกษาธิการจังหวัด');
+        if (ch === 'POSTAL' && !isPost) return false;
+        if (ch === 'OFFICE' && !isOff) return false;
+        if (ch === 'SELF' && (isPost || isOff)) return false;
+        if (q) {
+          const hay = `${c.appCode || ''} ${c.confirmedFullName || ''} ${c.confirmedPosition || ''} ${c.confirmedOrg || ''} ${c.phone || ''} ${c.shippingPhone || ''} ${c.awardName || ''}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      const parseTs = (s) => {
+        const str = String(s || '').trim().replace(' ', 'T');
+        const t = Date.parse(str);
+        return isNaN(t) ? 0 : t;
+      };
+      filteredWrap.sort((a, b) => {
+        const ta = parseTs(a.item.confirmedAt || a.item.updatedAt);
+        const tb = parseTs(b.item.confirmedAt || b.item.updatedAt);
+        if (ta !== tb) return sort === 'oldest' ? (ta - tb) : (tb - ta);
+        return sort === 'oldest' ? (a.idx - b.idx) : (b.idx - a.idx);
+      });
+
+      const filtered = filteredWrap.map(w => w.item);
+      const filteredTotal = filtered.reduce((s, c) => s + Number(c.totalAmount || c.plaqueAmount || 0), 0);
+      const statsBar = host.querySelector('#confFilterStatsBar');
+      if (statsBar) {
+        statsBar.innerHTML = `แสดง <strong>${filtered.length.toLocaleString()}</strong> จาก <strong>${list.length.toLocaleString()}</strong> รายการ • ยอดชำระตามรายการที่กรอง: <strong class="tabular" style="color:var(--purple-900);">${filteredTotal.toLocaleString()} บาท</strong>`;
+      }
+
+      const pgConf = paginate(filtered, portalState.pages.conf, 50);
+      portalState.pages.conf = pgConf.page;
+      const tblHost = host.querySelector('#confTableHost');
+      if (!tblHost) return;
+
+      tblHost.innerHTML = `
         <div class="table-wrap">
           <table class="data-table">
             <thead>
               <tr><th>รหัสใบสมัคร</th><th>ประเภทรางวัล</th><th>ชื่อ–สกุล บนเกียรติบัตร/โล่</th><th>สถานศึกษา / โทรศัพท์</th><th>รูปแบบรับรางวัล / ที่อยู่จัดส่ง</th><th>รายการที่เลือก &amp; ยอดโอน</th><th>สลิป &amp; เวลาตอบรับ</th></tr>
             </thead>
             <tbody>
-              ${pg.slice.length ? pg.slice.map(c => {
+              ${pgConf.slice.length ? pgConf.slice.map(c => {
                 const amt = Number(c.totalAmount || c.plaqueAmount || 0);
                 const isPost = String(c.attendanceType || '').includes('ไปรษณีย์');
                 const isOff = String(c.attendanceType || '').includes('สำนักงานศึกษาธิการจังหวัด');
@@ -4247,13 +4319,26 @@ window.PortalViews = (() => {
                     </td>
                   </tr>
                 `;
-              }).join('') : '<tr><td colspan="7" style="text-align:center; padding:28px; color:var(--ink-muted);">ยังไม่มีผู้ตอบรับการเข้ารับรางวัล</td></tr>'}
+              }).join('') : `<tr><td colspan="7" style="text-align:center; padding:28px; color:var(--ink-muted);">${list.length ? 'ไม่พบรายชื่อผู้ตอบรับตามเงื่อนไขที่ค้นหา/กรอง' : 'ยังไม่มีผู้ตอบรับการเข้ารับรางวัล'}</td></tr>`}
             </tbody>
           </table>
         </div>
-        ${renderPaginationBar(pg, 'conf')}
-      </div>
-    `;
+        ${renderPaginationBar(pgConf, 'conf')}
+      `;
+      U.enableAllTableDragPan(tblHost);
+      tblHost.querySelectorAll('[data-pg]').forEach(b => {
+        b.addEventListener('click', () => {
+          portalState.pages.conf = Number(b.getAttribute('data-pg').split('|')[1]);
+          paintConfirmationsTable();
+        });
+      });
+    };
+
+    paintConfirmationsTable();
+    host.querySelector('#confSearchInput')?.addEventListener('input', () => { portalState.pages.conf = 1; paintConfirmationsTable(); });
+    host.querySelector('#confAwardFilter')?.addEventListener('change', () => { portalState.pages.conf = 1; paintConfirmationsTable(); });
+    host.querySelector('#confChannelFilter')?.addEventListener('change', () => { portalState.pages.conf = 1; paintConfirmationsTable(); });
+    host.querySelector('#confSortOrder')?.addEventListener('change', () => { portalState.pages.conf = 1; paintConfirmationsTable(); });
 
     host.querySelector('#btnExportConfirmSummaryImg')?.addEventListener('click', () => {
       openConfirmationAccountingImageModal(list, settings);
@@ -4314,13 +4399,6 @@ window.PortalViews = (() => {
         idx + 1, a.appCode, a.awardName, a.fullName, a.position, a.schoolOrOrg, a.agency, a.phone || '', a.email || '', a.status, a.earlyConfirmEmailSentAt || 'ยังไม่เคยส่ง'
       ]);
       U.exportToCsv('รายชื่อKN_JRผ่านคุณสมบัติ_ยังไม่ตอบรับล่วงหน้า_2569.csv', headers, rows);
-    });
-
-    host.querySelectorAll('[data-pg]').forEach(b => {
-      b.addEventListener('click', () => {
-        portalState.pages.conf = Number(b.getAttribute('data-pg').split('|')[1]);
-        renderConfirmationsTab(host);
-      });
     });
 
     host.querySelector('#btnExportConf')?.addEventListener('click', () => {
@@ -5259,9 +5337,13 @@ window.PortalViews = (() => {
           </div>
         </div>
 
-        <!-- ตารางรายการประเมิน & ข้อเสนอแนะแบบกรองได้ -->
+        <!-- ตารางรายการประเมิน & ข้อเสนอแนะแบบกรองและเรียงลำดับเก่า-ใหม่ได้ -->
         <div class="filter-bar" style="margin-top:8px;">
           <input type="search" id="srvFilterSearch" value="${esc(portalState.surveyFilter.search)}" placeholder="ค้นหารหัส, สถานภาพ หรือข้อความข้อเสนอแนะ...">
+          <select id="srvSortOrder">
+            <option value="newest" ${portalState.surveyFilter.sort !== 'oldest' ? 'selected' : ''}>เรียงจาก: ใหม่ที่สุด → เก่าที่สุด</option>
+            <option value="oldest" ${portalState.surveyFilter.sort === 'oldest' ? 'selected' : ''}>เรียงจาก: เก่าที่สุด → ใหม่ที่สุด</option>
+          </select>
           <label class="check-box-row" style="padding:7px 12px; margin:0; background:#FFFFFF;">
             <input type="checkbox" id="srvOnlySug" ${portalState.surveyFilter.onlySuggestions ? 'checked' : ''}>
             <span style="font-size:0.86rem;">แสดงเฉพาะรายการที่มีข้อเสนอแนะ (${an.suggestions.length})</span>
@@ -5293,14 +5375,28 @@ window.PortalViews = (() => {
     const paintSurveysTable = () => {
       const q = (host.querySelector('#srvFilterSearch')?.value || '').trim().toLowerCase();
       const onlySug = !!host.querySelector('#srvOnlySug')?.checked;
-      portalState.surveyFilter = { search: q, onlySuggestions: onlySug };
+      const sort = host.querySelector('#srvSortOrder')?.value || 'newest';
+      portalState.surveyFilter = { search: q, onlySuggestions: onlySug, sort };
 
-      const filtered = surveys.filter(s => {
+      const indexed = surveys.map((item, idx) => ({ item, idx }));
+      const filteredWrap = indexed.filter(({ item: s }) => {
         const sug = String(s.suggestion || '').trim();
         if (onlySug && (!sug || sug === '-' || sug === 'ไม่มี' || sug === 'ไม่มีค่ะ' || sug === 'ไม่มีครับ')) return false;
         if (q && !`${s.surveyId} ${s.respondentRole} ${s.awardCode} ${sug}`.toLowerCase().includes(q)) return false;
         return true;
       });
+      const parseTs = (dt) => {
+        const str = String(dt || '').trim().replace(' ', 'T');
+        const t = Date.parse(str);
+        return isNaN(t) ? 0 : t;
+      };
+      filteredWrap.sort((a, b) => {
+        const ta = parseTs(a.item.submittedAt);
+        const tb = parseTs(b.item.submittedAt);
+        if (ta !== tb) return sort === 'oldest' ? (ta - tb) : (tb - ta);
+        return sort === 'oldest' ? (a.idx - b.idx) : (b.idx - a.idx);
+      });
+      const filtered = filteredWrap.map(w => w.item);
       const pg = paginate(filtered, portalState.pages.surveys, 25);
       portalState.pages.surveys = pg.page;
       const tblHost = host.querySelector('#srvTableHost');
@@ -5340,6 +5436,7 @@ window.PortalViews = (() => {
 
     paintSurveysTable();
     host.querySelector('#srvFilterSearch')?.addEventListener('input', () => { portalState.pages.surveys = 1; paintSurveysTable(); });
+    host.querySelector('#srvSortOrder')?.addEventListener('change', () => { portalState.pages.surveys = 1; paintSurveysTable(); });
     host.querySelector('#srvOnlySug')?.addEventListener('change', () => { portalState.pages.surveys = 1; paintSurveysTable(); });
 
     const r = await window.ApiClient.call('adminGetAuditLogs', {});

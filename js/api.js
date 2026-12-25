@@ -77,12 +77,18 @@ window.ApiClient = (() => {
         if (timer) clearTimeout(timer);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
+        // หากเซิร์ฟเวอร์แจ้งว่ากำลังบันทึกข้อมูลจำนวนมาก (Lock busy) ให้หน่วงแล้วส่งซ้ำอัตโนมัติแบบสุ่มเวลาเพื่อลดการชนกัน
+        const isTransientBusy = data && data.ok === false && /ระบบกำลัง(บันทึก|ประมวลผล)/.test(String(data.error || ''));
+        if (isTransientBusy && attempt < maxRetries && !noRetryActions.includes(action)) {
+          await new Promise(r => setTimeout(r, 900 + Math.floor(Math.random() * 900) + attempt * 800));
+          continue;
+        }
         return data;
       } catch (err) {
         if (timer) clearTimeout(timer);
         lastErr = err;
         if (attempt < maxRetries) {
-          await new Promise(r => setTimeout(r, 450 * (attempt + 1)));
+          await new Promise(r => setTimeout(r, 600 + Math.floor(Math.random() * 700) + attempt * 600));
         }
       }
     }
