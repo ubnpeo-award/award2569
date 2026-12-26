@@ -650,8 +650,12 @@ window.PublicViews = (() => {
 
             <div class="form-grid" style="margin-bottom:16px;">
               <div class="field">
-                <label for="sc_citizenId">เลขประจำตัวประชาชน 13 หลัก ${isNom ? '(ผู้ได้รับการเสนอชื่อ)' : ''} <span class="req">*</span></label>
-                <input type="text" id="sc_citizenId" value="${esc(prev.citizenId ? U.formatCitizenId(prev.citizenId) : '')}" maxlength="17" inputmode="numeric" placeholder="X-XXXX-XXXXX-XX-X" required>
+                <label for="sc_citizenId">เลขประจำตัวประชาชน 13 หลัก หรือเลข Work Permit ${isNom ? '(ผู้ได้รับการเสนอชื่อ)' : ''} <span class="req">*</span></label>
+                <input type="text" id="sc_citizenId" value="${esc(prev.citizenId ? U.formatCitizenId(prev.citizenId) : '')}" maxlength="24" placeholder="X-XXXX-XXXXX-XX-X หรือเลข Work Permit" required>
+                <label style="display:inline-flex; align-items:center; gap:7px; margin-top:6px; font-size:0.83rem; font-weight:600; color:var(--purple-900); cursor:pointer;">
+                  <input type="checkbox" id="sc_isForeignWp" ${prev.isForeignWorkPermit ? 'checked' : ''} style="width:16px; height:16px; accent-color:var(--purple-800);">
+                  <span>ครูต่างชาติ (ใช้เลข Work Permit / หนังสือเดินทาง แทนเลข ปชช. 13 หลัก)</span>
+                </label>
                 <span class="field-hint" id="sc_cidHint">ใช้ตรวจสอบสิทธิ์ 1 ท่านต่อ 1 รางวัล และป้องกันการกรอกซ้ำ</span>
               </div>
               ${renderThaiDateInputs('sc_startDate', prev.startDate || '', 'วันที่บรรจุ / เริ่มปฏิบัติงาน (พ.ศ.)', award.annex === 1 || isJR)}
@@ -838,10 +842,34 @@ window.PublicViews = (() => {
     lnEl?.addEventListener('input', checkLivePastPS);
     checkLivePastPS();
 
-    // Live Thai ID Checksum
+    // Live Thai ID / Foreign Work Permit Checksum
     const cidEl = root.querySelector('#sc_citizenId');
     const cidHint = root.querySelector('#sc_cidHint');
-    cidEl?.addEventListener('input', () => {
+    const wpChkEl = root.querySelector('#sc_isForeignWp');
+    const syncCidValidation = () => {
+      if (!cidEl || !cidHint) return;
+      const isWp = !!wpChkEl?.checked;
+      if (isWp) {
+        cidEl.placeholder = 'เช่น WP340012345 หรือเลข Work Permit / Passport';
+        const norm = U.normalizeIdentityId(cidEl.value);
+        if (!norm.length) {
+          cidHint.textContent = 'กรอกเลขใบอนุญาตทำงาน (Work Permit) หรือเลขหนังสือเดินทาง 5–20 หลัก';
+          cidHint.style.color = '';
+        } else if (U.isValidWorkPermitOrPassport(norm)) {
+          cidHint.textContent = `รูปแบบเลข Work Permit / Passport ถูกต้อง (${norm})`;
+          cidHint.style.color = 'var(--ok-ink)';
+        } else {
+          cidHint.textContent = 'กรุณากรอกตัวอักษรภาษาอังกฤษหรือตัวเลข 5–20 หลัก';
+          cidHint.style.color = 'var(--warn-ink)';
+        }
+        return;
+      }
+      cidEl.placeholder = 'X-XXXX-XXXXX-XX-X หรือติ๊กครูต่างชาติเพื่อกรอก Work Permit';
+      if (/[a-zA-Z]/.test(cidEl.value)) {
+        if (wpChkEl) wpChkEl.checked = true;
+        syncCidValidation();
+        return;
+      }
       const digits = cidEl.value.replace(/\D/g, '').slice(0, 13);
       cidEl.value = U.formatCitizenId(digits);
       if (!digits.length) {
@@ -854,10 +882,12 @@ window.PublicViews = (() => {
         cidHint.textContent = 'เลขประจำตัวประชาชน 13 หลักถูกต้องตามโครงสร้าง';
         cidHint.style.color = 'var(--ok-ink)';
       } else {
-        cidHint.textContent = 'เลขประจำตัวประชาชนไม่ถูกต้อง กรุณาตรวจสอบตัวเลขอีกครั้ง';
+        cidHint.textContent = 'เลขประจำตัวประชาชนไม่ถูกต้อง (หากเป็นครูต่างชาติ กรุณาติ๊ก “ครูต่างชาติ” ด้านบน)';
         cidHint.style.color = 'var(--err-ink)';
       }
-    });
+    };
+    cidEl?.addEventListener('input', syncCidValidation);
+    wpChkEl?.addEventListener('change', syncCidValidation);
 
     // Live Service Tenure Calculation (วันบรรจุ ถึง 25 ธ.ค. 2569)
     const updateScTenure = () => {
@@ -900,7 +930,8 @@ window.PublicViews = (() => {
             prefix: readScPrefix() || (prefixSelEl?.value || '').trim(),
             firstName: fnEl.value.trim(),
             lastName: lnEl.value.trim(),
-            citizenId: cidEl.value.replace(/\D/g, ''),
+            citizenId: U.normalizeIdentityId(cidEl.value),
+            isForeignWorkPermit: !!wpChkEl?.checked,
             startDate: iso
           };
           applyState.selectedAward = alt;
@@ -941,7 +972,8 @@ window.PublicViews = (() => {
       const prefix = readScPrefix();
       const firstName = fnEl.value.trim();
       const lastName = lnEl.value.trim();
-      const citizenId = cidEl.value.replace(/\D/g, '');
+      const isForeignWorkPermit = !!wpChkEl?.checked;
+      const citizenId = U.normalizeIdentityId(cidEl.value);
       const startDate = readThaiDateIso('sc_startDate');
       const nomineeStatus = readScNomineeStatus();
 
@@ -954,8 +986,8 @@ window.PublicViews = (() => {
         window.App.toast('กรุณากรอกคำนำหน้า ชื่อ และนามสกุลให้ครบถ้วน', 'err');
         return;
       }
-      if (!U.isValidThaiId(citizenId)) {
-        window.App.toast('กรุณากรอกเลขประจำตัวประชาชน 13 หลักให้ถูกต้อง', 'err');
+      if (!U.isValidApplicantId(citizenId, isForeignWorkPermit)) {
+        window.App.toast(isForeignWorkPermit ? 'กรุณากรอกเลข Work Permit / หนังสือเดินทาง 5–20 หลักให้ถูกต้อง' : 'กรุณากรอกเลขประจำตัวประชาชน 13 หลักให้ถูกต้อง (หรือติ๊กครูต่างชาติเพื่อใช้เลข Work Permit)', 'err');
         cidEl.focus();
         return;
       }
@@ -1059,7 +1091,7 @@ window.PublicViews = (() => {
         });
         host.querySelectorAll('[data-switch-alt]').forEach(b => {
           b.addEventListener('click', () => {
-            applyState.screenedData = { prefix, firstName, lastName, citizenId, startDate, nomineeStatus };
+            applyState.screenedData = { prefix, firstName, lastName, citizenId, isForeignWorkPermit, startDate, nomineeStatus };
             applyState.selectedAward = b.getAttribute('data-switch-alt');
             renderPreScreeningGate(root, D.getAwardByCode(applyState.selectedAward), appState);
           });
@@ -1624,6 +1656,7 @@ window.PublicViews = (() => {
       firstName: sc.firstName,
       lastName: sc.lastName,
       citizenId: sc.citizenId,
+      isForeignWorkPermit: !!sc.isForeignWorkPermit,
       phone: getVal('phone'),
       email: getVal('email'),
       agency: getVal('agency'),
@@ -1857,62 +1890,19 @@ window.PublicViews = (() => {
     const anonEvals = Array.isArray(card.anonymousEvaluations) ? card.anonymousEvaluations : [];
     const evalAwardCode = card.evaluatedAwardCode || app.awardCode;
     const photoSrc = app.photoUrl || U.avatarPlaceholder(app.fullName);
-    const win = window.open('', '_blank', 'width=900,height=1050');
-    if (!win) { window.App.toast('กรุณาอนุญาต Pop-up เพื่อพิมพ์การ์ดสรุปผลการพิจารณา', 'err'); return; }
-    win.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><title>แบบสรุปผลการพิจารณา ${esc(app.appCode)}</title>
-      <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
-      <style>
-        @page { size: A4; margin: 16mm; }
-        body { font-family: 'Sarabun', sans-serif; font-size: 14pt; color: #111; padding: 20px; background: #f4f2ee; }
-        .card { background: #fff; max-width: 210mm; margin: 0 auto; padding: 18mm; border: 1.5px solid #4C1D95; }
-        .head { display: flex; gap: 18px; align-items: flex-start; border-bottom: 2px solid #D4AF37; padding-bottom: 14px; margin-bottom: 14px; }
-        .photo { width: 105px; height: 132px; object-fit: cover; border: 1.5px solid #D4AF37; border-radius: 6px; }
-        .nowrap { white-space: nowrap; }
-        table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 12.5pt; }
-        th, td { border: 1px solid #bbb; padding: 6px 8px; text-align: left; vertical-align: top; }
-        th { background: #f3effb; }
-        .toolbar { text-align: center; margin-bottom: 14px; }
-        button { background: #4C1D95; color: #fff; border: none; padding: 8px 24px; border-radius: 6px; font-family: inherit; font-size: 14pt; cursor: pointer; }
-        @media print { body { background: #fff; padding: 0; } .toolbar { display: none; } .card { border: none; padding: 0; } }
-      </style></head><body>
-      <div class="toolbar"><button onclick="window.print()">พิมพ์การ์ดแบบสรุปผลการพิจารณา (A4)</button></div>
-      <div class="card">
-        <div style="text-align:center; font-weight:700; font-size:16pt; color:#2D1063;">แบบสรุปผลการพิจารณาคัดเลือกรางวัลบุคลากรดีเด่น ประจำปี 2569</div>
-        <div style="text-align:center; font-size:13pt; margin-bottom:14px;">สำนักงานเลขาธิการคุรุสภา ร่วมกับ สำนักงานศึกษาธิการจังหวัดอุบลราชธานี และจังหวัดอุบลราชธานี</div>
-        <div class="head">
-          <img class="photo" src="${esc(photoSrc)}" onerror="this.style.display='none'">
-          <div style="flex:1;">
-            <div><strong>รหัสใบสมัคร:</strong> <span class="nowrap">${esc(app.appCode)}</span> &nbsp; | &nbsp; <strong>ผลคัดเลือก:</strong> <span class="nowrap">${esc(app.status)}</span></div>
-            <div style="font-size:16pt; font-weight:700; margin:4px 0;">${esc(app.fullName)}</div>
-            <div><strong>ประเภทรางวัล:</strong> ${esc(app.awardName)}${app.originalAwardName ? ` (โอนสิทธิ์จาก ${esc(app.originalAwardName)})` : ''}</div>
-            <div><strong>ตำแหน่ง/วิทยฐานะ:</strong> ${esc(app.position || '-')} ${app.academicRank ? `(${esc(app.academicRank)})` : ''} • ${esc(app.personnelType || '')} ${app.subCategory ? `(${esc(app.subCategory)})` : ''}</div>
-            <div><strong>สถานศึกษา/สังกัด:</strong> ${esc(app.schoolOrOrg || '-')} (${esc(app.agency || '-')})</div>
-            <div><strong>อายุงานถึง 25 ธ.ค. 2569:</strong> <span class="nowrap">${esc(app.serviceText || '-')}</span></div>
-          </div>
-          <div style="text-align:center; border:2px solid #4C1D95; padding:10px 14px; border-radius:8px; min-width:100px;">
-            <div style="font-size:11.5pt;">${card.isPassFailOnly ? 'ผลการพิจารณา' : 'คะแนนเฉลี่ย'}</div>
-            <div style="font-size:20pt; font-weight:700; color:#4C1D95;">${card.isPassFailOnly ? (app.status === 'ผ่านการคัดเลือก' ? 'ผ่าน' : 'ไม่ผ่าน') : (card.avgScore !== null ? Number(card.avgScore).toFixed(2) : '-')}</div>
-            <div style="font-size:10.5pt;">(${card.evalCount || 0} กรรมการ)</div>
-          </div>
-        </div>
-        <strong>รายละเอียดคะแนนแยกตามกรรมการผู้ประเมิน (ฉบับผู้สมัคร — สงวนนามคณะกรรมการผู้ประเมิน)</strong>
-        <table>
-          <thead><tr><th style="width:18%;">คณะกรรมการผู้ประเมิน</th><th>คะแนนรายด้าน</th><th style="width:13%;">รวม</th><th style="width:14%;">มติ</th><th style="width:20%;">ความเห็น</th></tr></thead>
-          <tbody>
-            ${anonEvals.length
-              ? anonEvals.map((ev, idx) => `<tr>
-                  <td><strong>${esc(ev.judgeLabel || `กรรมการคนที่ ${idx + 1}`)}</strong></td>
-                  <td>${ev.evalMode === 'passfail' ? 'พิจารณาตามหนังสือรับรองผู้บังคับบัญชา (หน้า 13)' : esc(formatPublicDomainScores(ev.domainScores, evalAwardCode))}</td>
-                  <td>${ev.evalMode === 'passfail' ? 'ผ่าน/ไม่ผ่าน' : `${ev.totalScore}/${ev.maxScore}`}</td>
-                  <td>${esc(ev.decision || '-')}</td>
-                  <td>${esc(ev.comment || '-')}</td>
-                </tr>`).join('')
-              : '<tr><td colspan="5" style="text-align:center; color:#666; padding:12px;">ยังไม่มีผลการประเมินจากคณะกรรมการ</td></tr>'}
-          </tbody>
-        </table>
-        <div style="margin-top:14px; font-size:11.5pt; color:#555;">* การพิจารณาตัดสินของคณะกรรมการให้ถือเป็นที่สุด (สงวนนามคณะกรรมการผู้ประเมินตามระเบียบทางราชการ)</div>
-      </div></body></html>`);
-    win.document.close();
+    if (window.ExecutiveModules && window.ExecutiveModules.openPrintableGlassEvalCard) {
+      window.ExecutiveModules.openPrintableGlassEvalCard(app, {
+        anonymizeJudges: true,
+        evaluations: anonEvals,
+        awardCode: evalAwardCode,
+        isPassFailOnly: !!card.isPassFailOnly,
+        avgScore: card.avgScore,
+        evalCount: card.evalCount,
+        photoSrc
+      });
+      return;
+    }
+    window.App.toast('ไม่พบโมดูลพิมพ์การ์ดสรุปผลการพิจารณา กรุณารีเฟรชหน้าเว็บ', 'err');
   }
 
   function renderPublicEvaluationCardHtml(app) {
@@ -1998,7 +1988,7 @@ window.PublicViews = (() => {
                 ${anonEvals.map((ev, idx) => `
                   <tr>
                     <td><strong>${esc(ev.judgeLabel || `กรรมการคนที่ ${idx + 1}`)}</strong></td>
-                    <td class="tabular" style="font-size:0.83rem;">${ev.evalMode === 'passfail' ? 'พิจารณาตามหนังสือรับรองผู้บังคับบัญชา (หน้า 13)' : esc(formatPublicDomainScores(ev.domainScores, evalAwardCode))}</td>
+                    <td>${window.ExecutiveModules ? window.ExecutiveModules.renderDomainLinesCompactHtml(ev, evalAwardCode) : (ev.evalMode === 'passfail' ? 'พิจารณาตามหนังสือรับรองผู้บังคับบัญชา (หน้า 13)' : esc(formatPublicDomainScores(ev.domainScores, evalAwardCode)))}</td>
                     <td class="tabular"><strong>${ev.evalMode === 'passfail' ? 'ผ่าน/ไม่ผ่าน' : `${ev.totalScore}/${ev.maxScore}`}</strong></td>
                     <td><span class="badge ${ev.decision === 'ผ่านเกณฑ์' ? 'badge-green' : 'badge-red'}">${esc(ev.decision || '-')}</span></td>
                     <td style="font-size:0.83rem;">${esc(ev.comment || '-')}</td>
@@ -2067,14 +2057,14 @@ window.PublicViews = (() => {
       <div class="page-band">
         <div class="container">
           <h1>ตรวจสอบสถานะใบสมัคร การ์ดผลประเมิน และส่งเอกสารเพิ่มเติม</h1>
-          <p>กรอกรหัสใบสมัคร (เช่น UBN69-PS-0001) หรือเลขประจำตัวประชาชน 13 หลัก เพื่อติดตามสถานะ อัปโหลดเอกสารเพิ่มเติม และดูการ์ดรายละเอียดผลคะแนนรายหัวข้อหลังประกาศผลวันที่ 29 ธันวาคม 2569</p>
+          <p>กรอกรหัสใบสมัคร (เช่น UBN69-PS-0001), เลขประจำตัวประชาชน 13 หลัก หรือเลข Work Permit (ครูต่างชาติ) เพื่อติดตามสถานะ อัปโหลดเอกสารเพิ่มเติม และดูการ์ดรายละเอียดผลคะแนนรายหัวข้อหลังประกาศผลวันที่ 29 ธันวาคม 2569</p>
         </div>
       </div>
       <section class="page-section">
         <div class="container">
           <div class="panel" style="max-width:880px; margin:0 auto;">
             <form id="statusSearchForm" class="filter-bar" style="margin-bottom:0;">
-              <input type="text" id="statusQueryInput" value="${esc(prefillCode)}" placeholder="กรอกรหัสใบสมัคร (เช่น UBN69-PS-0001) หรือเลขบัตรประชาชน 13 หลัก" required>
+              <input type="text" id="statusQueryInput" value="${esc(prefillCode)}" placeholder="กรอกรหัสใบสมัคร, เลข ปชช. 13 หลัก หรือเลข Work Permit (ครูต่างชาติ)" required>
               <button type="submit" class="btn btn-primary">${U.icon('search', 17)} ตรวจสอบสถานะ / ผลคะแนน</button>
             </form>
             <div style="margin-top:10px; font-size:0.83rem; color:var(--ink-muted);">
@@ -2179,8 +2169,8 @@ window.PublicViews = (() => {
                 <form id="supplementUploadForm">
                   <div class="form-grid" style="margin-bottom:14px;">
                     <div class="field">
-                      <label for="suppCitizenId">ยืนยันเลขประจำตัวประชาชน 13 หลัก <span class="req">*</span></label>
-                      <input type="text" id="suppCitizenId" maxlength="17" inputmode="numeric" placeholder="X-XXXX-XXXXX-XX-X" required>
+                      <label for="suppCitizenId">ยืนยันเลข ปชช. 13 หลัก หรือเลข Work Permit <span class="req">*</span></label>
+                      <input type="text" id="suppCitizenId" maxlength="24" placeholder="X-XXXX-XXXXX-XX-X หรือเลข Work Permit" required>
                     </div>
                     <div class="field">
                       <label for="suppNote">ข้อความถึงเจ้าหน้าที่ (ถ้ามี)</label>
@@ -2240,8 +2230,8 @@ window.PublicViews = (() => {
               </div>
               <form id="psFallbackForm" style="display:flex; gap:10px; flex-wrap:wrap; align-items:flex-end;">
                 <div class="field" style="flex:1; min-width:240px;">
-                  <label for="fbCitizenId">ยืนยันเลขประจำตัวประชาชน 13 หลัก <span class="req">*</span></label>
-                  <input type="text" id="fbCitizenId" maxlength="17" inputmode="numeric" placeholder="X-XXXX-XXXXX-XX-X" required>
+                  <label for="fbCitizenId">ยืนยันเลข ปชช. 13 หลัก หรือเลข Work Permit <span class="req">*</span></label>
+                  <input type="text" id="fbCitizenId" maxlength="24" placeholder="X-XXXX-XXXXX-XX-X หรือเลข Work Permit" required>
                 </div>
                 <button type="submit" class="btn btn-gold" id="btnAcceptPsFallback">
                   ${U.icon('checkCircle', 17)} ยืนยันขอรับ “รางวัลอุบลคุรุคุณากรราชธานี” แทนทันที
@@ -2301,12 +2291,14 @@ window.PublicViews = (() => {
 
       // Bind PS -> RT Fallback Accept Form
       const fbCidEl = resArea.querySelector('#fbCitizenId');
-      fbCidEl?.addEventListener('input', () => { fbCidEl.value = U.formatCitizenId(fbCidEl.value); });
+      fbCidEl?.addEventListener('input', () => {
+        if (!/[a-zA-Z]/.test(fbCidEl.value)) fbCidEl.value = U.formatCitizenId(fbCidEl.value);
+      });
       resArea.querySelector('#psFallbackForm')?.addEventListener('submit', async (ev) => {
         ev.preventDefault();
-        const cid = (fbCidEl?.value || '').replace(/\D/g, '');
-        if (!U.isValidThaiId(cid)) {
-          window.App.toast('กรุณากรอกเลขประจำตัวประชาชน 13 หลักให้ถูกต้อง', 'err');
+        const cid = U.normalizeIdentityId(fbCidEl?.value || '');
+        if (!U.isValidApplicantId(cid, true)) {
+          window.App.toast('กรุณากรอกเลขประจำตัวประชาชน 13 หลัก หรือเลข Work Permit ให้ถูกต้อง', 'err');
           fbCidEl?.focus();
           return;
         }
@@ -2326,7 +2318,9 @@ window.PublicViews = (() => {
 
       // Bind Supplement Upload Form events
       const suppCidEl = resArea.querySelector('#suppCitizenId');
-      suppCidEl?.addEventListener('input', () => { suppCidEl.value = U.formatCitizenId(suppCidEl.value); });
+      suppCidEl?.addEventListener('input', () => {
+        if (!/[a-zA-Z]/.test(suppCidEl.value)) suppCidEl.value = U.formatCitizenId(suppCidEl.value);
+      });
 
       resArea.querySelectorAll('[data-supp-key]').forEach(inp => {
         inp.addEventListener('change', () => {
@@ -2365,9 +2359,9 @@ window.PublicViews = (() => {
 
       resArea.querySelector('#supplementUploadForm')?.addEventListener('submit', async (ev) => {
         ev.preventDefault();
-        const cid = (resArea.querySelector('#suppCitizenId')?.value || '').replace(/\D/g, '');
-        if (!U.isValidThaiId(cid)) {
-          window.App.toast('กรุณากรอกเลขประจำตัวประชาชน 13 หลักให้ถูกต้อง', 'err');
+        const cid = U.normalizeIdentityId(resArea.querySelector('#suppCitizenId')?.value || '');
+        if (!U.isValidApplicantId(cid, true)) {
+          window.App.toast('กรุณากรอกเลขประจำตัวประชาชน 13 หลัก หรือเลข Work Permit ให้ถูกต้อง', 'err');
           resArea.querySelector('#suppCitizenId')?.focus();
           return;
         }
@@ -2696,9 +2690,9 @@ window.PublicViews = (() => {
               </div>
               <form id="verifyWinnerForm" class="form-grid" style="align-items:end;">
                 <div class="field">
-                  <label for="cnfCitizenId">เลขประจำตัวประชาชน 13 หลัก <span class="req">*</span></label>
-                  <input type="text" id="cnfCitizenId" maxlength="17" inputmode="numeric" placeholder="X-XXXX-XXXXX-XX-X" required>
-                  <span class="field-hint">กรอกเลขประจำตัวประชาชน 13 หลักของผู้สมัคร เพื่อดึงข้อมูลใบสมัครอัตโนมัติ</span>
+                  <label for="cnfCitizenId">เลขประจำตัวประชาชน 13 หลัก หรือเลข Work Permit <span class="req">*</span></label>
+                  <input type="text" id="cnfCitizenId" maxlength="24" placeholder="X-XXXX-XXXXX-XX-X หรือเลข Work Permit" required>
+                  <span class="field-hint">กรอกเลข ปชช. 13 หลัก หรือเลข Work Permit (ครูต่างชาติ) เพื่อดึงข้อมูลใบสมัครอัตโนมัติ</span>
                 </div>
                 <div class="field">
                   <label for="cnfAppCode">รหัสใบสมัคร <span style="font-weight:400; color:var(--ink-muted);">(ถ้าจำไม่ได้เว้นว่างได้)</span></label>
@@ -2729,7 +2723,7 @@ window.PublicViews = (() => {
 
     const cnfIdInput = root.querySelector('#cnfCitizenId');
     cnfIdInput?.addEventListener('input', () => {
-      cnfIdInput.value = U.formatCitizenId(cnfIdInput.value);
+      if (!/[a-zA-Z]/.test(cnfIdInput.value)) cnfIdInput.value = U.formatCitizenId(cnfIdInput.value);
     });
 
     const verifyForm = root.querySelector('#verifyWinnerForm');
@@ -2737,9 +2731,9 @@ window.PublicViews = (() => {
     verifyForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
       const appCode = (root.querySelector('#cnfAppCode')?.value || '').trim().toUpperCase();
-      const citizenId = (root.querySelector('#cnfCitizenId')?.value || '').replace(/\D/g, '');
-      if (citizenId.length !== 13) {
-        host.innerHTML = `<div class="notice err">${U.icon('alertCircle', 18)}<div>กรุณากรอกเลขประจำตัวประชาชน 13 หลักให้ครบถ้วนครับ</div></div>`;
+      const citizenId = U.normalizeIdentityId(root.querySelector('#cnfCitizenId')?.value || '');
+      if (!U.isValidApplicantId(citizenId, true)) {
+        host.innerHTML = `<div class="notice err">${U.icon('alertCircle', 18)}<div>กรุณากรอกเลขประจำตัวประชาชน 13 หลัก หรือเลข Work Permit (ครูต่างชาติ) ให้ครบถ้วนครับ</div></div>`;
         return;
       }
       host.innerHTML = '<div class="loading-shell" style="padding:28px 0;"><div class="spinner"></div><p>กำลังตรวจสอบสิทธิ์กับฐานข้อมูล...</p></div>';
@@ -3156,7 +3150,7 @@ window.PublicViews = (() => {
                   <tr><th>ประเภทรางวัล</th><td><strong>${esc(winner.awardName)}</strong></td></tr>
                   <tr><th>ชื่อ–สกุล บน${certEnabled ? 'เกียรติบัตร/โล่' : 'โล่รางวัล'}</th><td><strong>${esc(c.confirmedFullName)}</strong> (${esc(c.confirmedPosition)} • ${esc(c.confirmedOrg)})</td></tr>
                   <tr><th>รูปแบบการรับรางวัล</th><td><strong>${esc(c.attendanceType)}</strong>${c.proxyName ? ` (ผู้เสนอชื่อมารับแทน: ${esc(c.proxyName)})` : ''}</td></tr>
-                  ${c.shippingAddress ? `<tr><th>ที่อยู่และเบอร์โทรจัดส่งไปรษณีย์</th><td>${esc(c.shippingAddress)}<br><strong>โทร. ${esc(c.shippingPhone || c.phone)}</strong></td></tr>` : ''}
+                  ${c.shippingAddress ? `<tr><th>ที่อยู่และเบอร์โทรจัดส่งไปรษณีย์</th><td>${esc(c.shippingAddress)}<br><strong>โทร. ${esc(U.formatThaiPhone(c.shippingPhone || c.phone))}</strong></td></tr>` : ''}
                   <tr><th>รายการที่เลือก</th><td>${esc(itemsList)}</td></tr>
                   <tr><th>ยอดชำระรวมทั้งสิ้น</th><td class="tabular"><strong style="font-size:1.15rem; color:var(--purple-900);">${Number(c.totalAmount || 0).toLocaleString()} บาท</strong></td></tr>
                   <tr><th>สลิปหลักฐานการโอนเงิน</th><td>${finalSlipUrl ? `<a href="${esc(finalSlipUrl)}" target="_blank" rel="noopener" style="color:var(--purple-800); font-weight:700;">แนบสลิปเรียบร้อยแล้ว (เปิดดู ↗)</a>` : (isPreview ? 'โหมดทดลอง (ไม่ได้อัปโหลดเข้า Drive)' : 'บันทึกในระบบแล้ว')}</td></tr>

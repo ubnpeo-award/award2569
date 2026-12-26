@@ -9,6 +9,26 @@ window.ApiClient = (() => {
   const TOKEN_KEY = 'UBN_AWARD_2569_AUTH_TOKEN';
   const USER_KEY = 'UBN_AWARD_2569_AUTH_USER';
 
+  const PHONE_KEYS = new Set(['phone', 'nominatorPhone', 'supervisorPhone', 'shippingPhone', 'proxyPhone']);
+  function normalizePayloadPhones(node) {
+    if (!node || typeof node !== 'object' || !window.Utils || !window.Utils.normalizeThaiPhoneDigits) return node;
+    if (Array.isArray(node)) {
+      for (let i = 0; i < node.length; i++) normalizePayloadPhones(node[i]);
+      return node;
+    }
+    const keys = Object.keys(node);
+    for (let i = 0; i < keys.length; i++) {
+      const k = keys[i];
+      const v = node[k];
+      if (PHONE_KEYS.has(k) && v !== null && v !== undefined && v !== '') {
+        node[k] = window.Utils.normalizeThaiPhoneDigits(v);
+      } else if (v && typeof v === 'object') {
+        normalizePayloadPhones(v);
+      }
+    }
+    return node;
+  }
+
   function isDemoMode() {
     const url = (window.APP_ENV && window.APP_ENV.GAS_URL) ? String(window.APP_ENV.GAS_URL).trim() : '';
     return !url || url === 'DEMO' || !url.startsWith('http');
@@ -83,7 +103,7 @@ window.ApiClient = (() => {
           await new Promise(r => setTimeout(r, 900 + Math.floor(Math.random() * 900) + attempt * 800));
           continue;
         }
-        return data;
+        return normalizePayloadPhones(data);
       } catch (err) {
         if (timer) clearTimeout(timer);
         lastErr = err;
@@ -507,7 +527,7 @@ window.ApiClient = (() => {
       const q = String(data.query || '').trim();
       const digits = q.replace(/\D/g, '');
       const found = db.applications.find(a =>
-        a.status !== 'ยกเลิก' && (a.appCode.toUpperCase() === q.toUpperCase() || (digits.length === 13 && a.citizenId === digits))
+        a.status !== 'ยกเลิก' && (a.appCode.toUpperCase() === q.toUpperCase() || (window.Utils.normalizeIdentityId(q).length >= 5 && window.Utils.normalizeIdentityId(a.citizenId) === window.Utils.normalizeIdentityId(q)))
       );
       if (!found) return { ok: false, error: 'ไม่พบข้อมูลใบสมัครจากรหัสหรือเลขประจำตัวประชาชนที่ระบุ' };
       const dateUnlocked = window.Utils.isAnnouncementDateReached();
@@ -629,8 +649,8 @@ window.ApiClient = (() => {
 
     if (action === 'acceptPhetSemaFallback') {
       const code = String(data.appCode || '').trim().toUpperCase();
-      const cid = String(data.citizenId || '').replace(/\D/g, '');
-      const found = db.applications.find(a => a.appCode === code && a.citizenId === cid);
+      const cid = window.Utils.normalizeIdentityId(data.citizenId);
+      const found = db.applications.find(a => a.appCode === code && window.Utils.normalizeIdentityId(a.citizenId) === cid);
       if (!found) return { ok: false, error: 'ไม่พบใบสมัครหรือเลขประจำตัวประชาชนไม่ตรงกัน' };
       const now = nowStr();
       found.originalAwardCode = 'PS';
@@ -657,7 +677,7 @@ window.ApiClient = (() => {
       }
       const awardCode = String(data.awardCode || 'PS').toUpperCase();
       const award = window.AWARD_DATA.getAwardByCode(awardCode);
-      const cid = String(data.citizenId || '').replace(/\D/g, '');
+      const cid = window.Utils.normalizeIdentityId(data.citizenId);
       const fn = String(data.firstName || '').trim();
       const ln = String(data.lastName || '').trim();
       const active = db.applications.filter(a => a.status !== 'ยกเลิก');
@@ -721,8 +741,8 @@ window.ApiClient = (() => {
       }
       if (db.settings.applicationOpen !== 'TRUE') return { ok: false, error: 'ขณะนี้ปิดรับการยื่นใบสมัครแล้ว' };
       const award = window.AWARD_DATA.getAwardByCode(data.awardCode);
-      const cid = String(data.citizenId || '').replace(/\D/g, '');
-      if (!window.Utils.isValidThaiId(cid)) return { ok: false, error: 'เลขประจำตัวประชาชน 13 หลักไม่ถูกต้อง' };
+      const cid = window.Utils.normalizeIdentityId(data.citizenId);
+      if (!window.Utils.isValidApplicantId(cid, !!data.isForeignWorkPermit)) return { ok: false, error: 'เลขประจำตัวประชาชน 13 หลัก หรือเลข Work Permit ไม่ถูกต้อง' };
 
       if (award.code === 'PS') {
         const pastHit = window.AWARD_DATA.findPastPhetSemaWinner(data.firstName, data.lastName, db.pastPhetSema);
@@ -832,9 +852,9 @@ window.ApiClient = (() => {
         return { ok: false, error: `เลยกำหนดส่งเอกสารเพิ่มเติมแล้ว (สิ้นสุด ${window.Utils.formatSupplementDeadlineThai(db.settings.supplementDeadlineIso)})` };
       }
       const code = String(data.appCode || '').trim().toUpperCase();
-      const cid = String(data.citizenId || '').replace(/\D/g, '');
-      const app = db.applications.find(a => a.appCode === code && a.citizenId === cid);
-      if (!app) return { ok: false, error: 'ไม่พบใบสมัครหรือเลขประจำตัวประชาชน 13 หลักไม่ตรงกัน' };
+      const cid = window.Utils.normalizeIdentityId(data.citizenId);
+      const app = db.applications.find(a => a.appCode === code && window.Utils.normalizeIdentityId(a.citizenId) === cid);
+      if (!app) return { ok: false, error: 'ไม่พบใบสมัครหรือเลขประจำตัวประชาชน/Work Permit ไม่ตรงกัน' };
       if (app.status !== 'ขอเอกสารเพิ่มเติม' && app.status !== 'กำลังอัปโหลดเอกสาร') return { ok: false, error: 'ใบสมัครนี้ไม่ได้อยู่ในสถานะที่รออัปโหลดเอกสารเพิ่มเติม' };
       const map = {
         photo: ['photoFileId', 'photoUrl'],
@@ -855,8 +875,8 @@ window.ApiClient = (() => {
 
     if (action === 'finalizeSupplementUpload') {
       const code = String(data.appCode || '').trim().toUpperCase();
-      const cid = String(data.citizenId || '').replace(/\D/g, '');
-      const app = db.applications.find(a => a.appCode === code && a.citizenId === cid);
+      const cid = window.Utils.normalizeIdentityId(data.citizenId);
+      const app = db.applications.find(a => a.appCode === code && window.Utils.normalizeIdentityId(a.citizenId) === cid);
       if (!app) return { ok: false, error: 'ไม่พบใบสมัครหรือเลขประจำตัวประชาชนไม่ถูกต้อง' };
       const now = nowStr();
       const docSummary = (data.uploadedLabels || []).join(', ') || 'เอกสารเพิ่มเติม';
@@ -876,9 +896,9 @@ window.ApiClient = (() => {
         return { ok: false, closed: true, error: 'หน้าประกาศผลและระบบตอบรับการเข้ารับรางวัลถูกล็อกไว้จนถึงวันอังคารที่ 29 ธันวาคม 2569' };
       }
       const code = String(data.appCode || '').trim().toUpperCase();
-      const cid = String(data.citizenId || '').replace(/\D/g, '');
-      if (cid.length !== 13) return { ok: false, error: 'กรุณากรอกเลขประจำตัวประชาชน 13 หลักให้ครบถ้วน' };
-      const found = db.applications.find(a => a.status !== 'ยกเลิก' && a.citizenId === cid && (!code || a.appCode === code));
+      const cid = window.Utils.normalizeIdentityId(data.citizenId);
+      if (!window.Utils.isValidApplicantId(cid, true)) return { ok: false, error: 'กรุณากรอกเลขประจำตัวประชาชน 13 หลัก หรือเลข Work Permit ให้ครบถ้วน' };
+      const found = db.applications.find(a => a.status !== 'ยกเลิก' && window.Utils.normalizeIdentityId(a.citizenId) === cid && (!code || a.appCode === code));
       if (!found) return { ok: false, error: code ? 'ไม่พบข้อมูลที่ตรงกับรหัสใบสมัครและเลขประจำตัวประชาชน 13 หลัก' : 'ไม่พบข้อมูลใบสมัครจากเลขประจำตัวประชาชน 13 หลักที่ระบุ' };
       const isPubWin = isGlobalOpen && found.published === 'TRUE' && found.status === 'ผ่านการคัดเลือก';
       const isEarlyOk = earlyEnabled && earlyList.includes(found.awardCode) && (found.status === 'ผ่านคุณสมบัติ-รอคัดเลือก' || found.status === 'ผ่านการคัดเลือก');
@@ -952,7 +972,7 @@ window.ApiClient = (() => {
       const rec = {
         confirmId: existing ? existing.confirmId : 'CNF-' + w.appCode,
         appCode: w.appCode,
-        citizenId: String(data.citizenId).replace(/\D/g, ''),
+        citizenId: window.Utils.normalizeIdentityId(data.citizenId),
         awardCode: w.awardCode, awardName: w.awardName,
         confirmedFullName: data.confirmedFullName || w.fullName,
         confirmedPosition: data.confirmedPosition || w.position,
@@ -1140,10 +1160,10 @@ window.ApiClient = (() => {
       const lastName = String(data.lastName || '').trim();
       if (!prefix || !firstName || !lastName) return { ok: false, error: 'กรุณากรอกคำนำหน้า ชื่อ และนามสกุลให้ครบถ้วน' };
 
-      const cid = String(data.citizenId || '').replace(/\D/g, '');
-      if (cid && !window.Utils.isValidThaiId(cid)) return { ok: false, error: 'เลขประจำตัวประชาชน 13 หลักไม่ถูกต้อง' };
-      if (cid && cid !== String(app.citizenId || '').replace(/\D/g, '') && db.settings.allowDuplicateAcrossAwards !== 'TRUE') {
-        const dup = db.applications.find(a => a.status !== 'ยกเลิก' && a.appCode !== code && String(a.citizenId || '').replace(/\D/g, '') === cid);
+      const cid = window.Utils.normalizeIdentityId(data.citizenId);
+      if (cid && !window.Utils.isValidApplicantId(cid, !!data.isForeignWorkPermit)) return { ok: false, error: 'เลขประจำตัวประชาชน 13 หลัก หรือเลข Work Permit ไม่ถูกต้อง' };
+      if (cid && cid !== window.Utils.normalizeIdentityId(app.citizenId) && db.settings.allowDuplicateAcrossAwards !== 'TRUE') {
+        const dup = db.applications.find(a => a.status !== 'ยกเลิก' && a.appCode !== code && window.Utils.normalizeIdentityId(a.citizenId) === cid);
         if (dup) return { ok: false, error: `เลขประจำตัวประชาชนนี้ซ้ำกับใบสมัครรหัส ${dup.appCode} (${dup.fullName})` };
       }
 

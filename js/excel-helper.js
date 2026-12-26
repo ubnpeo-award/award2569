@@ -431,19 +431,19 @@ window.ExcelHelper = (() => {
         if (mode === 'postal') {
           aoa.push([
             idx + 1, c.appCode, c.awardName, c.confirmedFullName, c.confirmedPosition, c.confirmedOrg,
-            itemSummary(c), c.shippingAddress || '-', c.shippingPhone || c.phone || '-',
+            itemSummary(c), c.shippingAddress || '-', U.formatThaiPhone(c.shippingPhone || c.phone || ''),
             Number(c.totalAmount || c.plaqueAmount || 0), c.slipUrl || ''
           ]);
         } else if (mode === 'shop') {
           aoa.push([
             idx + 1, c.appCode, c.awardName, awInfo.signer || '', c.confirmedFullName, c.confirmedPosition, c.confirmedOrg,
-            c.attendanceType, c.phone || '-', c.note || ''
+            c.attendanceType, U.formatThaiPhone(c.phone || ''), c.note || ''
           ]);
         } else {
           aoa.push([
             idx + 1, c.appCode, c.awardName, c.confirmedFullName, c.confirmedPosition, c.confirmedOrg,
             c.attendanceType, c.proxyName || '-', itemSummary(c), c.shippingAddress || '-',
-            c.shippingPhone || c.phone || '-',
+            U.formatThaiPhone(c.shippingPhone || c.phone || ''),
             Number(c.certFee || 0), Number(c.plaqueFee || 0), Number(c.plaqueBoxFee || 0), Number(c.shippingFee || 0),
             Number(c.totalAmount || c.plaqueAmount || 0), c.slipUrl || '', c.confirmedAt || ''
           ]);

@@ -149,6 +149,38 @@ window.Utils = {
   },
 
   /**
+   * แปลงเลขบัตรประชาชน 13 หลัก หรือเลข Work Permit / หนังสือเดินทาง (ครูต่างชาติ) ให้เป็นมาตรฐานเดียวกัน
+   */
+  normalizeIdentityId(raw) {
+    const s = String(raw || '').replace(/^'/, '').trim();
+    if (!s) return '';
+    if (/[a-zA-Z]/.test(s)) {
+      return s.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 20);
+    }
+    return s.replace(/\D/g, '').slice(0, 20);
+  },
+
+  /**
+   * ตรวจสอบเลข Work Permit / หนังสือเดินทางของครูต่างชาติ (5–20 ตัวอักษร/ตัวเลข)
+   */
+  isValidWorkPermitOrPassport(raw) {
+    const id = this.normalizeIdentityId(raw);
+    return /^[A-Z0-9]{5,20}$/.test(id);
+  },
+
+  /**
+   * ตรวจสอบรหัสประจำตัวผู้สมัคร: รองรับทั้งเลข ปชช. 13 หลัก (Mod 11) และ Work Permit/Passport ครูต่างชาติ
+   */
+  isValidApplicantId(raw, allowWorkPermit = false) {
+    const id = this.normalizeIdentityId(raw);
+    if (!id) return false;
+    if (this.isValidThaiId(id)) return true;
+    if (allowWorkPermit && /^[A-Z0-9]{5,20}$/.test(id)) return true;
+    if (/[A-Z]/.test(id) && /^[A-Z0-9]{5,20}$/.test(id)) return true;
+    return false;
+  },
+
+  /**
    * ตรวจสอบเลขประจำตัวประชาชน 13 หลัก ตามสูตร Mod 11 ของกรมการปกครอง
    */
   isValidThaiId(raw) {
@@ -163,7 +195,15 @@ window.Utils = {
   },
 
   formatCitizenId(raw) {
-    const id = String(raw || '').replace(/\D/g, '').slice(0, 13);
+    const s = String(raw || '').replace(/^'/, '').trim();
+    if (!s) return '';
+    // หากเป็นเลข Work Permit / หนังสือเดินทางที่มีตัวอักษรภาษาอังกฤษ หรือยาวไม่เท่ากับ 13 หลัก (เมื่อเป็นตัวเลขล้วน <= 12 หรือ > 13)
+    if (/[a-zA-Z]/.test(s)) {
+      return s.toUpperCase().replace(/[^A-Z0-9\-/]/g, '').slice(0, 24);
+    }
+    const rawDigits = s.replace(/\D/g, '');
+    if (rawDigits.length > 13) return rawDigits.slice(0, 20);
+    const id = rawDigits.slice(0, 13);
     if (id.length <= 1) return id;
     if (id.length <= 5) return `${id.slice(0, 1)}-${id.slice(1)}`;
     if (id.length <= 10) return `${id.slice(0, 1)}-${id.slice(1, 5)}-${id.slice(5)}`;
@@ -172,9 +212,58 @@ window.Utils = {
   },
 
   maskCitizenId(raw) {
-    const id = String(raw || '').replace(/\D/g, '');
-    if (id.length !== 13) return '-';
-    return `${id[0]}-${id.slice(1, 5)}-XXXXX-${id.slice(10, 12)}-${id[12]}`;
+    const norm = this.normalizeIdentityId(raw);
+    if (!norm) return '-';
+    if (/^\d{13}$/.test(norm)) {
+      return `${norm[0]}-${norm.slice(1, 5)}-XXXXX-${norm.slice(10, 12)}-${norm[12]}`;
+    }
+    if (norm.length <= 4) return '****';
+    return `${norm.slice(0, 3)}${'*'.repeat(Math.max(3, norm.length - 5))}${norm.slice(-2)}`;
+  },
+
+  /**
+   * กู้คืนเลข 0 นำหน้าเบอร์โทรศัพท์ไทยที่ถูก Google Sheets ตัดออกอัตโนมัติ
+   * เช่น 897181153 -> 0897181153, 45959660 -> 045959660, +66897181153 -> 0897181153
+   */
+  normalizeThaiPhoneDigits(raw) {
+    if (raw === null || raw === undefined) return '';
+    const str = String(raw).trim();
+    if (!str || str === '-') return '';
+    // กรณีมีส่วนขยาย เช่น "ต่อ 105" ให้คงข้อความส่วนท้ายไว้
+    const extMatch = str.match(/^(.*?)(\s*(?:ต่อ|ext\.?)\s*\d+.*)$/i);
+    const mainPart = extMatch ? extMatch[1].trim() : str;
+    const extPart = extMatch ? extMatch[2] : '';
+
+    // รองรับหลายเบอร์คั่นด้วย , หรือ /
+    const parts = mainPart.split(/\s*[,/]\s*/).filter(Boolean);
+    const normalized = parts.map(part => {
+      let d = part.replace(/\D/g, '');
+      if (!d) return part.trim();
+      if (d.length === 11 && d.startsWith('66')) d = '0' + d.slice(2);
+      else if (d.length === 10 && d.startsWith('66')) d = '0' + d.slice(2);
+      else if (d.length === 9 && /^[689]/.test(d)) d = '0' + d;
+      else if (d.length === 8 && /^[23457]/.test(d)) d = '0' + d;
+      return d;
+    });
+    return normalized.join(', ') + extPart;
+  },
+
+  /**
+   * แสดงผลเบอร์โทรศัพท์ไทยให้สวยงามมีเลข 0 นำหน้าครบถ้วน (เช่น 089-718-1153 หรือ 045-959-660)
+   */
+  formatThaiPhone(raw) {
+    const norm = this.normalizeThaiPhoneDigits(raw);
+    if (!norm) return '-';
+    const extMatch = norm.match(/^(.*?)(\s*(?:ต่อ|ext\.?)\s*\d+.*)$/i);
+    const mainPart = extMatch ? extMatch[1].trim() : norm;
+    const extPart = extMatch ? extMatch[2] : '';
+    const formatted = mainPart.split(/\s*,\s*/).map(d => {
+      if (/^0[689]\d{8}$/.test(d)) return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
+      if (/^02\d{7}$/.test(d)) return `${d.slice(0, 2)}-${d.slice(2, 5)}-${d.slice(5)}`;
+      if (/^0[3457]\d{7}$/.test(d)) return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
+      return d;
+    });
+    return formatted.join(', ') + extPart;
   },
 
   /**
@@ -603,7 +692,8 @@ window.Utils = {
       x: '<line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>',
       refresh: '<polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>',
       eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
-      image: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>'
+      image: '<rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>',
+      barChart: '<line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/><line x1="2" y1="20" x2="22" y2="20"/>'
     };
     return `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || ''}</svg>`;
   }
