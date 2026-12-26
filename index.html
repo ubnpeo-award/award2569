@@ -22,7 +22,7 @@
   <link rel="dns-prefetch" href="https://script.google.com">
   <link rel="dns-prefetch" href="https://script.googleusercontent.com">
   <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/styles.css?v=25691225d">
+  <link rel="stylesheet" href="css/styles.css?v=25691226d">
 </head>
 <body>
   <!-- แถบแจ้งเตือนโหมดทดลองใช้งาน (ซ่อนอัตโนมัติเมื่อเชื่อมต่อ Google Apps Script จริง) -->
@@ -143,19 +143,126 @@
     </button>
   </div>
 
+  <!-- Entry Popup แนวนอน Glassmorphism กราเดียนต์กลืนกัน (Native <dialog> พร้อม light-dismiss & ZERO ฉีกคำไทย) -->
+  <dialog id="entryNoticeDialog" class="entry-notice-dialog no-print" closedby="any" aria-labelledby="entryNoticeTitle">
+    <div class="entry-dialog-shell">
+      <button type="button" class="entry-dialog-close" id="entryNoticeCloseBtn" aria-label="ปิดหน้าต่างประกาศ">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+      </button>
+
+      <!-- ฝั่งซ้าย: ตราสัญลักษณ์ + หัวข้อ + ข้อความเน้น “เป็นจำนวนมาก” แบบไทโปกราฟีลอยบนกระจกฝ้า -->
+      <aside class="entry-dialog-aside">
+        <div class="entry-dialog-seals" aria-label="ตราสัญลักษณ์หน่วยงานผู้จัดงาน">
+          <img src="assets/logo-ksp.png" alt="สำนักงานเลขาธิการคุรุสภา">
+          <img src="assets/logo-ubnpeo.png" alt="สำนักงานศึกษาธิการจังหวัดอุบลราชธานี">
+          <img src="assets/logo-ubon.png" alt="จังหวัดอุบลราชธานี">
+        </div>
+
+        <h1 id="entryNoticeTitle" class="entry-dialog-title">
+          <span class="tw">ขอขอบพระคุณ</span><wbr><span class="tw">ทุกท่าน</span><wbr><span class="tw">ที่ให้ความสนใจ</span>
+        </h1>
+        <p class="entry-dialog-subtitle">
+          <span class="tw">การคัดเลือก</span><wbr><span class="tw">รางวัลบุคลากรดีเด่น</span><wbr><span class="tw">ของหน่วยงานทางการศึกษา</span><br>
+          <span class="tw">ประจำปี 2569</span> • <span class="tw">งานวันครู ครั้งที่ 71</span>
+        </p>
+
+        <div class="entry-gold-rule" aria-hidden="true"></div>
+
+        <div class="entry-aside-emphasis">
+          <span class="entry-spot-lead"><span class="tw">ด้วยความร่วมมือ</span><wbr><span class="tw">และการตอบรับอย่างดียิ่ง</span></span>
+          <strong class="entry-spot-display">เป็นจำนวนมาก</strong>
+          <span class="entry-spot-sub"><span class="tw">จากสถานศึกษา</span><wbr><span class="tw">และหน่วยงานทางการศึกษา</span><br><span class="tw">ทุกสังกัดทั่ว</span><wbr><span class="tw">จังหวัดอุบลราชธานี</span></span>
+        </div>
+
+        <div class="entry-aside-org">
+          <span class="tw">สำนักงานศึกษาธิการ</span><wbr><span class="tw">จังหวัดอุบลราชธานี</span>
+        </div>
+      </aside>
+
+      <!-- ฝั่งขวา: เนื้อหาประกาศทางการกลืนต่อเนื่องบนกระจกฝ้าเดียวกัน -->
+      <div class="entry-dialog-main">
+        <div class="entry-status-line" role="status">
+          <span class="entry-status-dot" aria-hidden="true"></span>
+          <span><span class="tw">ปิดรับสมัครอย่างเป็นทางการแล้ว</span> • <span class="tw">สิ้นสุด 25 ธันวาคม 2569</span> <span class="tw">เวลา 23.59 น.</span></span>
+        </div>
+
+        <div class="entry-prose-group">
+          <p class="entry-dialog-prose">
+            <strong><span class="tw">สำนักงานศึกษาธิการ</span><wbr><span class="tw">จังหวัดอุบลราชธานี</span></strong>
+            <span class="tw">ขอขอบพระคุณ</span><wbr><span class="tw">ผู้บริหารสถานศึกษา</span> <span class="tw">ข้าราชการครู</span> <span class="tw">บุคลากรทางการศึกษา</span><wbr><span class="tw">ทุกสังกัด</span>
+            <span class="tw">ตลอดจน</span><wbr><span class="tw">ผู้มีส่วนเกี่ยวข้อง</span><wbr><span class="tw">ทุกท่าน</span>
+            <span class="tw">ที่ให้ความสนใจ</span><wbr><span class="tw">และร่วมยื่นใบสมัคร</span><wbr><span class="tw">เข้ารับการคัดเลือก</span><wbr><span class="tw">รางวัลบุคลากรดีเด่น</span>
+            <span class="tw">ประจำปี 2569</span> <em class="entry-word-gold">เป็นจำนวนมาก</em>
+          </p>
+          <p class="entry-dialog-prose entry-dialog-prose-closing">
+            <span class="tw">บัดนี้ได้สิ้นสุด</span><wbr><span class="tw">ระยะเวลาการรับสมัคร</span><wbr><span class="tw">อย่างเป็นทางการแล้ว</span>
+            <span class="tw">จึงขอความกรุณา</span><wbr><span class="tw">ทุกท่าน</span><wbr><span class="tw">ติดตามความคืบหน้า</span>
+            <span class="tw">ตรวจสอบสถานะใบสมัคร</span> <span class="tw">การส่งเอกสารเพิ่มเติม</span>
+            <span class="tw">และประกาศรายชื่อ</span><wbr><span class="tw">ผู้ได้รับรางวัล</span><wbr><span class="tw">ผ่านทางเว็บไซต์นี้</span><wbr><span class="tw">ได้อย่างต่อเนื่อง</span>
+          </p>
+        </div>
+
+        <ul class="entry-timeline-list">
+          <li class="entry-timeline-row">
+            <span class="entry-tl-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
+            <div class="entry-tl-copy">
+              <strong><span class="tw">ตรวจสอบสถานะ</span> / <span class="tw">ส่งเอกสารเพิ่มเติม</span></strong>
+              <span><span class="tw">ใช้รหัสใบสมัคร</span> <span class="tw">หรือเลขบัตรประชาชน</span> <span class="tw">13 หลัก</span></span>
+            </div>
+          </li>
+          <li class="entry-timeline-row">
+            <span class="entry-tl-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="6"/><path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11"/></svg></span>
+            <div class="entry-tl-copy">
+              <strong><span class="tw">ประกาศรายชื่อ</span><wbr><span class="tw">ผู้ได้รับรางวัล</span></strong>
+              <span class="tabular"><span class="tw">วันอังคารที่ 29 ธันวาคม 2569</span> <span class="tw">ทางเว็บไซต์นี้</span></span>
+            </div>
+          </li>
+          <li class="entry-timeline-row">
+            <span class="entry-tl-icon" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg></span>
+            <div class="entry-tl-copy">
+              <strong><span class="tw">พิธีมอบรางวัล</span> <span class="tw">งานวันครู ครั้งที่ 71</span></strong>
+              <span class="tabular"><span class="tw">วันเสาร์ที่ 16 มกราคม 2570</span> ณ <span class="tw">โรงแรมสุนีย์แกรนด์</span> <span class="tw">จ.อุบลราชธานี</span></span>
+            </div>
+          </li>
+        </ul>
+
+        <div class="entry-dialog-actions">
+          <form method="dialog" class="entry-dialog-primary-form">
+            <button type="submit" value="ack" class="entry-btn-primary" autofocus>รับทราบและเข้าสู่เว็บไซต์</button>
+          </form>
+          <div class="entry-dialog-secondary-row">
+            <button type="button" class="entry-btn-glass" data-entry-route="status">ตรวจสอบสถานะใบสมัคร</button>
+            <button type="button" class="entry-btn-glass" data-entry-route="confirm">ตอบรับล่วงหน้า (4 รางวัล)</button>
+          </div>
+        </div>
+
+        <footer class="entry-dialog-footer">
+          <div class="entry-dialog-signoff tabular">
+            <strong><span class="tw">กลุ่มบริหารงานบุคคล</span> <span class="tw">ศธจ.อุบลราชธานี</span></strong>
+            <span><span class="tw">โทร. 045-959-660 ต่อ 105</span> • <button type="button" class="entry-inline-link" id="entryOpenLineBtn">LINE OA: @695mmoke</button></span>
+          </div>
+          <label class="entry-dialog-dismiss-check">
+            <input type="checkbox" id="chkHideEntryNoticeToday">
+            <span><span class="tw">ไม่ต้องแสดงประกาศนี้</span><wbr><span class="tw">อีกในวันนี้</span></span>
+          </label>
+        </footer>
+      </div>
+    </div>
+  </dialog>
+
   <!-- Modal กลาง (ใช้เฉพาะงานที่ต้องการโฟกัส เช่น ประเมินคะแนนกรรมการ / ดูเอกสาร / เพิ่มผู้ใช้ / ป็อปอัพ LINE OA) -->
   <div id="modalBackdrop" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal-panel" id="modalPanel"></div>
   </div>
 
   <!-- Scripts (โหลดเร็วพิเศษ: SheetJS 900KB ถูกโหลดอัตโนมัติเฉพาะเมื่อกรรมการกดใช้งาน Excel เท่านั้น) -->
-  <script src="js/config.js?v=25691225d"></script>
-  <script src="js/constants.js?v=25691225d"></script>
-  <script src="js/utils.js?v=25691225d"></script>
-  <script src="js/api.js?v=25691225d"></script>
-  <script src="js/excel-helper.js?v=25691225d"></script>
-  <script src="js/public-views.js?v=25691225d"></script>
-  <script src="js/portal-views.js?v=25691225d"></script>
-  <script src="js/app.js?v=25691225d"></script>
+  <script src="js/config.js?v=25691226d"></script>
+  <script src="js/constants.js?v=25691226d"></script>
+  <script src="js/utils.js?v=25691226d"></script>
+  <script src="js/api.js?v=25691226d"></script>
+  <script src="js/excel-helper.js?v=25691226d"></script>
+  <script src="js/public-views.js?v=25691226d"></script>
+  <script src="js/portal-views.js?v=25691226d"></script>
+  <script src="js/app.js?v=25691226d"></script>
 </body>
 </html>

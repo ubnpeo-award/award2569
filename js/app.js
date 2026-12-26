@@ -40,8 +40,94 @@ window.App = (() => {
 
   const BOOT_CACHE_KEY = 'ubn_award2569_boot_cache_v1';
   const VISIT_SESSION_KEY = 'ubn_award2569_visit_recorded_v1';
+  const ENTRY_POPUP_SESSION_KEY = 'ubn_award2569_entry_closed_shown_v1';
+  const ENTRY_POPUP_HIDE_DATE_KEY = 'ubn_award2569_entry_closed_hide_date_v1';
   const LINE_POPUP_SESSION_KEY = 'ubn_award2569_line_popup_shown_v1';
   const LINE_POPUP_HIDE_DATE_KEY = 'ubn_award2569_line_popup_hide_date_v1';
+  let entryDialogBound = false;
+
+  function initEntryNoticeDialog() {
+    const dialog = document.getElementById('entryNoticeDialog');
+    if (!dialog || entryDialogBound) return;
+    entryDialogBound = true;
+
+    const persistDailyDismiss = () => {
+      try {
+        const chk = document.getElementById('chkHideEntryNoticeToday');
+        if (chk && chk.checked) {
+          localStorage.setItem(ENTRY_POPUP_HIDE_DATE_KEY, new Date().toISOString().slice(0, 10));
+        }
+      } catch (e) {}
+    };
+
+    dialog.addEventListener('close', () => {
+      persistDailyDismiss();
+      dialog.returnValue = '';
+    });
+
+    document.getElementById('entryNoticeCloseBtn')?.addEventListener('click', () => {
+      dialog.close('close-btn');
+    });
+
+    dialog.querySelectorAll('[data-entry-route]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const targetRoute = btn.getAttribute('data-entry-route');
+        dialog.close('nav-' + targetRoute);
+        if (targetRoute) navigate(targetRoute);
+      });
+    });
+
+    document.getElementById('entryOpenLineBtn')?.addEventListener('click', () => {
+      dialog.close('open-line');
+      setTimeout(() => openLineOaPopup(false), 120);
+    });
+
+    // Fallback สำหรับ Safari และเบราว์เซอร์ที่ยังไม่รองรับ <dialog closedby="any">
+    if (!('closedBy' in HTMLDialogElement.prototype)) {
+      const shell = dialog.querySelector('.entry-dialog-shell') || dialog;
+      const isOutside = (ev) => {
+        const r = shell.getBoundingClientRect();
+        return ev.clientX < r.left || ev.clientX > r.right || ev.clientY < r.top || ev.clientY > r.bottom;
+      };
+      let pressedOutside = false;
+      dialog.addEventListener('pointerdown', (ev) => {
+        pressedOutside = isOutside(ev);
+      });
+      dialog.addEventListener('pointerup', (ev) => {
+        if (pressedOutside && isOutside(ev)) dialog.close('backdrop');
+        pressedOutside = false;
+      });
+    }
+  }
+
+  function openEntryNoticeDialog() {
+    initEntryNoticeDialog();
+    const dialog = document.getElementById('entryNoticeDialog');
+    if (!dialog || dialog.open) return;
+    try {
+      dialog.showModal();
+      dialog.scrollTop = 0;
+      requestAnimationFrame(() => { dialog.scrollTop = 0; });
+    } catch (e) {}
+  }
+
+  function maybeShowAutoEntryPopup() {
+    try {
+      const { route } = parseHash();
+      if (route === 'portal') return; // ไม่ขัดจังหวะเจ้าหน้าที่/กรรมการที่เข้าหลังบ้าน
+      if (sessionStorage.getItem(ENTRY_POPUP_SESSION_KEY)) return;
+      const today = new Date().toISOString().slice(0, 10);
+      if (localStorage.getItem(ENTRY_POPUP_HIDE_DATE_KEY) === today) return;
+      sessionStorage.setItem(ENTRY_POPUP_SESSION_KEY, '1');
+      setTimeout(() => {
+        const bd = document.getElementById('modalBackdrop');
+        const modalClosed = !bd || bd.classList.contains('hidden');
+        if (modalClosed) {
+          openEntryNoticeDialog();
+        }
+      }, 480);
+    } catch (e) {}
+  }
 
   function openLineOaPopup(isAutoWelcome = false) {
     const env = window.APP_ENV || {};
@@ -645,6 +731,7 @@ window.App = (() => {
       if (e.key === 'Escape') closeModal();
     });
 
+    initEntryNoticeDialog();
     initLineFloatingWidget();
 
     window.addEventListener('hashchange', renderRoute);
@@ -655,7 +742,7 @@ window.App = (() => {
     if (state.bootstrap?.visits) updateVisitDisplays(state.bootstrap.visits);
     await renderRoute();
     refreshBootstrap(true, true);
-    maybeShowAutoLinePopup();
+    maybeShowAutoEntryPopup();
   }
 
   document.addEventListener('DOMContentLoaded', init);
@@ -668,6 +755,7 @@ window.App = (() => {
     toast,
     openModal,
     closeModal,
-    openLineOaPopup
+    openLineOaPopup,
+    openEntryNoticeDialog
   };
 })();

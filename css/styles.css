@@ -2962,6 +2962,532 @@ input, select, textarea {
   .line-float-text small { display: none; }
 }
 
+/* ----------------------------------------------------------------------------
+ * Entry Notice Dialog (Seamless Left-to-Right Frosted Glassmorphism)
+ * ---------------------------------------------------------------------------- */
+.tw {
+  white-space: nowrap;
+  display: inline;
+}
+
+dialog.entry-notice-dialog {
+  padding: 12px;
+  border: none;
+  background: transparent;
+  color: #FFFFFF;
+  width: min(920px, 100vw);
+  max-width: 100vw;
+  max-height: 96dvh;
+  margin: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+  opacity: 0;
+  transform: translateY(16px) scale(0.98);
+  transition:
+    opacity 280ms var(--ease-out-expo),
+    transform 340ms var(--ease-out-expo),
+    overlay 280ms allow-discrete,
+    display 280ms allow-discrete;
+}
+
+dialog.entry-notice-dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog.entry-notice-dialog[open] {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+}
+
+@starting-style {
+  dialog.entry-notice-dialog[open] {
+    opacity: 0;
+    transform: translateY(16px) scale(0.98);
+  }
+}
+
+dialog.entry-notice-dialog::backdrop {
+  background: radial-gradient(circle at 50% 45%, rgba(36, 12, 82, 0.42) 0%, rgba(12, 4, 30, 0.68) 100%);
+  backdrop-filter: blur(8px);
+  overflow: hidden;
+  overscroll-behavior: contain;
+  opacity: 0;
+  transition:
+    opacity 280ms var(--ease-out-expo),
+    overlay 280ms allow-discrete,
+    display 280ms allow-discrete;
+}
+
+dialog.entry-notice-dialog[open]::backdrop {
+  opacity: 1;
+}
+
+@starting-style {
+  dialog.entry-notice-dialog[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+/* ผืนกระจกฝ้าชิ้นเดียว ไล่กราเดียนต์กลืนไร้รอยต่อจากม่วงดอกกล้วยไม้ฝั่งซ้ายสู่อเมทิสต์-แชมเปญฝั่งขวา */
+.entry-dialog-shell {
+  position: relative;
+  display: grid;
+  grid-template-columns: 315px 1fr;
+  border-radius: 26px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 245, 220, 0.28);
+  background:
+    radial-gradient(ellipse 75% 70% at 14% 20%, rgba(139, 92, 246, 0.30) 0%, transparent 64%),
+    radial-gradient(ellipse 65% 65% at 90% 16%, rgba(232, 199, 90, 0.22) 0%, transparent 58%),
+    radial-gradient(ellipse 60% 60% at 84% 92%, rgba(124, 58, 237, 0.24) 0%, transparent 62%),
+    linear-gradient(112deg, rgba(22, 8, 52, 0.84) 0%, rgba(40, 15, 86, 0.74) 38%, rgba(56, 26, 110, 0.64) 68%, rgba(44, 21, 88, 0.72) 100%);
+  -webkit-backdrop-filter: blur(28px) saturate(165%);
+  backdrop-filter: blur(28px) saturate(165%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.30),
+    inset 0 -1px 0 rgba(232, 199, 90, 0.14),
+    0 28px 68px rgba(10, 3, 28, 0.52),
+    0 6px 20px rgba(10, 3, 28, 0.26);
+}
+
+.entry-dialog-close {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 4;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.10);
+  color: #FFFFFF;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background-color 180ms ease, border-color 180ms ease;
+}
+
+.entry-dialog-close:hover {
+  background: rgba(232, 199, 90, 0.24);
+  border-color: rgba(246, 224, 144, 0.65);
+}
+
+/* ฝั่งซ้าย: กลืนไร้เส้นตัดทื่อด้วยแสงนุ่มและไทโปกราฟีเกียรติยศ */
+.entry-dialog-aside {
+  position: relative;
+  padding: 26px 24px 20px;
+  text-align: center;
+  color: #FFFFFF;
+  background: linear-gradient(90deg, rgba(18, 6, 46, 0.26) 0%, rgba(18, 6, 46, 0.08) 72%, rgba(18, 6, 46, 0) 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 11px;
+}
+
+.entry-dialog-aside::after {
+  content: "";
+  position: absolute;
+  top: 12%;
+  bottom: 12%;
+  right: 0;
+  width: 1px;
+  background: linear-gradient(180deg, transparent 0%, rgba(245, 226, 168, 0.34) 26%, rgba(245, 226, 168, 0.34) 74%, transparent 100%);
+  pointer-events: none;
+}
+
+.entry-dialog-seals {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+
+.entry-dialog-seals img {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+  background: rgba(255, 255, 255, 0.96);
+  border-radius: 50%;
+  padding: 3px;
+  box-shadow: 0 6px 16px rgba(10, 3, 28, 0.34);
+}
+
+.entry-dialog-title {
+  margin: 4px 0 0;
+  font-size: 1.44rem;
+  font-weight: 700;
+  line-height: 1.32;
+  letter-spacing: -0.01em;
+  color: #FFFFFF;
+  text-wrap: balance;
+}
+
+.entry-dialog-subtitle {
+  margin: 0;
+  font-size: 0.83rem;
+  font-weight: 500;
+  line-height: 1.5;
+  color: rgba(248, 234, 190, 0.92);
+}
+
+.entry-gold-rule {
+  width: 44px;
+  height: 2px;
+  border-radius: 99px;
+  background: linear-gradient(90deg, transparent 0%, #E8C75A 50%, transparent 100%);
+  margin: 4px 0 2px;
+}
+
+.entry-aside-emphasis {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 6px;
+}
+
+.entry-spot-lead {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: rgba(240, 231, 255, 0.88);
+  line-height: 1.35;
+}
+
+.entry-spot-display {
+  font-size: 1.9rem;
+  font-weight: 800;
+  line-height: 1.18;
+  letter-spacing: 0.01em;
+  color: #F7DC79;
+  margin: 2px 0;
+}
+
+.entry-spot-sub {
+  font-size: 0.79rem;
+  font-weight: 500;
+  color: rgba(247, 236, 200, 0.88);
+  line-height: 1.46;
+}
+
+.entry-aside-org {
+  margin-top: auto;
+  padding-top: 10px;
+  width: 100%;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: rgba(240, 231, 255, 0.82);
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+/* ฝั่งขวา: ลื่นไหลต่อเนื่องบนกระจกฝ้าเดียวกัน ปราศจากกรอบกล่องทื่อ */
+.entry-dialog-main {
+  padding: 24px 28px 18px 26px;
+  background: linear-gradient(125deg, rgba(255, 255, 255, 0.03) 0%, rgba(255, 252, 245, 0.09) 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.entry-status-line {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 38px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #F8DF8A;
+  line-height: 1.4;
+}
+
+.entry-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #F4CE52;
+  flex-shrink: 0;
+}
+
+.entry-prose-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.entry-dialog-prose {
+  margin: 0;
+  font-size: 0.91rem;
+  line-height: 1.68;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.entry-dialog-prose strong {
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+.entry-word-gold {
+  font-style: normal;
+  font-weight: 700;
+  color: #F8DE7E;
+  text-decoration: underline;
+  text-decoration-color: rgba(248, 222, 126, 0.55);
+  text-underline-offset: 4px;
+}
+
+.entry-dialog-prose-closing {
+  font-size: 0.86rem;
+  color: rgba(242, 236, 255, 0.86);
+}
+
+.entry-timeline-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  display: flex;
+  flex-direction: column;
+}
+
+.entry-timeline-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6.5px 2px;
+}
+
+.entry-timeline-row + .entry-timeline-row {
+  border-top: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.entry-tl-icon {
+  color: #F2D268;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.entry-tl-copy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 8px;
+  row-gap: 1px;
+  font-size: 0.82rem;
+  line-height: 1.42;
+  color: rgba(244, 238, 255, 0.86);
+}
+
+.entry-tl-copy strong {
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+.entry-dialog-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.entry-dialog-primary-form {
+  margin: 0;
+}
+
+.entry-btn-primary {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 18px;
+  border: 1px solid rgba(255, 240, 185, 0.65);
+  border-radius: 12px;
+  background: linear-gradient(135deg, #F0CE5E 0%, #D4A628 100%);
+  color: #1B093F;
+  font-family: var(--font-main);
+  font-size: 0.94rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(10, 3, 28, 0.28);
+  transition: transform 160ms ease, filter 160ms ease;
+}
+
+.entry-btn-primary:hover {
+  filter: brightness(1.05);
+  transform: translateY(-1px);
+}
+
+.entry-dialog-secondary-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.entry-btn-glass {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 12px;
+  border-radius: 11px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.10);
+  color: #FFFFFF;
+  font-family: var(--font-main);
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 160ms ease, border-color 160ms ease;
+}
+
+.entry-btn-glass:hover {
+  background: rgba(255, 255, 255, 0.18);
+  border-color: rgba(248, 222, 126, 0.55);
+}
+
+.entry-dialog-footer {
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.entry-dialog-signoff {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 0.78rem;
+  color: rgba(242, 236, 255, 0.84);
+  line-height: 1.42;
+}
+
+.entry-dialog-signoff strong {
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
+.entry-inline-link {
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: #86EFAC;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.entry-inline-link:hover {
+  color: #BBF7D0;
+}
+
+.entry-dialog-dismiss-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.77rem;
+  color: rgba(242, 236, 255, 0.84);
+  cursor: pointer;
+}
+
+.entry-dialog-dismiss-check input {
+  width: 14px;
+  height: 14px;
+  accent-color: #E8C75A;
+}
+
+@media (max-width: 780px) {
+  dialog.entry-notice-dialog {
+    width: min(520px, 100vw);
+    padding: 8px;
+    max-height: 95dvh;
+  }
+  .entry-dialog-shell {
+    grid-template-columns: 1fr;
+    border-radius: 20px;
+    background:
+      radial-gradient(ellipse 80% 45% at 20% 8%, rgba(139, 92, 246, 0.30) 0%, transparent 65%),
+      radial-gradient(ellipse 75% 40% at 85% 95%, rgba(232, 199, 90, 0.18) 0%, transparent 60%),
+      linear-gradient(175deg, rgba(22, 8, 52, 0.88) 0%, rgba(42, 16, 88, 0.80) 48%, rgba(54, 24, 108, 0.76) 100%);
+  }
+  .entry-dialog-aside {
+    padding: 18px 18px 12px;
+    gap: 7px;
+    background: none;
+  }
+  .entry-dialog-aside::after {
+    top: auto;
+    bottom: 0;
+    left: 12%;
+    right: 12%;
+    width: auto;
+    height: 1px;
+    background: linear-gradient(90deg, transparent 0%, rgba(245, 226, 168, 0.34) 30%, rgba(245, 226, 168, 0.34) 70%, transparent 100%);
+  }
+  .entry-dialog-seals img {
+    width: 36px;
+    height: 36px;
+  }
+  .entry-dialog-title {
+    font-size: 1.2rem;
+  }
+  .entry-dialog-subtitle {
+    font-size: 0.78rem;
+  }
+  .entry-gold-rule {
+    margin: 2px 0 0;
+  }
+  .entry-spot-display {
+    font-size: 1.52rem;
+  }
+  .entry-spot-sub {
+    font-size: 0.78rem;
+  }
+  .entry-aside-org {
+    display: none;
+  }
+  .entry-dialog-main {
+    padding: 14px 16px 14px;
+    gap: 10px;
+    background: none;
+  }
+  .entry-status-line {
+    margin-right: 0;
+    justify-content: center;
+    text-align: center;
+    font-size: 0.77rem;
+  }
+  .entry-dialog-prose {
+    font-size: 0.85rem;
+    line-height: 1.62;
+  }
+  .entry-tl-copy {
+    font-size: 0.79rem;
+  }
+  .entry-btn-primary {
+    padding: 10px 14px;
+    font-size: 0.91rem;
+  }
+  .entry-btn-glass {
+    font-size: 0.77rem;
+    padding: 8px 6px;
+  }
+  .entry-dialog-footer {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 6px;
+  }
+}
+
 @media print {
   .site-header, .site-footer, .demo-banner, .no-print { display: none !important; }
   body { background: #FFFFFF; }
