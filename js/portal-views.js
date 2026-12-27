@@ -644,6 +644,11 @@ window.PortalViews = (() => {
     const passTh = getEffectiveThreshold(settings);
     const fbTh = Number(settings.psFallbackThreshold || 85);
     const sorted = sortAppsBySeniority(applications);
+    const judgeSet = new Set();
+    applications.forEach(a => (a.evaluations || []).forEach(ev => {
+      if (ev && ev.committeeName) judgeSet.add(String(ev.committeeName).trim());
+    }));
+    const allJudgeNames = Array.from(judgeSet).sort((a, b) => a.localeCompare(b, 'th'));
 
     host.innerHTML = `
       <div class="panel">
@@ -691,7 +696,7 @@ window.PortalViews = (() => {
         </div>
 
         <div class="filter-bar">
-          <input type="search" id="ovSearch" value="${esc(portalState.filters.search)}" placeholder="ค้นหารหัสใบสมัคร, ชื่อ-สกุล, สถานศึกษา, ชื่อกรรมการ...">
+          <input type="search" id="ovSearch" value="${esc(portalState.filters.search)}" placeholder="ค้นหารหัสใบสมัคร, ชื่อ-สกุลผู้สมัคร, เลขบัตร, สถานศึกษา...">
           <select id="ovAward">
             <option value="ALL">ทุกประเภทรางวัล (5 ประเภท)</option>
             ${D.AWARDS.map(a => `<option value="${a.code}" ${portalState.filters.award === a.code ? 'selected' : ''}>${esc(a.shortName)}</option>`).join('')}
@@ -703,6 +708,10 @@ window.PortalViews = (() => {
             <option value="ไม่ผ่านการคัดเลือก" ${portalState.filters.status === 'ไม่ผ่านการคัดเลือก' ? 'selected' : ''}>ไม่ผ่านการคัดเลือก</option>
             <option value="ผ่านคุณสมบัติ-รอคัดเลือก" ${portalState.filters.status === 'ผ่านคุณสมบัติ-รอคัดเลือก' ? 'selected' : ''}>ผ่านคุณสมบัติ-รอคัดเลือก</option>
             <option value="รอเจ้าหน้าที่ตรวจสอบ" ${portalState.filters.status === 'รอเจ้าหน้าที่ตรวจสอบ' ? 'selected' : ''}>รอเจ้าหน้าที่ตรวจ</option>
+          </select>
+          <select id="ovJudge" aria-label="กรองตามกรรมการผู้ประเมิน">
+            <option value="ALL">กรรมการทุกท่าน</option>
+            ${allJudgeNames.map(jn => `<option value="${esc(jn)}" ${portalState.filters.judge === jn ? 'selected' : ''}>กรรมการ: ${esc(jn)}</option>`).join('')}
           </select>
         </div>
 
@@ -779,8 +788,10 @@ window.PortalViews = (() => {
       const q = host.querySelector('#ovSearch').value.trim().toLowerCase();
       const aw = host.querySelector('#ovAward').value;
       const st = host.querySelector('#ovStatus').value;
-      portalState.filters = { ...portalState.filters, search: q, award: aw, status: st };
+      const jg = host.querySelector('#ovJudge')?.value || 'ALL';
+      portalState.filters = { ...portalState.filters, search: q, award: aw, status: st, judge: jg };
 
+      const qTokens = q ? q.split(/\s+/).filter(Boolean) : [];
       const filtered = sorted.filter(a => {
         if (aw !== 'ALL' && a.awardCode !== aw) return false;
         if (st === 'PS_FALLBACK') {
@@ -788,9 +799,13 @@ window.PortalViews = (() => {
         } else if (st !== 'ALL' && a.status !== st) {
           return false;
         }
-        if (q) {
-          const judgeNames = (a.evaluations || []).map(e => e.committeeName).join(' ');
-          if (!`${a.appCode} ${a.fullName} ${a.schoolOrOrg} ${a.agency} ${judgeNames}`.toLowerCase().includes(q)) return false;
+        if (jg !== 'ALL') {
+          const hasJudge = (a.evaluations || []).some(e => String(e.committeeName || '').trim() === jg);
+          if (!hasJudge) return false;
+        }
+        if (qTokens.length) {
+          const hay = `${a.appCode || ''} ${a.fullName || ''} ${a.firstName || ''} ${a.lastName || ''} ${a.citizenId || ''} ${a.phone || ''} ${a.schoolOrOrg || ''} ${a.agency || ''} ${a.position || ''}`.toLowerCase();
+          if (!qTokens.every(tok => hay.includes(tok))) return false;
         }
         return true;
       });
@@ -1030,6 +1045,7 @@ window.PortalViews = (() => {
     host.querySelector('#ovSearch').addEventListener('input', () => { portalState.pages.overview = 1; paint(); });
     host.querySelector('#ovAward').addEventListener('change', () => { portalState.pages.overview = 1; paint(); });
     host.querySelector('#ovStatus').addEventListener('change', () => { portalState.pages.overview = 1; paint(); });
+    host.querySelector('#ovJudge')?.addEventListener('change', () => { portalState.pages.overview = 1; paint(); });
 
     host.querySelector('#btnViewCards')?.addEventListener('click', () => {
       portalState.overviewViewMode = 'cards';
