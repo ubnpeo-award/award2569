@@ -2378,16 +2378,30 @@ window.PortalViews = (() => {
       // กรณี "ขอเอกสารเพิ่มเติม" หรือ "ไม่ผ่านคุณสมบัติ" -> แสดงผลส่งอีเมล + ปุ่มคัดลอกข้อความส่ง LINE สำรอง
       if (dec === 'ขอเอกสารเพิ่มเติม' || dec === 'ไม่ผ่านคุณสมบัติ') {
         const em = r.emailNotification || {};
-        const suppTextStaff = U.formatSupplementDeadlineThai(portalState.data.settings?.supplementDeadlineIso);
-        const lineText =
-          `แจ้งผลการตรวจสอบเอกสาร รางวัลบุคลากรดีเด่น ประจำปี 2569 (ศธจ.อุบลราชธานี)\n` +
-          `รหัสใบสมัคร: ${app.appCode}\n` +
-          `ชื่อ-สกุล: ${app.fullName}\n` +
-          `สถานะ: ${dec}\n` +
-          `รายละเอียด: ${noteText}\n` +
-          (dec === 'ขอเอกสารเพิ่มเติม'
-            ? `กรุณาอัปโหลดเอกสารเพิ่มเติมภายใน ${suppTextStaff} ได้ที่ลิงก์:\n${statusDirectUrl}`
-            : `ตรวจสอบรายละเอียดได้ที่: ${statusDirectUrl}`);
+        const suppIsoStaff = portalState.data.settings?.supplementDeadlineIso;
+        const suppTextStaff = U.formatSupplementDeadlineThai(suppIsoStaff);
+        const suppClosedStaff = U.isSupplementDeadlinePassed(suppIsoStaff);
+        const lineDeadlineStaff = String(portalState.data.settings?.lineSupplementDeadlineText || '').trim() || 'วันจันทร์ที่ 28 ธันวาคม 2569 เวลา 09.00 น.';
+        const lineText = (dec === 'ขอเอกสารเพิ่มเติม' && suppClosedStaff)
+          ? `เรียน ${app.fullName}\n` +
+            `รหัสใบสมัคร: ${app.appCode}\n` +
+            `ประเภทรางวัล: ${app.awardName || ''}\n\n` +
+            `สำนักงานศึกษาธิการจังหวัดอุบลราชธานีได้ตรวจสอบเอกสารเพิ่มเติมที่ท่านอัปโหลดแล้ว พบว่าเอกสารหลักฐานยังไม่ถูกต้องหรือยังไม่ครบถ้วนตามหลักเกณฑ์ในประกาศฯ:\n` +
+            `รายละเอียด: ${noteText}\n\n` +
+            `เนื่องจากระบบรับเอกสารหน้าเว็บไซต์ปิดแล้ว โปรดติดต่อเจ้าหน้าที่ทาง LINE OA วันครูอุบลฯ #71 (ID: @695mmoke หรือ https://lin.ee/91fhTkY) โดยพิมพ์แจ้งในแชทว่า:\n` +
+            `ติดต่อขอเพิ่มเติมเอกสาร\n` +
+            `รหัสใบสมัคร : ${app.appCode}\n` +
+            `ชื่อ - นามสกุล : ${app.fullName}\n\n` +
+            `โปรดติดต่อส่งเอกสารเพิ่มเติมให้แล้วเสร็จภายใน${lineDeadlineStaff} หากพ้นกำหนด คณะกรรมการคัดเลือกจะพิจารณาประเมินตามเอกสารหลักฐานเท่าที่ปรากฏอยู่ในระบบเท่านั้น โดยการตัดสินของคณะกรรมการถือเป็นที่สุด ตามประกาศ ศธจ.อุบลราชธานี\n` +
+            `โทร. 045-959-660 ต่อ 105`
+          : `แจ้งผลการตรวจสอบเอกสาร รางวัลบุคลากรดีเด่น ประจำปี 2569 (ศธจ.อุบลราชธานี)\n` +
+            `รหัสใบสมัคร: ${app.appCode}\n` +
+            `ชื่อ-สกุล: ${app.fullName}\n` +
+            `สถานะ: ${dec}\n` +
+            `รายละเอียด: ${noteText}\n` +
+            (dec === 'ขอเอกสารเพิ่มเติม'
+              ? `กรุณาอัปโหลดเอกสารเพิ่มเติมภายใน ${suppTextStaff} ได้ที่ลิงก์:\n${statusDirectUrl}`
+              : `ตรวจสอบรายละเอียดได้ที่: ${statusDirectUrl}`);
 
         const bodyEl = document.querySelector('#staffModalBody');
         const footerEl = document.querySelector('#staffModalFooter');

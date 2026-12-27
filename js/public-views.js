@@ -123,13 +123,194 @@ window.PublicViews = (() => {
     document.querySelector('#pastPsSearch')?.addEventListener('input', paint);
   }
 
-  // ตัวจับเวลา Countdown (เคลียร์อัตโนมัติเมื่อเปลี่ยนหน้า)
+  // ตัวจับเวลา Countdown & Hero Carousel (เคลียร์อัตโนมัติเมื่อเปลี่ยนหน้า)
   let activeCountdownTimer = null;
+  let activeHeroCarouselCleanup = null;
   function clearCountdown() {
     if (activeCountdownTimer) {
       clearInterval(activeCountdownTimer);
       activeCountdownTimer = null;
     }
+    if (activeHeroCarouselCleanup) {
+      activeHeroCarouselCleanup();
+      activeHeroCarouselCleanup = null;
+    }
+  }
+
+  /**
+   * ควบคุมแบนเนอร์แบบสลับอัตโนมัติ / กดสลับเอง (Native Scroll Snap + Pause/Play + A11y)
+   */
+  function initHeroCarousel(carouselEl) {
+    if (!carouselEl) return;
+    const track = carouselEl.querySelector('.hero-carousel-track');
+    const slides = Array.from(carouselEl.querySelectorAll('.hero-slide'));
+    const markers = Array.from(carouselEl.querySelectorAll('.hero-marker-btn'));
+    const prevBtn = carouselEl.querySelector('[data-direction="previous"]');
+    const nextBtn = carouselEl.querySelector('[data-direction="next"]');
+    const pauseBtn = carouselEl.querySelector('[data-hero-pause]');
+    const statusEl = carouselEl.querySelector('.hero-carousel-status');
+    if (!track || slides.length < 2) return;
+
+    const prefersReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let settledIndex = 0;
+    let pendingTarget = null;
+    let userPaused = prefersReduced;
+    let pointerPaused = false;
+    let focusPaused = false;
+    let autoTimer = null;
+    let rafId = null;
+    let fallbackSettleTimer = null;
+    const AUTO_MS = 5000;
+
+    const updateMarkers = (idx) => {
+      markers.forEach((btn, i) => {
+        if (i === idx) btn.setAttribute('aria-current', 'true');
+        else btn.removeAttribute('aria-current');
+      });
+    };
+
+    const getNearestSlideIndex = () => {
+      const center = track.scrollLeft + (track.clientWidth / 2);
+      let bestIdx = 0;
+      let bestDist = Infinity;
+      slides.forEach((s, i) => {
+        const sCenter = s.offsetLeft + (s.offsetWidth / 2);
+        const dist = Math.abs(sCenter - center);
+        if (dist < bestDist) {
+          bestDist = dist;
+          bestIdx = i;
+        }
+      });
+      return bestIdx;
+    };
+
+    const scrollToSlide = (targetIdx) => {
+      const n = slides.length;
+      const wrapped = ((targetIdx % n) + n) % n;
+      pendingTarget = wrapped;
+      updateMarkers(wrapped);
+      const slide = slides[wrapped];
+      const left = slide.offsetLeft - ((track.clientWidth - slide.offsetWidth) / 2);
+      const behavior = prefersReduced ? 'auto' : 'smooth';
+      track.scrollTo({ left: Math.max(0, left), behavior });
+      if (prefersReduced) {
+        handleScrollSettled();
+      }
+    };
+
+    const handleScrollSettled = () => {
+      const idx = getNearestSlideIndex();
+      pendingTarget = null;
+      updateMarkers(idx);
+      if (idx !== settledIndex) {
+        settledIndex = idx;
+        if (statusEl) {
+          const title = slides[idx].getAttribute('data-slide-title') || `สไลด์ที่ ${idx + 1}`;
+          statusEl.textContent = `กำลังแสดง ${title} (${idx + 1} จาก ${slides.length})`;
+        }
+      }
+    };
+
+    const stopAuto = () => {
+      if (autoTimer) {
+        clearInterval(autoTimer);
+        autoTimer = null;
+      }
+    };
+
+    const syncPauseButton = () => {
+      if (!pauseBtn) return;
+      if (userPaused) {
+        pauseBtn.innerHTML = `${U.icon('play', 14)}<span>เล่นอัตโนมัติ</span>`;
+        pauseBtn.setAttribute('aria-label', 'เล่นการสลับแบนเนอร์อัตโนมัติ');
+      } else {
+        pauseBtn.innerHTML = `${U.icon('pause', 14)}<span>พักการเลื่อน</span>`;
+        pauseBtn.setAttribute('aria-label', 'พักการสลับแบนเนอร์อัตโนมัติ');
+      }
+    };
+
+    const startAuto = () => {
+      stopAuto();
+      if (userPaused || pointerPaused || focusPaused || document.hidden) return;
+      autoTimer = setInterval(() => {
+        const base = pendingTarget !== null ? pendingTarget : getNearestSlideIndex();
+        scrollToSlide(base + 1);
+      }, AUTO_MS);
+    };
+
+    const onPrev = () => {
+      const base = pendingTarget !== null ? pendingTarget : getNearestSlideIndex();
+      scrollToSlide(base - 1);
+      startAuto();
+    };
+    const onNext = () => {
+      const base = pendingTarget !== null ? pendingTarget : getNearestSlideIndex();
+      scrollToSlide(base + 1);
+      startAuto();
+    };
+    const onPauseToggle = () => {
+      userPaused = !userPaused;
+      syncPauseButton();
+      if (userPaused) stopAuto();
+      else startAuto();
+    };
+
+    const hasScrollEnd = 'onscrollend' in window;
+    const onScroll = () => {
+      if (pendingTarget === null && !rafId) {
+        rafId = requestAnimationFrame(() => {
+          rafId = null;
+          updateMarkers(getNearestSlideIndex());
+        });
+      }
+      if (!hasScrollEnd) {
+        if (fallbackSettleTimer) clearTimeout(fallbackSettleTimer);
+        fallbackSettleTimer = setTimeout(handleScrollSettled, 140);
+      }
+    };
+
+    const onPointerEnter = () => { pointerPaused = true; stopAuto(); };
+    const onPointerLeave = () => { pointerPaused = false; startAuto(); };
+    const onFocusIn = () => { focusPaused = true; stopAuto(); };
+    const onFocusOut = (e) => {
+      if (!carouselEl.contains(e.relatedTarget)) {
+        focusPaused = false;
+        startAuto();
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.hidden) stopAuto();
+      else startAuto();
+    };
+
+    prevBtn?.addEventListener('click', onPrev);
+    nextBtn?.addEventListener('click', onNext);
+    pauseBtn?.addEventListener('click', onPauseToggle);
+    markers.forEach((btn, idx) => {
+      btn.addEventListener('click', () => {
+        scrollToSlide(idx);
+        startAuto();
+      });
+    });
+    track.addEventListener('scroll', onScroll, { passive: true });
+    if (hasScrollEnd) track.addEventListener('scrollend', handleScrollSettled);
+    carouselEl.addEventListener('pointerenter', onPointerEnter);
+    carouselEl.addEventListener('pointerleave', onPointerLeave);
+    carouselEl.addEventListener('focusin', onFocusIn);
+    carouselEl.addEventListener('focusout', onFocusOut);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    // ซิงค์สถานะเริ่มต้นเงียบ ๆ (ไม่ประกาศเสียงซ้ำตอนโหลดหน้า)
+    updateMarkers(0);
+    syncPauseButton();
+    startAuto();
+
+    activeHeroCarouselCleanup = () => {
+      stopAuto();
+      if (rafId) cancelAnimationFrame(rafId);
+      if (fallbackSettleTimer) clearTimeout(fallbackSettleTimer);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+    };
   }
 
   function startCountdownLoop(targetIso, containerId, mode = 'boxes') {
@@ -178,54 +359,167 @@ window.PublicViews = (() => {
     const pdfPC = U.getOfficialFormPdf('PC');
 
     root.innerHTML = `
-      <section class="hero-banner">
-        <div class="container">
-          <div class="hero-inner">
-            <div class="hero-logos-bar" aria-label="ตราสัญลักษณ์หน่วยงานผู้จัดงาน">
-              <div class="hero-logo-item">
-                <img src="assets/logo-ksp.png" alt="โลโก้สำนักงานเลขาธิการคุรุสภา">
-                <img src="assets/logo-ubnpeo.png" alt="โลโก้สำนักงานศึกษาธิการจังหวัดอุบลราชธานี">
-                <img src="assets/logo-ubon.png" alt="โลโก้จังหวัดอุบลราชธานี">
+      <section class="hero-carousel" id="homeHeroCarousel" aria-roledescription="carousel" aria-label="แบนเนอร์ประชาสัมพันธ์งานวันครู ครั้งที่ 71">
+        <div class="hero-carousel-stage">
+          <div class="hero-carousel-arrows">
+            <button type="button" class="hero-arrow-btn" data-direction="previous" aria-label="สไลด์ก่อนหน้า">
+              ${U.icon('chevronLeft', 22)}
+            </button>
+            <button type="button" class="hero-arrow-btn" data-direction="next" aria-label="สไลด์ถัดไป">
+              ${U.icon('chevronRight', 22)}
+            </button>
+          </div>
+
+          <div class="hero-carousel-track" tabindex="0" role="group" aria-label="สไลด์แบนเนอร์หลัก">
+          <!-- สไลด์ที่ 1: แบนเนอร์หลักงานวันครู ครั้งที่ 71 -->
+          <div class="hero-slide hero-banner" role="group" aria-roledescription="slide" aria-label="สไลด์ที่ 1 จาก 2" data-slide-title="ประกาศการคัดเลือกรางวัลบุคลากรดีเด่น ประจำปี 2569">
+            <div class="container">
+              <div class="hero-inner">
+                <div class="hero-logos-bar" aria-label="ตราสัญลักษณ์หน่วยงานผู้จัดงาน">
+                  <div class="hero-logo-item">
+                    <img src="assets/logo-ksp.png" alt="โลโก้สำนักงานเลขาธิการคุรุสภา">
+                    <img src="assets/logo-ubnpeo.png" alt="โลโก้สำนักงานศึกษาธิการจังหวัดอุบลราชธานี">
+                    <img src="assets/logo-ubon.png" alt="โลโก้จังหวัดอุบลราชธานี">
+                  </div>
+                  <span class="hero-logo-divider" aria-hidden="true"></span>
+                  <div class="hero-logo-caption">
+                    สำนักงานเลขาธิการคุรุสภา ร่วมกับ<br>
+                    <span class="nowrap">สำนักงานศึกษาธิการจังหวัดอุบลราชธานี</span> และ<span class="nowrap">จังหวัดอุบลราชธานี</span>
+                  </div>
+                </div>
+
+                <h1>การคัดเลือกรางวัล<span class="nowrap">บุคลากรดีเด่น</span>ของ<span class="nowrap">หน่วยงานทางการศึกษา</span> <span class="hero-highlight nowrap">ประจำปี 2569</span></h1>
+                <p class="hero-lead">
+                  เชิดชูเกียรติผู้ประกอบวิชาชีพทางการศึกษา บุคลากรทางการศึกษา และผู้ทำคุณประโยชน์ต่อการศึกษาทุกสังกัดใน<span class="nowrap">จังหวัดอุบลราชธานี</span>
+                  เพื่อเข้ารับรางวัลใน<span class="nowrap">งานวันครู ครั้งที่ 71 พ.ศ. 2570</span>
+                </p>
+
+                <div class="hero-event-strip">
+                  <span class="hero-event-item">${U.icon('calendar', 17)}<span>กำหนดมอบรางวัล: <strong><span class="nowrap">วันเสาร์ที่ 16 มกราคม 2570</span> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span> <span class="nowrap">จังหวัดอุบลราชธานี</span></strong></span></span>
+                  <span class="hero-event-item">${U.icon('shield', 17)}<span>${deadlinePassed ? 'ปิดรับการยื่นใบสมัคร (25 ธ.ค. 69) และปิดรับเอกสารเพิ่มเติมแล้ว (27 ธ.ค. 69 เวลา 12.00 น.)' : 'ปิดรับยื่นใบสมัครอัตโนมัติ <strong class="nowrap">25 ธันวาคม 2569 เวลา 23.59 น.</strong> • ไม่ต้องส่งรูปเล่มฉบับจริง'}</span></span>
+                </div>
+
+                <div class="hero-actions">
+                  <a href="#apply" class="btn btn-gold" data-route="apply">
+                    ${U.icon('filePlus', 18)} ${deadlinePassed ? 'ดูสถานะการรับสมัคร' : 'คัดกรองคุณสมบัติ / ยื่นใบสมัคร'}
+                  </a>
+                  ${isEarlyConfirmActive ? `
+                    <a href="#confirm" class="btn btn-line-green" data-route="confirm">
+                      ${U.icon('checkCircle', 18)} ตอบรับล่วงหน้า (4 รางวัลที่ผ่านตรวจเอกสารแล้ว)
+                    </a>
+                  ` : ''}
+                  <a href="#status" class="btn btn-ghost-light" data-route="status">
+                    ${U.icon('search', 18)} ตรวจสถานะใบสมัคร
+                  </a>
+                  <a href="${pdfAnn.url}" target="_blank" rel="noopener" class="btn btn-ghost-light">
+                    ${U.icon('fileText', 18)} อ่านประกาศหลักเกณฑ์ (PDF)
+                  </a>
+                  ${isResultsReady ? `
+                    <a href="#results" class="btn btn-ghost-light" data-route="results">
+                      ${U.icon('award', 18)} ดูประกาศผลรางวัล
+                    </a>
+                  ` : ''}
+                </div>
               </div>
-              <span class="hero-logo-divider" aria-hidden="true"></span>
-              <div class="hero-logo-caption">
-                สำนักงานเลขาธิการคุรุสภา ร่วมกับ<br>
-                <span class="nowrap">สำนักงานศึกษาธิการจังหวัดอุบลราชธานี</span> และ<span class="nowrap">จังหวัดอุบลราชธานี</span>
+            </div>
+          </div>
+
+          <!-- สไลด์ที่ 2: แบนเนอร์ท่านศึกษาธิการจังหวัดอุบลราชธานี ขอขอบพระคุณ -->
+          <div class="hero-slide hero-banner hero-slide-director" role="group" aria-roledescription="slide" aria-label="สไลด์ที่ 2 จาก 2" data-slide-title="สารจากศึกษาธิการจังหวัดอุบลราชธานี">
+            <div class="container">
+              <div class="hero-director-grid">
+                <div class="hero-director-copy">
+                  <div class="hero-logos-bar" aria-label="ตราสัญลักษณ์หน่วยงานผู้จัดงาน">
+                    <div class="hero-logo-item">
+                      <img src="assets/logo-ksp.png" alt="โลโก้สำนักงานเลขาธิการคุรุสภา">
+                      <img src="assets/logo-ubnpeo.png" alt="โลโก้สำนักงานศึกษาธิการจังหวัดอุบลราชธานี">
+                      <img src="assets/logo-ubon.png" alt="โลโก้จังหวัดอุบลราชธานี">
+                    </div>
+                    <span class="hero-logo-divider" aria-hidden="true"></span>
+                    <div class="hero-logo-caption">
+                      สำนักงานศึกษาธิการจังหวัดอุบลราชธานี<br>
+                      <span class="nowrap">งานวันครู ครั้งที่ 71 พ.ศ. 2570</span>
+                    </div>
+                  </div>
+
+                  <h2 class="hero-dir-title">
+                    <span class="nowrap">ขอขอบพระคุณทุกท่าน</span><br>
+                    <span class="hero-dir-subline"><span class="nowrap">ที่ร่วมส่งผลงาน</span><span class="nowrap">เข้ารับการคัดเลือก</span> <strong class="hero-dir-emphasis nowrap">เป็นจำนวนมาก</strong></span>
+                  </h2>
+
+                  <p class="hero-dir-desc">
+                    ขอขอบพระคุณผู้บริหารสถานศึกษา ข้าราชการครู และบุคลากรทางการศึกษาทุกสังกัด<span class="nowrap">ในจังหวัดอุบลราชธานี</span>
+                    ทุกผลงานคือเกียรติภูมิและแบบอย่างอันงดงามในการเชิดชูคุณค่า<span class="nowrap">แห่งวิชาชีพครู</span>
+                  </p>
+
+                  <div class="hero-awards-tier" aria-label="ประเภทรางวัลทั้ง 5 ประเภท">
+                    <div class="hero-award-flagship">รางวัลอุบลคุรุคุณากรเพชรเสมา</div>
+                    <div class="hero-award-others">
+                      <span class="nowrap">รางวัลอุบลคุรุคุณากรราชธานี</span>
+                      <span class="hero-dot-sep" aria-hidden="true">•</span>
+                      <span class="nowrap">รางวัลอุบลเสมาคุณูปการ</span>
+                      <span class="hero-dot-sep" aria-hidden="true">•</span>
+                      <span class="nowrap">รางวัลอุบลเสมาปูชนียกร</span>
+                      <span class="hero-dot-sep" aria-hidden="true">•</span>
+                      <span class="nowrap">รางวัลอุบลเสมาจริยากร</span>
+                    </div>
+                  </div>
+
+                  <div class="hero-actions">
+                    <a href="#status" class="btn btn-gold" data-route="status">
+                      ${U.icon('search', 18)} ตรวจสอบสถานะใบสมัคร
+                    </a>
+                    ${isEarlyConfirmActive ? `
+                      <a href="#confirm" class="btn btn-line-green" data-route="confirm">
+                        ${U.icon('checkCircle', 18)} ตอบรับล่วงหน้า (เฉพาะโล่รางวัล)
+                      </a>
+                    ` : ''}
+                    ${isResultsReady ? `
+                      <a href="#results" class="btn btn-ghost-light" data-route="results">
+                        ${U.icon('award', 18)} ดูประกาศผลรางวัล
+                      </a>
+                    ` : `
+                      <a href="#results" class="btn btn-ghost-light" data-route="results">
+                        ${U.icon('calendar', 18)} กำหนดประกาศผล 29 ธ.ค. 2569
+                      </a>
+                    `}
+                  </div>
+                </div>
+
+                <div class="hero-director-visual">
+                  <div class="hero-director-halo" aria-hidden="true"></div>
+                  <img src="assets/director-sakhon.png" alt="ว่าที่ร้อยเอก ดร.สาคร กิ่งจันทร์ ศึกษาธิการจังหวัดอุบลราชธานี" class="hero-director-portrait" width="490" height="488">
+                  <div class="hero-director-blend" aria-hidden="true"></div>
+                  <div class="hero-director-plaque">
+                    <strong class="nowrap">ว่าที่ร้อยเอก ดร.สาคร กิ่งจันทร์</strong>
+                    <span>ศึกษาธิการจังหวัดอุบลราชธานี</span>
+                  </div>
+                </div>
               </div>
             </div>
+          </div>
+          </div>
+        </div>
 
-            <h1>การคัดเลือกรางวัลบุคลากรดีเด่นของหน่วยงานทางการศึกษา <span class="hero-highlight nowrap">ประจำปี 2569</span></h1>
-            <p class="hero-lead">
-              เชิดชูเกียรติผู้ประกอบวิชาชีพทางการศึกษา บุคลากรทางการศึกษา และผู้ทำคุณประโยชน์ต่อการศึกษาทุกสังกัดใน<span class="nowrap">จังหวัดอุบลราชธานี</span>
-              เพื่อเข้ารับรางวัลใน<span class="nowrap">งานวันครู ครั้งที่ 71 พ.ศ. 2570</span>
-            </p>
+        <p class="visually-hidden hero-carousel-status" role="status" aria-live="polite"></p>
 
-            <div class="hero-event-strip">
-              <span class="hero-event-item">${U.icon('calendar', 17)}<span>กำหนดมอบรางวัล: <strong><span class="nowrap">วันเสาร์ที่ 16 มกราคม 2570</span> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span> <span class="nowrap">จังหวัดอุบลราชธานี</span></strong></span></span>
-              <span class="hero-event-item">${U.icon('shield', 17)}<span>${deadlinePassed ? 'ปิดรับการยื่นใบสมัครแล้ว (ครบกำหนดเวลา 23.59 น. วันที่ 25 ธันวาคม 2569)' : 'ปิดรับยื่นใบสมัครอัตโนมัติ <strong class="nowrap">25 ธันวาคม 2569 เวลา 23.59 น.</strong> • ไม่ต้องส่งรูปเล่มฉบับจริง'}</span></span>
-            </div>
-
-            <div class="hero-actions">
-              <a href="#apply" class="btn btn-gold" data-route="apply">
-                ${U.icon('filePlus', 18)} ${deadlinePassed ? 'ดูสถานะการรับสมัคร' : 'คัดกรองคุณสมบัติ / ยื่นใบสมัคร'}
-              </a>
-              ${isEarlyConfirmActive ? `
-                <a href="#confirm" class="btn btn-line-green" data-route="confirm">
-                  ${U.icon('checkCircle', 18)} ตอบรับล่วงหน้า (4 รางวัลที่ผ่านตรวจเอกสารแล้ว)
-                </a>
-              ` : ''}
-              <a href="#status" class="btn btn-ghost-light" data-route="status">
-                ${U.icon('search', 18)} ตรวจสถานะ / ส่งเอกสารเพิ่มเติม
-              </a>
-              <a href="${pdfAnn.url}" target="_blank" rel="noopener" class="btn btn-ghost-light">
-                ${U.icon('fileText', 18)} อ่านประกาศหลักเกณฑ์ (PDF)
-              </a>
-              ${isResultsReady ? `
-                <a href="#results" class="btn btn-ghost-light" data-route="results">
-                  ${U.icon('award', 18)} ดูประกาศผลรางวัล
-                </a>
-              ` : ''}
-            </div>
+        <div class="hero-carousel-bar">
+          <div class="container hero-carousel-bar-inner">
+            <nav class="hero-carousel-markers" aria-label="เลือกแบนเนอร์ที่ต้องการแสดง">
+              <button type="button" class="hero-marker-btn" aria-current="true" aria-label="ไปที่สไลด์ที่ 1: ประกาศคัดเลือกรางวัล">
+                <span class="hero-marker-dot" aria-hidden="true"></span>
+                <span class="hero-marker-label-full">ประกาศคัดเลือกรางวัลฯ 2569</span>
+                <span class="hero-marker-label-short">ประกาศฯ 2569</span>
+              </button>
+              <button type="button" class="hero-marker-btn" aria-label="ไปที่สไลด์ที่ 2: สารจากศึกษาธิการจังหวัดอุบลราชธานี">
+                <span class="hero-marker-dot" aria-hidden="true"></span>
+                <span class="hero-marker-label-full">สารจากศึกษาธิการจังหวัดอุบลราชธานี</span>
+                <span class="hero-marker-label-short">สารจากศึกษาธิการฯ</span>
+              </button>
+            </nav>
+            <button type="button" class="hero-pause-btn" data-hero-pause aria-label="พักการสลับแบนเนอร์อัตโนมัติ">
+              ${U.icon('pause', 14)}<span>พักการเลื่อน</span>
+            </button>
           </div>
         </div>
       </section>
@@ -442,6 +736,7 @@ window.PublicViews = (() => {
     });
 
     root.querySelector('#btnViewPastPS')?.addEventListener('click', openPastPhetSemaModal);
+    initHeroCarousel(root.querySelector('#homeHeroCarousel'));
   }
 
   function patchHomeStats(root, appState) {
@@ -2200,9 +2495,18 @@ window.PublicViews = (() => {
                 </form>
               </div>
             ` : `
-              <div class="notice err">
-                ${U.icon('lock', 18)}
-                <div>เลยกำหนดเวลาส่งเอกสารเพิ่มเติมแล้ว (สิ้นสุด ${esc(appSuppText)}) กรุณาติดต่อสำนักงานศึกษาธิการจังหวัดอุบลราชธานี โทร. 045-959-660 ต่อ 105</div>
+              <div class="notice warn" style="align-items:flex-start;">
+                ${U.icon('alertCircle', 18)}
+                <div>
+                  <strong>ระบบรับเอกสารเพิ่มเติมผ่านหน้าเว็บไซต์ปิดรับแล้ว (สิ้นสุด ${esc(appSuppText)})</strong><br>
+                  หากได้รับอีเมลแจ้งจากเจ้าหน้าที่กรณีเอกสารที่อัปโหลดเพิ่มเติมยังไม่ครบถ้วนหรือยังไม่ถูกต้อง โปรดติดต่อเจ้าหน้าที่ผ่านทาง <strong>LINE OA วันครูอุบลฯ #71 (@695mmoke)</strong> ภายใน<strong>วันจันทร์ที่ 28 ธันวาคม 2569 เวลา 09.00 น.</strong> โดยพิมพ์แจ้งในแชทว่า <code>ติดต่อขอเพิ่มเติมเอกสาร</code> พร้อมระบุรหัสใบสมัคร <strong>${esc(app.appCode)}</strong> และชื่อ–นามสกุล (<strong>${esc(app.fullName)}</strong>)<br>
+                  <span style="font-size:0.84rem; color:var(--ink-secondary);">หากพ้นกำหนดเวลาดังกล่าว คณะกรรมการคัดเลือกจะพิจารณาประเมินผลงานตามเอกสารหลักฐานเท่าที่ปรากฏอยู่ในระบบเท่านั้น ทั้งนี้ การตัดสินของคณะกรรมการถือเป็นที่สุด • โทร. 045-959-660 ต่อ 105</span>
+                  <div style="margin-top:10px;">
+                    <a href="https://lin.ee/91fhTkY" target="_blank" rel="noopener" class="btn btn-line-green" style="padding:8px 16px; font-size:0.86rem;">
+                      ${U.icon('send', 15)} ติดต่อเจ้าหน้าที่ทาง LINE OA (@695mmoke)
+                    </a>
+                  </div>
+                </div>
               </div>
             `
           ) : ''}
