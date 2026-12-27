@@ -262,19 +262,22 @@
       if (String(a.published).toUpperCase() === 'TRUE') publishedCount++;
 
       const ns = String(a.nomineeStatus || '');
-      if (ns.includes('เกษียณ')) retiredCount++;
-      else activeGovCount++;
-
-      const yrs = parseServiceYears(a);
-      if (yrs !== null && yrs >= 0 && yrs <= 70) {
-        yearsSum += yrs;
-        yearsValidCount++;
-        if (yrs > yearsMax) yearsMax = yrs;
-        if (yrs >= 20) tenureGe20++;
-        else if (yrs >= 10) tenure10to19++;
-        else tenureLt10++;
+      const isRetired = ns.includes('เกษียณ');
+      if (isRetired) {
+        retiredCount++;
       } else {
-        tenureUnknown++;
+        activeGovCount++;
+        const yrs = parseServiceYears(a);
+        if (yrs !== null && yrs >= 0 && yrs <= 70) {
+          yearsSum += yrs;
+          yearsValidCount++;
+          if (yrs > yearsMax) yearsMax = yrs;
+          if (yrs >= 20) tenureGe20++;
+          else if (yrs >= 10) tenure10to19++;
+          else tenureLt10++;
+        } else {
+          tenureUnknown++;
+        }
       }
 
       const awCode = String(a.awardCode || '').toUpperCase();
@@ -531,6 +534,7 @@
               <div class="bento-stat-kv"><span><span class="tw">20 ปีขึ้นไป</span> <span class="tw">(เกณฑ์เพชรเสมา)</span></span><strong class="tabular">${an.tenureGe20.toLocaleString()} ราย (${pct(an.tenureGe20, an.total)}%)</strong></div>
               <div class="bento-stat-kv"><span><span class="tw">10–19 ปี</span> <span class="tw">(เกณฑ์ราชธานี)</span></span><strong class="tabular">${an.tenure10to19.toLocaleString()} ราย (${pct(an.tenure10to19, an.total)}%)</strong></div>
               <div class="bento-stat-kv"><span><span class="tw">ต่ำกว่า 10 ปี</span>${an.tenureUnknown ? ` <span class="tw">/ ไม่ระบุ ${an.tenureUnknown}</span>` : ''}</span><strong class="tabular">${an.tenureLt10.toLocaleString()} ราย (${pct(an.tenureLt10, an.total)}%)</strong></div>
+              ${an.retiredCount > 0 ? `<div class="bento-stat-kv" style="color:var(--ink-muted); font-size:0.78rem;"><span><span class="tw">เกษียณอายุแล้ว</span> <span class="tw">(ปูชนียกร • ไม่นับรวม)</span></span><strong class="tabular">${an.retiredCount.toLocaleString()} ราย (${pct(an.retiredCount, an.total)}%)</strong></div>` : ''}
             </div>
           </div>
         </div>
@@ -919,7 +923,7 @@
       { royal: true, title: 'จำนวนผู้สมัครทั้งหมด', val: `${an.total.toLocaleString()} ราย`, sub1: `ตรวจเอกสารแล้ว ${an.reviewedPct}%`, sub2: `ผ่านคุณสมบัติ ${an.qualifiedTotal.toLocaleString()} • รอตรวจ ${an.statusPending.toLocaleString()}` },
       { royal: false, title: 'ผลการประเมิน (คณะกรรมการ)', val: `${an.evalHasScore.toLocaleString()} ราย`, sub1: `ผ่านการคัดเลือก ${an.statusPassed.toLocaleString()} ราย`, sub2: `สิทธิ์โอนราชธานี ${an.fallbackCount.toLocaleString()} • ไม่ผ่าน ${an.statusFailed.toLocaleString()}` },
       { royal: false, title: 'สถานภาพการปฏิบัติงาน', val: `${an.activeGovCount.toLocaleString()} / ${an.retiredCount.toLocaleString()}`, sub1: `ยังอยู่ในราชการ ${pct(an.activeGovCount, an.total)}%`, sub2: `เกษียณอายุราชการแล้ว ${pct(an.retiredCount, an.total)}%` },
-      { royal: false, title: 'อายุราชการเฉลี่ยถึง 25 ธ.ค. 69', val: `${an.avgYears.toFixed(1)} ปี`, sub1: `≥ 20 ปี: ${an.tenureGe20.toLocaleString()} • 10–19 ปี: ${an.tenure10to19.toLocaleString()}`, sub2: `สูงสุด ${an.yearsMax.toFixed(0)} ปี • < 10 ปี: ${an.tenureLt10.toLocaleString()} ราย` }
+      { royal: false, title: 'อายุราชการเฉลี่ย (เฉพาะในราชการ)', val: `${an.avgYears.toFixed(1)} ปี`, sub1: `≥ 20 ปี: ${an.tenureGe20.toLocaleString()} • 10–19 ปี: ${an.tenure10to19.toLocaleString()}`, sub2: `สูงสุด ${an.yearsMax.toFixed(0)} ปี${an.retiredCount > 0 ? ` • ไม่รวมเกษียณ ${an.retiredCount} ราย` : ` • < 10 ปี: ${an.tenureLt10.toLocaleString()} ราย`}` }
     ];
 
     kpis.forEach((k, i) => {
@@ -1326,9 +1330,9 @@
         <div class="sm">ในราชการ ${pct(an.activeGovCount, an.total)}% • เกษียณ ${pct(an.retiredCount, an.total)}%</div>
       </div>
       <div class="kpi">
-        <div class="lbl">อายุราชการเฉลี่ย</div>
+        <div class="lbl">อายุราชการเฉลี่ย (ในราชการ)</div>
         <div class="val">${an.avgYears.toFixed(1)} ปี</div>
-        <div class="sm">≥20 ปี: ${an.tenureGe20.toLocaleString()} • 10–19 ปี: ${an.tenure10to19.toLocaleString()}</div>
+        <div class="sm">สูงสุด ${an.yearsMax.toFixed(0)} ปี • ≥20 ปี: ${an.tenureGe20.toLocaleString()}${an.retiredCount > 0 ? ` • ไม่รวมเกษียณ ${an.retiredCount}` : ''}</div>
       </div>
     </div>
 

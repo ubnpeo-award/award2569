@@ -2495,18 +2495,9 @@ window.PublicViews = (() => {
                 </form>
               </div>
             ` : `
-              <div class="notice warn" style="align-items:flex-start;">
-                ${U.icon('alertCircle', 18)}
-                <div>
-                  <strong>ระบบรับเอกสารเพิ่มเติมผ่านหน้าเว็บไซต์ปิดรับแล้ว (สิ้นสุด ${esc(appSuppText)})</strong><br>
-                  หากได้รับอีเมลแจ้งจากเจ้าหน้าที่กรณีเอกสารที่อัปโหลดเพิ่มเติมยังไม่ครบถ้วนหรือยังไม่ถูกต้อง โปรดติดต่อเจ้าหน้าที่ผ่านทาง <strong>LINE OA วันครูอุบลฯ #71 (@695mmoke)</strong> ภายใน<strong>วันจันทร์ที่ 28 ธันวาคม 2569 เวลา 09.00 น.</strong> โดยพิมพ์แจ้งในแชทว่า <code>ติดต่อขอเพิ่มเติมเอกสาร</code> พร้อมระบุรหัสใบสมัคร <strong>${esc(app.appCode)}</strong> และชื่อ–นามสกุล (<strong>${esc(app.fullName)}</strong>)<br>
-                  <span style="font-size:0.84rem; color:var(--ink-secondary);">หากพ้นกำหนดเวลาดังกล่าว คณะกรรมการคัดเลือกจะพิจารณาประเมินผลงานตามเอกสารหลักฐานเท่าที่ปรากฏอยู่ในระบบเท่านั้น ทั้งนี้ การตัดสินของคณะกรรมการถือเป็นที่สุด • โทร. 045-959-660 ต่อ 105</span>
-                  <div style="margin-top:10px;">
-                    <a href="https://lin.ee/91fhTkY" target="_blank" rel="noopener" class="btn btn-line-green" style="padding:8px 16px; font-size:0.86rem;">
-                      ${U.icon('send', 15)} ติดต่อเจ้าหน้าที่ทาง LINE OA (@695mmoke)
-                    </a>
-                  </div>
-                </div>
+              <div class="notice err">
+                ${U.icon('lock', 18)}
+                <div>เลยกำหนดเวลาส่งเอกสารเพิ่มเติมแล้ว (สิ้นสุด ${esc(appSuppText)}) ระบบปิดรับเอกสารและเข้าสู่ขั้นตอนการพิจารณาแล้ว ไม่สามารถแนบเอกสารเพิ่มเติมย้อนหลังได้ กรุณาติดต่อสอบถามสำนักงานศึกษาธิการจังหวัดอุบลราชธานี โทร. 045-959-660 ต่อ 105</div>
               </div>
             `
           ) : ''}
