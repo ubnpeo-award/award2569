@@ -100,8 +100,32 @@ window.App = (() => {
     }
   }
 
+  function syncEntryNoticeWithSettings(settings) {
+    const dialog = document.getElementById('entryNoticeDialog');
+    if (!dialog || !settings) return;
+    const U = window.Utils;
+    const appCloseIso = U.normalizeApplicationCloseIso(settings.applicationCloseIso);
+    const appCloseText = settings.applicationCloseText || U.formatApplicationCloseThai(appCloseIso);
+    const deadlinePassed = U.isApplicationDeadlinePassed(appCloseIso) || !settings.applicationOpen;
+    const isExtendedOpen = !deadlinePassed && !!settings.applicationExtended;
+    const statusLine = dialog.querySelector('.entry-status-line span:last-child');
+    const closingPara = dialog.querySelector('.entry-dialog-prose-closing');
+    const primaryBtn = dialog.querySelector('.entry-btn-primary');
+
+    if (isExtendedOpen) {
+      if (statusLine) {
+        statusLine.innerHTML = `<span class="tw">ประกาศขยายเวลารับสมัครออนไลน์</span> • <span class="tw">เปิดรับถึง ${U.escapeHtml(appCloseText)}</span>`;
+      }
+      if (closingPara) {
+        closingPara.innerHTML = `<span class="tw">สำนักงานศึกษาธิการจังหวัดอุบลราชธานี</span> <span class="tw">เปิดขยายระยะเวลา</span><wbr><span class="tw">การยื่นใบสมัครและเสนอชื่อ</span><wbr><span class="tw">เพิ่มเติมจนถึง</span> <strong>${U.escapeHtml(appCloseText)}</strong> <span class="tw">ท่านสามารถดำเนินการยื่นใบสมัคร</span> <span class="tw">หรือตรวจสอบสถานะและส่งเอกสารเพิ่มเติม</span><wbr><span class="tw">ผ่านเว็บไซต์นี้ได้ทันที</span>`;
+      }
+      if (primaryBtn) primaryBtn.textContent = 'เข้าสู่เว็บไซต์เพื่อยื่นใบสมัคร / ตรวจสถานะ';
+    }
+  }
+
   function openEntryNoticeDialog() {
     initEntryNoticeDialog();
+    syncEntryNoticeWithSettings(state.bootstrap?.settings);
     const dialog = document.getElementById('entryNoticeDialog');
     if (!dialog || dialog.open) return;
     try {

@@ -80,9 +80,25 @@ window.Utils = {
     return t ? `${datePart} เวลา ${t.substring(0, 5)} น.` : datePart;
   },
 
-  isApplicationDeadlinePassed() {
-    const closeIso = (window.APP_ENV && window.APP_ENV.APPLICATION_CLOSE_ISO) || '2026-12-25T23:59:59+07:00';
+  normalizeApplicationCloseIso(customIso) {
+    const raw = String(customIso || (window.APP_ENV && window.APP_ENV.APPLICATION_CLOSE_ISO) || '2026-12-25T23:59:59+07:00').trim();
+    const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::(\d{2}))?/.exec(raw);
+    if (m) return `${m[1]}T${m[2]}:${m[3] || '59'}+07:00`;
+    return '2026-12-25T23:59:59+07:00';
+  },
+
+  isApplicationDeadlinePassed(customIso) {
+    const closeIso = this.normalizeApplicationCloseIso(customIso);
     return Date.now() > new Date(closeIso).getTime();
+  },
+
+  formatApplicationCloseThai(customIso) {
+    const iso = this.normalizeApplicationCloseIso(customIso);
+    const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso);
+    if (!m) return '25 ธันวาคม 2569 เวลา 23.59 น.';
+    const beYear = Number(m[1]) + 543;
+    const monthName = this.THAI_MONTHS[Number(m[2]) - 1] || '';
+    return `${Number(m[3])} ${monthName} ${beYear} เวลา ${m[4]}.${m[5]} น.`;
   },
 
   normalizeSupplementIso(customIso) {
@@ -106,8 +122,15 @@ window.Utils = {
     return `${Number(m[3])} ${monthName} ${beYear} เวลา ${m[4]}.${m[5]} น.`;
   },
 
-  isAnnouncementDateReached() {
-    const unlockIso = (window.APP_ENV && window.APP_ENV.ANNOUNCEMENT_UNLOCK_ISO) || '2026-12-29T00:00:00+07:00';
+  normalizeAnnouncementUnlockIso(customIso) {
+    const raw = String(customIso || (window.APP_ENV && window.APP_ENV.ANNOUNCEMENT_UNLOCK_ISO) || '2026-12-29T00:00:00+07:00').trim();
+    const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::(\d{2}))?/.exec(raw);
+    if (m) return `${m[1]}T${m[2]}:${m[3] || '00'}+07:00`;
+    return '2026-12-29T00:00:00+07:00';
+  },
+
+  isAnnouncementDateReached(customIso) {
+    const unlockIso = this.normalizeAnnouncementUnlockIso(customIso);
     return Date.now() >= new Date(unlockIso).getTime();
   },
 

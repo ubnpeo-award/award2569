@@ -350,8 +350,15 @@ window.PublicViews = (() => {
     const visits = appState.bootstrap?.visits || { total: 0, today: 0 };
     const visitTotal = Number(visits.total ?? visits.totalVisits ?? 0);
     const visitToday = Number(visits.today ?? visits.todayVisits ?? 0);
-    const deadlinePassed = U.isApplicationDeadlinePassed() || !settings.applicationOpen;
-    const isResultsReady = settings.announcementPublished && U.isAnnouncementDateReached();
+    const appCloseIso = U.normalizeApplicationCloseIso(settings.applicationCloseIso);
+    const appCloseText = settings.applicationCloseText || U.formatApplicationCloseThai(appCloseIso);
+    const suppIso = U.normalizeSupplementIso(settings.supplementDeadlineIso);
+    const suppText = settings.supplementDeadlineText || U.formatSupplementDeadlineThai(suppIso);
+    const suppPassed = U.isSupplementDeadlinePassed(suppIso);
+    const deadlinePassed = U.isApplicationDeadlinePassed(appCloseIso) || !settings.applicationOpen;
+    const isExtendedOpen = !deadlinePassed && !!settings.applicationExtended;
+    const annDateText = settings.announcementDateText || 'วันอังคารที่ 29 ธันวาคม 2569';
+    const isResultsReady = settings.announcementPublished && U.isAnnouncementDateReached(settings.announcementUnlockIso) && settings.announcementDateUnlocked !== false;
     const earlyAwards = (Array.isArray(settings.earlyConfirmAwards) ? settings.earlyConfirmAwards : ['RT', 'KN', 'PC', 'JR']).filter(x => x !== 'PS');
     const isEarlyConfirmActive = !isResultsReady && settings.earlyConfirmEnabled !== false && earlyAwards.length > 0;
     const pdfAnn = U.getOfficialFormPdf('ANNOUNCEMENT');
@@ -396,12 +403,20 @@ window.PublicViews = (() => {
 
                 <div class="hero-event-strip">
                   <span class="hero-event-item">${U.icon('calendar', 17)}<span>กำหนดมอบรางวัล: <strong><span class="nowrap">วันเสาร์ที่ 16 มกราคม 2570</span> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span> <span class="nowrap">จังหวัดอุบลราชธานี</span></strong></span></span>
-                  <span class="hero-event-item">${U.icon('shield', 17)}<span>${deadlinePassed ? 'ปิดรับการยื่นใบสมัคร (25 ธ.ค. 69) และปิดรับเอกสารเพิ่มเติมแล้ว (27 ธ.ค. 69 เวลา 12.00 น.)' : 'ปิดรับยื่นใบสมัครอัตโนมัติ <strong class="nowrap">25 ธันวาคม 2569 เวลา 23.59 น.</strong> • ไม่ต้องส่งรูปเล่มฉบับจริง'}</span></span>
+                  <span class="hero-event-item">${U.icon('shield', 17)}<span>${
+                    isExtendedOpen
+                      ? `<strong style="color:#FDE047;">ประกาศขยายเวลารับสมัครเพิ่มเติม!</strong> เปิดรับยื่นใบสมัครออนไลน์ถึง <strong class="nowrap">${esc(appCloseText)}</strong> • ไม่ต้องส่งรูปเล่มฉบับจริง`
+                      : (!deadlinePassed
+                          ? `ปิดรับยื่นใบสมัครอัตโนมัติ <strong class="nowrap">${esc(appCloseText)}</strong> • ไม่ต้องส่งรูปเล่มฉบับจริง`
+                          : (suppPassed
+                              ? `ปิดรับการยื่นใบสมัคร (${esc(appCloseText)}) และปิดรับเอกสารเพิ่มเติมแล้ว (${esc(suppText)})`
+                              : `ปิดรับสมัครรายใหม่แล้ว (${esc(appCloseText)}) • <strong style="color:#FDE047;">เปิดรับเอกสารเพิ่มเติมถึง ${esc(suppText)}</strong>`))
+                  }</span></span>
                 </div>
 
                 <div class="hero-actions">
                   <a href="#apply" class="btn btn-gold" data-route="apply">
-                    ${U.icon('filePlus', 18)} ${deadlinePassed ? 'ดูสถานะการรับสมัคร' : 'คัดกรองคุณสมบัติ / ยื่นใบสมัคร'}
+                    ${U.icon('filePlus', 18)} ${deadlinePassed ? 'ดูสถานะการรับสมัคร' : (isExtendedOpen ? 'ยื่นใบสมัคร (รอบขยายเวลา)' : 'คัดกรองคุณสมบัติ / ยื่นใบสมัคร')}
                   </a>
                   ${isEarlyConfirmActive ? `
                     <a href="#confirm" class="btn btn-line-green" data-route="confirm">
@@ -567,12 +582,12 @@ window.PublicViews = (() => {
               <div class="bento-box primary-accent">
                 <span class="b-label">จำนวนผู้ยื่นใบสมัคร / เสนอชื่อทั้งหมด</span>
                 <span class="b-val tabular"><span data-stat-total>${(stats.totalApplications || 0).toLocaleString()}</span> <small style="font-size:0.95rem; font-weight:500;">ราย</small></span>
-                <span class="b-sub">${deadlinePassed ? 'ปิดรับสมัครแล้วเมื่อ <span class="nowrap">25 ธ.ค. 2569</span> เวลา <span class="nowrap">23.59 น.</span>' : 'ไม่จำกัดจำนวนผู้ได้รับรางวัล • <span id="homeDeadlineCountdown" class="tabular">กำลังคำนวณเวลา...</span>'}</span>
+                <span class="b-sub">${deadlinePassed ? `ปิดรับสมัครแล้วเมื่อ <span class="nowrap">${esc(appCloseText)}</span>` : `${isExtendedOpen ? '<strong style="color:var(--purple-900);">ขยายเวลารับสมัคร</strong> • ' : 'ไม่จำกัดจำนวนผู้ได้รับรางวัล • '}<span id="homeDeadlineCountdown" class="tabular">กำลังคำนวณเวลา...</span>`}</span>
               </div>
               <div class="bento-box">
                 <span class="b-label">สถานะการประกาศผลรางวัล</span>
-                <span class="b-val" style="font-size:1.3rem;">${isResultsReady ? 'เปิดประกาศผลรางวัลแล้ว' : 'ล็อกไว้จนถึง <span class="nowrap">29 ธ.ค. 2569</span>'}</span>
-                <span class="b-sub">${isResultsReady ? 'ตรวจสอบรายชื่อได้ที่เมนูประกาศผล' : 'กำหนดประกาศรายชื่อภายใน <span class="nowrap">วันอังคารที่ 29 ธันวาคม 2569</span>'}</span>
+                <span class="b-val" style="font-size:1.3rem;">${isResultsReady ? 'เปิดประกาศผลรางวัลแล้ว' : `กำหนดประกาศผล <span class="nowrap">${esc(annDateText.replace(/^วัน[^\s]+ที่\s*/, ''))}</span>`}</span>
+                <span class="b-sub">${isResultsReady ? 'ตรวจสอบรายชื่อได้ที่เมนูประกาศผล' : `กำหนดประกาศรายชื่อภายใน <span class="nowrap">${esc(annDateText)}</span>`}</span>
               </div>
               <div class="bento-box">
                 <span class="b-label">ความพึงพอใจ &amp; สถิติผู้เข้าชมเว็บไซต์</span>
@@ -715,7 +730,7 @@ window.PublicViews = (() => {
               <div class="notice info" style="margin-bottom:0;">
                 ${U.icon('checkCircle', 18)}
                 <div>
-                  <strong>กำหนดการสำคัญ:</strong> ปิดรับใบสมัครอัตโนมัติ <span class="nowrap">25 ธันวาคม 2569</span> เวลา <span class="nowrap">23.59 น.</span> • ประกาศผลภายใน <span class="nowrap">29 ธันวาคม 2569</span> (การตัดสินของคณะกรรมการถือเป็นที่สุด)
+                  <strong>กำหนดการสำคัญ:</strong> ปิดรับใบสมัครอัตโนมัติ <span class="nowrap">${esc(appCloseText)}</span> • ประกาศผลภายใน <span class="nowrap">${esc(annDateText)}</span> (การตัดสินของคณะกรรมการถือเป็นที่สุด)
                 </div>
               </div>
             </div>
@@ -725,7 +740,7 @@ window.PublicViews = (() => {
     `;
 
     if (!deadlinePassed) {
-      startCountdownLoop(window.APP_ENV.APPLICATION_CLOSE_ISO, 'homeDeadlineCountdown', 'inline');
+      startCountdownLoop(appCloseIso, 'homeDeadlineCountdown', 'inline');
     }
 
     root.querySelectorAll('[data-apply-award]').forEach(btn => {
@@ -797,7 +812,9 @@ window.PublicViews = (() => {
 
     const settings = appState.bootstrap?.settings || { applicationOpen: true };
     const award = D.getAwardByCode(applyState.selectedAward);
-    const deadlinePassed = U.isApplicationDeadlinePassed() || settings.deadlinePassed;
+    const appCloseIsoApply = U.normalizeApplicationCloseIso(settings.applicationCloseIso);
+    const appCloseTextApply = settings.applicationCloseText || U.formatApplicationCloseThai(appCloseIsoApply);
+    const deadlinePassed = U.isApplicationDeadlinePassed(appCloseIsoApply) || settings.deadlinePassed;
 
     if (deadlinePassed || !settings.applicationOpen) {
       const suppTextApply = settings.supplementDeadlineText || U.formatSupplementDeadlineThai(settings.supplementDeadlineIso);
@@ -810,14 +827,14 @@ window.PublicViews = (() => {
             <h2 style="margin:0 0 8px; color:var(--purple-950);">ปิดรับการยื่นใบสมัคร / เสนอชื่อรายใหม่แล้ว</h2>
             <p style="color:var(--ink-secondary); margin:0 0 18px; line-height:1.7;">
               ${deadlinePassed
-                ? 'ระบบได้ปิดรับการยื่นใบสมัครรายใหม่โดยอัตโนมัติตามประกาศสำนักงานฯ <strong>เวลา 23.59 น. ของวันศุกร์ที่ 25 ธันวาคม 2569</strong>'
+                ? `ระบบได้ปิดรับการยื่นใบสมัครรายใหม่โดยอัตโนมัติตามกำหนด <strong>${esc(appCloseTextApply)}</strong>`
                 : 'ขณะนี้ระบบปิดรับการยื่นใบสมัคร/เสนอชื่อชั่วคราวตามการตั้งค่าของสำนักงานฯ'}
             </p>
             ${suppStillOpen ? `
               <div class="notice gold" style="text-align:left; margin-bottom:20px;">
                 ${U.icon('upload', 18)}
                 <div>
-                  <strong>สำหรับผู้ที่ยื่นใบสมัครและได้รับรหัส (UBN69-...) ก่อน 25 ธ.ค. 2569 เวลา 23.59 น. แล้ว:</strong><br>
+                  <strong>สำหรับผู้ที่ยื่นใบสมัครและได้รับรหัส (UBN69-...) แล้ว:</strong><br>
                   หากได้รับแจ้งสถานะ <strong>“ขอเอกสารเพิ่มเติม”</strong> หรือ <strong>“กำลังอัปโหลดเอกสาร”</strong> ท่านยังไม่เสียสิทธิ์ สามารถเข้าหน้า <strong>ตรวจสถานะ</strong> เพื่ออัปโหลดเอกสารเพิ่มเติมได้จนถึง <strong>${esc(suppTextApply)}</strong>
                 </div>
               </div>
@@ -1048,7 +1065,7 @@ window.PublicViews = (() => {
     `;
 
     bindPreScreenEvents(root, award, appState);
-    startCountdownLoop(window.APP_ENV.APPLICATION_CLOSE_ISO, 'applyDeadlineInline', 'inline');
+    startCountdownLoop(U.normalizeApplicationCloseIso(appState.bootstrap?.settings?.applicationCloseIso), 'applyDeadlineInline', 'inline');
   }
 
   function bindPreScreenEvents(root, award, appState) {
@@ -2767,7 +2784,7 @@ window.PublicViews = (() => {
       return;
     }
 
-    const dateUnlocked = U.isAnnouncementDateReached() && res.announcementDateUnlocked !== false;
+    const dateUnlocked = U.isAnnouncementDateReached(appState.bootstrap?.settings?.announcementUnlockIso) && res.announcementDateUnlocked !== false;
     if (!dateUnlocked || !res.announcementPublished) {
       body.innerHTML = `
         <div class="panel" style="max-width:760px; margin:0 auto; text-align:center; padding:42px 28px;">
@@ -2914,7 +2931,7 @@ window.PublicViews = (() => {
   function renderConfirm(root, appState, params = {}) {
     clearCountdown();
     const settings = appState.bootstrap?.settings || {};
-    const dateUnlocked = U.isAnnouncementDateReached() && settings.announcementDateUnlocked !== false;
+    const dateUnlocked = U.isAnnouncementDateReached(settings.announcementUnlockIso) && settings.announcementDateUnlocked !== false;
     const isGlobalConfirmReady = dateUnlocked && !!settings.announcementPublished && !!settings.confirmationOpen;
     const earlyAwards = (Array.isArray(settings.earlyConfirmAwards) ? settings.earlyConfirmAwards : ['RT', 'KN', 'PC', 'JR']).filter(x => x !== 'PS');
     const isEarlyOpen = !isGlobalConfirmReady && settings.earlyConfirmEnabled !== false && earlyAwards.length > 0;

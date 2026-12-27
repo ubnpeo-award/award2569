@@ -472,6 +472,7 @@ window.ExcelHelper = (() => {
   }
 
   return {
+    ensureXlsxLoaded,
     downloadPendingTemplate,
     parseUploadedScoreFile,
     exportConfirmationsExcel

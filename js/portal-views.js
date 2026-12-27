@@ -347,6 +347,7 @@ window.PortalViews = (() => {
         { id: 'committee', label: 'ประเมินคะแนน (กรรมการ)', icon: 'checkCircle' },
         { id: 'confirmations', label: 'ยอดตอบรับรับรางวัล', icon: 'calendar' },
         { id: 'confirmAudit', label: 'ตรวจตอบรับ vs ผลประเมิน', icon: 'shield' },
+        { id: 'meetingDeck', label: 'สไลด์ประชุม 28 ธ.ค.', icon: 'fileText' },
         { id: 'pastps', label: 'ทำเนียบเพชรเสมา 2568 (48)', icon: 'shield' },
         { id: 'users', label: 'จัดการผู้ใช้งาน', icon: 'users' },
         { id: 'settings', label: 'ตั้งค่าระบบ & แจ้งเตือน', icon: 'settings' },
@@ -357,15 +358,13 @@ window.PortalViews = (() => {
       return [
         { id: 'analytics', label: 'สรุปสถิติผู้สมัคร', icon: 'barChart' },
         { id: 'staff', label: 'ตรวจคุณสมบัติและเอกสาร', icon: 'clipboard' },
-        { id: 'committee', label: 'ประเมินคะแนน (กรรมการ)', icon: 'checkCircle' },
-        { id: 'confirmations', label: 'ติดตามยอดตอบรับรางวัล', icon: 'calendar' }
+        { id: 'committee', label: 'ประเมินคะแนน (กรรมการ)', icon: 'checkCircle' }
       ];
     }
     if (role === 'staff') {
       return [
         { id: 'analytics', label: 'สรุปสถิติผู้สมัคร', icon: 'barChart' },
-        { id: 'staff', label: 'ตรวจคุณสมบัติและเอกสาร', icon: 'clipboard' },
-        { id: 'confirmations', label: 'ติดตามยอดตอบรับรางวัล', icon: 'calendar' }
+        { id: 'staff', label: 'ตรวจคุณสมบัติและเอกสาร', icon: 'clipboard' }
       ];
     }
     return [
@@ -426,7 +425,7 @@ window.PortalViews = (() => {
             <div class="summary-cell">
               <span class="s-label">สถานะรอบประเมิน</span>
               <span class="s-val" style="font-size:1.05rem; padding-top:4px;">${settings.evaluationLocked === 'TRUE' ? 'ล็อกคะแนนแล้ว' : 'เปิดให้คะแนน'}</span>
-              <span class="s-sub">ตอบรับแล้ว ${(confirmations || []).length} คน${totalVisits > 0 ? ` • เข้าชมเว็บ <span class="tabular" data-stat-visits>${totalVisits.toLocaleString()}</span> (วันนี้ <span class="tabular" data-stat-visits-today>${todayVisits.toLocaleString()}</span>)` : ''}</span>
+              <span class="s-sub">${user.role === 'admin' ? `ตอบรับแล้ว ${(confirmations || []).length} คน${totalVisits > 0 ? ' • ' : ''}` : ''}${totalVisits > 0 ? `เข้าชมเว็บ <span class="tabular" data-stat-visits>${totalVisits.toLocaleString()}</span> (วันนี้ <span class="tabular" data-stat-visits-today>${todayVisits.toLocaleString()}</span>)` : (user.role !== 'admin' ? 'ระบบคัดเลือกรางวัล 2569' : '')}</span>
             </div>
           </div>
 
@@ -465,10 +464,38 @@ window.PortalViews = (() => {
     else if (portalState.activeTab === 'analytics') window.ExecutiveModules.renderApplicantAnalyticsTab(host, portalState.data);
     else if (portalState.activeTab === 'staff') renderStaffReviewTab(host, root);
     else if (portalState.activeTab === 'committee') renderCommitteeTab(host, root);
-    else if (portalState.activeTab === 'confirmations') renderConfirmationsTab(host);
+    else if (portalState.activeTab === 'confirmations') {
+      if (user.role === 'admin') {
+        renderConfirmationsTab(host);
+      } else {
+        host.innerHTML = `<div class="notice err">${U.icon('lock', 18)}<div>สงวนสิทธิ์เฉพาะผู้ดูแลระบบ (Admin) เท่านั้น</div></div>`;
+      }
+    }
     else if (portalState.activeTab === 'confirmAudit') {
       if (user.role === 'admin') {
         window.ExecutiveModules.renderAdminConfirmAuditTab(host, portalState.data, (appObj) => openScoreDetailCardModal(appObj, root, true));
+      } else {
+        host.innerHTML = `<div class="notice err">${U.icon('lock', 18)}<div>สงวนสิทธิ์เฉพาะผู้ดูแลระบบ (Admin) เท่านั้น</div></div>`;
+      }
+    }
+    else if (portalState.activeTab === 'meetingDeck') {
+      if (user.role === 'admin' && window.MeetingDeck) {
+        window.MeetingDeck.renderAdminMeetingDeckTab(
+          host,
+          portalState.data,
+          (appObj) => openScoreDetailCardModal(appObj, root, true),
+          async () => {
+            const fresh = await window.ApiClient.call('getPortalData', {});
+            if (fresh && fresh.ok) {
+              portalState.data = fresh;
+              try {
+                localStorage.setItem('ubn_award2569_portal_cache_v1', JSON.stringify({ ts: Date.now(), username: fresh.user?.username, data: fresh }));
+              } catch (e) {}
+              return fresh;
+            }
+            return null;
+          }
+        );
       } else {
         host.innerHTML = `<div class="notice err">${U.icon('lock', 18)}<div>สงวนสิทธิ์เฉพาะผู้ดูแลระบบ (Admin) เท่านั้น</div></div>`;
       }
@@ -780,29 +807,43 @@ window.PortalViews = (() => {
 
       if (portalState.overviewViewMode === 'cards') {
         area.innerHTML = `
-          <div class="detail-card-grid">
+          <div class="sdc-grid-toolbar">
+            <span class="sdc-grid-count tabular">แสดง ${pg.slice.length.toLocaleString()} ราย จากทั้งหมด ${filtered.length.toLocaleString()} ราย</span>
+            <button type="button" class="btn btn-secondary btn-sm sdc-toggle-all-btn" id="btnToggleAllScoreDetails" aria-expanded="false">
+              <span class="lbl-expand">ขยายรายละเอียดคะแนนทั้งหมด</span>
+              <span class="lbl-collapse">ยุบรายละเอียดคะแนนทั้งหมด</span>
+            </button>
+          </div>
+          <div class="detail-card-grid" id="ovScoreCardsGrid">
             ${pg.slice.map(a => {
               const meta = D.STATUS_META[a.status] || { cls: 'badge-muted', label: a.status };
               const pub = String(a.published).toUpperCase() === 'TRUE';
               const evs = a.evaluations || [];
+              const passEvs = evs.filter(e => e.decision === 'ผ่านเกณฑ์').length;
+              const failEvs = evs.length - passEvs;
+              const posSchool = [a.position, a.schoolOrOrg].filter(Boolean).join(' • ');
+              const agencyTenure = `${a.agency || '-'} • อายุงาน ${a.serviceText || '-'}`;
+              const reviewerText = a.staffReviewer || 'ยังไม่ได้ตรวจสอบ';
               return `
                 <article class="score-detail-card">
                   <div class="sdc-top">
                     <img src="${esc(getPhotoSrc(a))}" alt="รูปผู้สมัคร ${esc(a.fullName)}" class="sdc-avatar" onerror="this.src='${U.avatarPlaceholder(a.fullName)}'">
-                    <div style="flex:1; min-width:0;">
-                      <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:4px;">
+                    <div class="sdc-info">
+                      <div class="sdc-badges">
                         <span class="code-chip">${esc(a.appCode)}</span>
                         <span class="badge ${meta.cls}">${esc(meta.label)}</span>
                         ${nomineeStatusBadge(a)}
-                        ${String(a.psFallbackEligible).toUpperCase() === 'TRUE' ? '<span class="badge badge-amber">สิทธิ์โอนรับรางวัลอุบลคุรุคุณากรราชธานี (≥85%)</span>' : ''}
-                        ${a.originalAwardCode === 'PS' ? '<span class="badge badge-indigo">โอนสิทธิ์จากรางวัลอุบลคุรุคุณากรเพชรเสมา</span>' : ''}
+                        ${String(a.psFallbackEligible).toUpperCase() === 'TRUE' ? '<span class="badge badge-amber" title="สิทธิ์โอนรับรางวัลอุบลคุรุคุณากรราชธานี (≥85%)">สิทธิ์โอนราชธานี (≥85%)</span>' : ''}
+                        ${a.originalAwardCode === 'PS' ? '<span class="badge badge-indigo">โอนสิทธิ์จากเพชรเสมา</span>' : ''}
                         ${pub ? '<span class="badge badge-gold">ขึ้นประกาศแล้ว</span>' : ''}
                       </div>
-                      <h3 style="margin:2px 0; font-size:1.05rem; color:var(--purple-950);">${esc(a.fullName)}</h3>
-                      <div style="font-size:0.84rem; font-weight:600; color:var(--purple-800);">${esc(a.awardName)}</div>
-                      <div style="font-size:0.81rem; color:var(--ink-muted);">${esc(a.position)} • ${esc(a.schoolOrOrg)}</div>
-                      <div style="font-size:0.79rem; color:var(--ink-muted);">${esc(a.agency)} • อายุงาน ${esc(a.serviceText || '-')}</div>
-                      <div style="font-size:0.79rem; color:var(--purple-900); margin-top:3px;">
+                      <h3 class="sdc-name" title="${esc(a.fullName)}">${esc(a.fullName)}</h3>
+                      <div class="sdc-award" title="${esc(a.awardName)}">${esc(a.awardName)}</div>
+                      <div class="sdc-meta" title="${esc(posSchool)} | ${esc(agencyTenure)}">
+                        <div>${esc(posSchool)}</div>
+                        <div>${esc(agencyTenure)}</div>
+                      </div>
+                      <div class="sdc-reviewer" title="ผู้ตรวจเอกสาร: ${esc(reviewerText)}">
                         <strong>ผู้ตรวจเอกสาร:</strong> ${a.staffReviewer ? esc(a.staffReviewer) : '<span style="color:var(--ink-muted); font-weight:400;">ยังไม่ได้ตรวจสอบ</span>'}
                       </div>
                     </div>
@@ -812,24 +853,36 @@ window.PortalViews = (() => {
                     </div>
                   </div>
 
-                  <div class="judge-score-list">
-                    <div style="font-size:0.8rem; font-weight:700; color:var(--purple-900);">รายชื่อกรรมการผู้ให้คะแนน (${evs.length} ท่าน):</div>
-                    ${evs.length ? evs.map(ev => `
-                      <div class="judge-score-row">
-                        <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:5px;">
-                          <strong>${esc(ev.committeeName)}</strong>
-                          <span>
-                            <strong class="tabular">${ev.evalMode === 'passfail' ? 'ผ่าน/ไม่ผ่าน' : `${ev.totalScore}/${ev.maxScore}`}</strong>
-                            <span class="badge ${ev.decision === 'ผ่านเกณฑ์' ? 'badge-green' : 'badge-red'}" style="margin-left:4px;">${esc(ev.decision)}</span>
-                            ${Number(ev.revisionCount || 0) > 0 ? `<span class="badge badge-amber" style="margin-left:4px;">แก้ไข ${ev.revisionCount} ครั้ง</span>` : ''}
-                          </span>
+                  <details class="sdc-scores-details">
+                    <summary class="sdc-scores-summary">
+                      <span class="sdc-sum-text">
+                        <span class="lbl-open">ดูรายละเอียดคะแนน (${evs.length} ท่าน)</span>
+                        <span class="lbl-close">ซ่อนรายละเอียดคะแนน (${evs.length} ท่าน)</span>
+                      </span>
+                      <span class="sdc-sum-pills tabular">
+                        ${evs.length
+                          ? `${passEvs ? `<span class="badge badge-green">ผ่าน ${passEvs}</span>` : ''}${failEvs ? `<span class="badge badge-red">ไม่ผ่าน ${failEvs}</span>` : ''}`
+                          : '<span class="badge badge-muted">รอประเมิน</span>'}
+                      </span>
+                    </summary>
+                    <div class="judge-score-list">
+                      ${evs.length ? evs.map(ev => `
+                        <div class="judge-score-row">
+                          <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-bottom:5px;">
+                            <strong>${esc(ev.committeeName)}</strong>
+                            <span>
+                              <strong class="tabular">${ev.evalMode === 'passfail' ? 'ผ่าน/ไม่ผ่าน' : `${ev.totalScore}/${ev.maxScore}`}</strong>
+                              <span class="badge ${ev.decision === 'ผ่านเกณฑ์' ? 'badge-green' : 'badge-red'}" style="margin-left:4px;">${esc(ev.decision)}</span>
+                              ${Number(ev.revisionCount || 0) > 0 ? `<span class="badge badge-amber" style="margin-left:4px;">แก้ไข ${ev.revisionCount} ครั้ง</span>` : ''}
+                            </span>
+                          </div>
+                          ${window.ExecutiveModules ? window.ExecutiveModules.renderDomainLinesCompactHtml(ev, a.awardCode) : (formatDomainSummary(ev) ? `<div class="tabular" style="font-size:0.78rem; color:var(--ink-muted); margin-top:2px;">${esc(formatDomainSummary(ev))}</div>` : '')}
                         </div>
-                        ${window.ExecutiveModules ? window.ExecutiveModules.renderDomainLinesCompactHtml(ev, a.awardCode) : (formatDomainSummary(ev) ? `<div class="tabular" style="font-size:0.78rem; color:var(--ink-muted); margin-top:2px;">${esc(formatDomainSummary(ev))}</div>` : '')}
-                      </div>
-                    `).join('') : '<div style="font-size:0.83rem; color:var(--ink-muted);">ยังไม่มีกรรมการบันทึกคะแนน</div>'}
-                  </div>
+                      `).join('') : '<div style="font-size:0.83rem; color:var(--ink-muted);">ยังไม่มีกรรมการบันทึกคะแนน</div>'}
+                    </div>
+                  </details>
 
-                  <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-top:auto; padding-top:8px; border-top:1px solid var(--border-hairline);">
+                  <div class="sdc-card-actions">
                     <div style="display:flex; gap:6px; flex-wrap:wrap;">
                       <button type="button" class="btn btn-primary btn-sm" data-open-card="${a.appCode}">${U.icon('eye', 14)} การ์ดดีเทล</button>
                       <button type="button" class="btn btn-secondary btn-sm" data-edit-app="${a.appCode}">${U.icon('edit', 14)} แก้ไขข้อมูล</button>
@@ -848,6 +901,27 @@ window.PortalViews = (() => {
           </div>
           ${renderPaginationBar(pg, 'overview')}
         `;
+
+        // ปุ่มขยายทั้งหมด / ยุบทั้งหมด (ซิงค์สถานะ aria-expanded ตาม Modern Web Guidance)
+        const cardsGrid = area.querySelector('#ovScoreCardsGrid');
+        const toggleAllBtn = area.querySelector('#btnToggleAllScoreDetails');
+        if (cardsGrid && toggleAllBtn) {
+          const syncToggleAllState = () => {
+            const items = Array.from(cardsGrid.querySelectorAll('details.sdc-scores-details'));
+            const allOpen = items.length > 0 && items.every(d => d.open);
+            toggleAllBtn.setAttribute('aria-expanded', String(allOpen));
+          };
+          toggleAllBtn.addEventListener('click', () => {
+            const shouldOpen = toggleAllBtn.getAttribute('aria-expanded') !== 'true';
+            cardsGrid.querySelectorAll('details.sdc-scores-details').forEach(d => { d.open = shouldOpen; });
+            syncToggleAllState();
+          });
+          cardsGrid.addEventListener('toggle', (ev) => {
+            if (ev.target && ev.target.matches('details.sdc-scores-details')) {
+              syncToggleAllState();
+            }
+          }, { capture: true });
+        }
       } else {
         area.innerHTML = `
           <div class="table-wrap">
@@ -4014,6 +4088,10 @@ window.PortalViews = (() => {
   }
 
   function renderConfirmationsTab(host) {
+    if (portalState.data?.user?.role !== 'admin') {
+      host.innerHTML = `<div class="notice err">${U.icon('lock', 18)}<div>สงวนสิทธิ์เฉพาะผู้ดูแลระบบ (Admin) เท่านั้น</div></div>`;
+      return;
+    }
     const { confirmations, settings, applications } = portalState.data;
     const list = confirmations || [];
     const pg = paginate(list, portalState.pages.conf, 50);
@@ -4566,7 +4644,7 @@ window.PortalViews = (() => {
 
         <form id="settingsForm">
           <div class="setting-row">
-            <div><strong>1. เปิดรับการยื่นใบสมัคร / เสนอชื่อออนไลน์</strong><div style="font-size:0.84rem; color:var(--ink-muted);">ระบบปิดรับสมัครอัตโนมัติเวลา <strong>23.59 น. ของวันศุกร์ที่ 25 ธันวาคม 2569</strong> (หรือแอดมินสั่งปิดก่อนกำหนดได้ที่สวิตช์นี้)</div></div>
+            <div><strong>1. เปิดรับการยื่นใบสมัคร / เสนอชื่อออนไลน์</strong><div style="font-size:0.84rem; color:var(--ink-muted);">เปิด/ปิดการรับสมัครรายใหม่ทันที (ทำงานร่วมกับ <strong>วัน–เวลาปิดรับสมัครรายใหม่</strong> ด้านล่าง — หากมีมติขยายเวลา ให้เปิดสวิตช์นี้และขยับวันปิดรับด้านล่าง แบนเนอร์และปุ่มสมัครทั้งเว็บจะเปิดอัตโนมัติ)</div></div>
             <label class="switch"><input type="checkbox" id="setAppOpen" ${s.applicationOpen === 'TRUE' ? 'checked' : ''}><span class="slider"></span></label>
           </div>
 
@@ -4618,11 +4696,33 @@ window.PortalViews = (() => {
               <label for="setShipFee">ค่าจัดส่งไปรษณีย์ เฉพาะรางวัลอุบลคุรุคุณากรราชธานีและรางวัลอุบลเสมาคุณูปการ (บาท)</label>
               <input type="number" id="setShipFee" min="0" value="${esc(getEffectiveFee(s.shippingFeeAmount, 100))}">
             </div>
-            <div class="field full">
-              <label for="setSupplementDeadline">กำหนดวัน–เวลาปิดรับ “เอกสารเพิ่มเติม” (ผ่อนผันเฉพาะผู้ที่ยื่นใบสมัครและได้รับรหัสก่อน 25 ธ.ค. 2569 เวลา 23.59 น. แล้วเท่านั้น)</label>
-              <input type="datetime-local" id="setSupplementDeadline" value="${esc(U.normalizeSupplementIso(s.supplementDeadlineIso).slice(0, 16))}" style="max-width:320px;">
-              <div style="font-size:0.81rem; color:var(--ink-muted); margin-top:4px;">
-                * ใบสมัครรายใหม่ยังคงปิดอัตโนมัติตรงเวลา <strong>25 ธันวาคม 2569 เวลา 23.59 น.</strong> ตามประกาศฯ • ค่าเริ่มต้นส่งเอกสารเพิ่มเติม: <strong>26 ธันวาคม 2569 เวลา 16.30 น.</strong> (ไม่ให้ผู้ยื่นวันสุดท้ายเสียสิทธิ์ และยังทันกรรมการตรวจก่อนประกาศผล 29 ธ.ค. 2569)
+            <div class="field full" style="background:var(--gold-50); border:1px solid var(--gold-400); border-radius:var(--radius-md); padding:16px 18px;">
+              <strong style="color:var(--purple-950); display:block; margin-bottom:10px;">กำหนดวัน–เวลาเปิด/ปิดระบบ (รองรับมติขยายเวลาทันทีโดยไม่ต้องแก้โค้ด — แบนเนอร์และปุ่มหน้าเว็บเปลี่ยนอัตโนมัติ)</strong>
+              <div class="form-grid">
+                <div class="field">
+                  <label for="setAppCloseIso">วัน–เวลาปิดรับสมัครรายใหม่ (ใช้คู่กับสวิตช์ข้อ 1)</label>
+                  <input type="datetime-local" id="setAppCloseIso" value="${esc(U.normalizeApplicationCloseIso(s.applicationCloseIso).slice(0, 16))}">
+                  <div style="font-size:0.79rem; color:var(--ink-muted); margin-top:3px;">ค่าเดิมตามประกาศ: 25 ธ.ค. 2569 เวลา 23.59 น.</div>
+                </div>
+                <div class="field">
+                  <label for="setSupplementDeadline">วัน–เวลาปิดรับ “เอกสารเพิ่มเติม” (ผู้ที่มีรหัสใบสมัครแล้ว)</label>
+                  <input type="datetime-local" id="setSupplementDeadline" value="${esc(U.normalizeSupplementIso(s.supplementDeadlineIso).slice(0, 16))}">
+                  <div style="font-size:0.79rem; color:var(--ink-muted); margin-top:3px;">ขยับได้ทันทีเพื่อให้ผู้สมัครสถานะ “ขอเอกสารเพิ่มเติม” แนบไฟล์ผ่านหน้าเว็บ</div>
+                </div>
+                <div class="field">
+                  <label for="setServiceCutoffDate">วันตัดยอดนับอายุราชการ / อายุงาน</label>
+                  <input type="date" id="setServiceCutoffDate" value="${esc(String(s.applicationDeadline || '2026-12-25').slice(0, 10))}">
+                  <div style="font-size:0.79rem; color:var(--ink-muted); margin-top:3px;">ปกติยึด 25 ธ.ค. 2569 (ปรับได้หากที่ประชุมมีมติขยับตามวันปิดรับใหม่)</div>
+                </div>
+                <div class="field">
+                  <label for="setAnnUnlockIso">วัน–เวลาปลดล็อกหน้าประกาศผลรางวัล</label>
+                  <input type="datetime-local" id="setAnnUnlockIso" value="${esc(U.normalizeAnnouncementUnlockIso(s.announcementUnlockIso).slice(0, 16))}">
+                  <div style="font-size:0.79rem; color:var(--ink-muted); margin-top:3px;">ค่าเดิม: 29 ธ.ค. 2569 เวลา 00.00 น.</div>
+                </div>
+                <div class="field full">
+                  <label for="setAnnDateText">ข้อความกำหนดวันประกาศผล (แสดงบนหน้าแรก / ป็อปอัพ / หน้าประกาศผล)</label>
+                  <input type="text" id="setAnnDateText" value="${esc(s.announcementDateText || 'วันอังคารที่ 29 ธันวาคม 2569')}" placeholder="เช่น วันอังคารที่ 29 ธันวาคม 2569">
+                </div>
               </div>
             </div>
             <div class="field full">
@@ -4921,6 +5021,10 @@ window.PortalViews = (() => {
           brevoApiKey: host.querySelector('#setBrevoApiKey').value.trim(),
           brevoSenderEmail: host.querySelector('#setBrevoSenderEmail').value.trim(),
           brevoSenderName: host.querySelector('#setBrevoSenderName').value.trim(),
+          applicationCloseIso: (host.querySelector('#setAppCloseIso')?.value || '2026-12-25T23:59') + ':59+07:00',
+          applicationDeadline: host.querySelector('#setServiceCutoffDate')?.value || '2026-12-25',
+          announcementUnlockIso: (host.querySelector('#setAnnUnlockIso')?.value || '2026-12-29T00:00') + ':00+07:00',
+          announcementDateText: host.querySelector('#setAnnDateText')?.value.trim() || 'วันอังคารที่ 29 ธันวาคม 2569',
           supplementDeadlineIso: (host.querySelector('#setSupplementDeadline')?.value || '2026-12-26T16:30') + ':00+07:00',
           emailRelayUrl1: host.querySelector('#setEmailRelay1')?.value.trim() || '',
           emailRelayUrl2: host.querySelector('#setEmailRelay2')?.value.trim() || '',

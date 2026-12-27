@@ -468,8 +468,10 @@
               <option value="passed" ${currentAnalyticsScope === 'passed' ? 'selected' : ''}>เฉพาะผู้ผ่านการคัดเลือก</option>
             </select>
             <button type="button" class="btn btn-gold btn-sm" id="btnExportAnalyticsPng">${U.icon('image', 15)} บันทึกเป็นรูปภาพ (PNG)</button>
-            <button type="button" class="btn btn-primary btn-sm" id="btnPrintAnalyticsPdf">${U.icon('printer', 15)} พิมพ์รายงาน / PDF (A4)</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btnExportAnalyticsCsv">${U.icon('download', 15)} Export CSV สังกัด</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btnPrintAnalyticsPdf">${U.icon('printer', 15)} พิมพ์สรุปรวม (PDF)</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnPrintAllAgenciesPdf">${U.icon('fileText', 15)} พิมพ์เจาะลึกครบทุกสังกัด (PDF)</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnExportAllAgenciesXlsx">${U.icon('download', 15)} Excel รายสังกัดละเอียด (.xlsx)</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnExportAnalyticsCsv">${U.icon('download', 15)} CSV สังกัด</button>
           </div>
         </div>
 
@@ -683,14 +685,20 @@
           </article>
         </div>
 
-        <!-- Bento Row 4: 16 สังกัดหน่วยงานทางการศึกษา (กราฟแท่งจัดอันดับ + ตารางเมทริกซ์ 16 สังกัด × 5 รางวัล) -->
+        <!-- Bento Row 4: 16 สังกัดหน่วยงานทางการศึกษา (คลิกชื่อสังกัดเพื่อเจาะลึก 5 รางวัล × 4 ประเภท × 10 กลุ่มสาระฯ) -->
         <article class="bento-card bento-agencies-card">
           <div class="bento-card-header" style="margin-bottom:14px;">
             <div>
               <h3>จำนวนผู้สมัครแยกตาม 16 หน่วยงานทางการศึกษาในจังหวัดอุบลราชธานี</h3>
-              <span class="bento-card-note">อ้างอิงบัญชีหน่วยงานแนบท้ายประกาศ 1 ข้อ 2 • สลับดูระหว่างกราฟแท่งจัดอันดับและตารางเมทริกซ์ 5 รางวัลได้</span>
+              <span class="bento-card-note">คลิกที่ชื่อสังกัดใดก็ได้เพื่อดูรายละเอียดเจาะลึก (5 ประเภทรางวัล × 4 ประเภทบุคลากร × 10 กลุ่มสาระการเรียนรู้)</span>
             </div>
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;">
+              <select id="anAgencyQuickPick" class="bento-scope-select" style="min-width:220px;" aria-label="เลือกสังกัดเพื่อเจาะลึกสถิติ">
+                <option value="">เลือกสังกัดเพื่อเจาะลึกรายละเอียด...</option>
+                ${an.byAgencyRanked.filter(a => a.total > 0).map(ag => `
+                  <option value="${esc(ag.agency)}">${esc(ag.shortLabel)} (${ag.total.toLocaleString()} ราย)</option>
+                `).join('')}
+              </select>
               <button type="button" class="btn btn-sm ${currentAgencyView === 'bars' ? 'btn-primary' : 'btn-secondary'}" data-ag-view="bars">${U.icon('barChart', 14)} กราฟแท่งจัดอันดับ</button>
               <button type="button" class="btn btn-sm ${currentAgencyView === 'matrix' ? 'btn-primary' : 'btn-secondary'}" data-ag-view="matrix">${U.icon('table', 14)} ตารางเมทริกซ์ 16 สังกัด × 5 รางวัล</button>
             </div>
@@ -700,15 +708,17 @@
             <div class="bento-agency-bars">
               ${an.byAgencyRanked.map((ag, idx) => {
                 const w = Math.max(ag.total > 0 ? 3 : 0, Math.round((ag.total / maxAgency) * 100));
+                const clickable = ag.total > 0;
                 return `
-                  <div class="bento-ag-row">
+                  <button type="button" class="bento-ag-row ${clickable ? 'is-clickable' : ''}" ${clickable ? `data-ag-drill="${esc(ag.agency)}"` : 'disabled'} title="${clickable ? `คลิกเจาะลึกสถิติ ${esc(ag.agency)}` : esc(ag.agency)}">
                     <div class="bento-ag-rank tabular">${idx + 1}</div>
-                    <div class="bento-ag-name" title="${esc(ag.agency)}">${esc(ag.shortLabel)}</div>
+                    <div class="bento-ag-name">${esc(ag.shortLabel)}</div>
                     <div class="bento-ag-track">
                       <div class="bento-ag-bar ${idx < 3 ? 'top3' : ''}" style="width:${w}%;"></div>
                     </div>
                     <div class="bento-ag-count tabular"><strong>${ag.total.toLocaleString()}</strong> <small>(${pct(ag.total, an.total)}%)</small></div>
-                  </div>
+                    <span class="bento-ag-drill-tag">${clickable ? 'เจาะลึก →' : '-'}</span>
+                  </button>
                 `;
               }).join('')}
             </div>
@@ -718,7 +728,7 @@
                 <thead>
                   <tr>
                     <th style="width:48px; text-align:center;">ที่</th>
-                    <th>สังกัดหน่วยงานทางการศึกษา (16 หน่วยงานตามประกาศฯ)</th>
+                    <th>สังกัดหน่วยงานทางการศึกษา (คลิกชื่อสังกัดเพื่อเจาะลึก)</th>
                     <th class="num">อุบลคุรุคุณากร<br>เพชรเสมา</th>
                     <th class="num">อุบลคุรุคุณากร<br>ราชธานี</th>
                     <th class="num">อุบลเสมา<br>คุณูปการ</th>
@@ -726,11 +736,12 @@
                     <th class="num">อุบลเสมา<br>จริยากร</th>
                     <th class="num">รวมทั้งสิ้น</th>
                     <th class="num">ร้อยละ</th>
+                    <th style="width:92px; text-align:center;">รายละเอียด</th>
                   </tr>
                 </thead>
                 <tbody>
                   ${an.byAgencyOfficial.map((ag, idx) => `
-                    <tr>
+                    <tr class="${ag.total > 0 ? 'bento-ag-tr-clickable' : ''}" ${ag.total > 0 ? `data-ag-drill="${esc(ag.agency)}"` : ''}>
                       <td class="num tabular">${idx + 1}</td>
                       <th>${esc(ag.agency)}</th>
                       <td class="num tabular">${ag.PS ? ag.PS.toLocaleString() : '<span style="color:#CBD5E1;">0</span>'}</td>
@@ -740,6 +751,7 @@
                       <td class="num tabular">${ag.JR ? ag.JR.toLocaleString() : '<span style="color:#CBD5E1;">0</span>'}</td>
                       <td class="num tabular"><strong>${ag.total.toLocaleString()}</strong></td>
                       <td class="num tabular">${pct(ag.total, an.total)}%</td>
+                      <td style="text-align:center;">${ag.total > 0 ? `<button type="button" class="bento-ag-mini-btn" data-ag-drill="${esc(ag.agency)}">เจาะลึก</button>` : '<span style="color:#CBD5E1;">-</span>'}</td>
                     </tr>
                   `).join('')}
                 </tbody>
@@ -753,6 +765,7 @@
                     <td class="num tabular"><strong>${an.byAward[4].count.toLocaleString()}</strong></td>
                     <td class="num tabular"><strong>${an.total.toLocaleString()}</strong></td>
                     <td class="num tabular"><strong>100.0%</strong></td>
+                    <td></td>
                   </tr>
                 </tfoot>
               </table>
@@ -766,6 +779,20 @@
       currentAnalyticsScope = e.target.value;
       renderApplicantAnalyticsTab(host, portalData);
     });
+    host.querySelector('#anAgencyQuickPick')?.addEventListener('change', (e) => {
+      const agName = e.target.value;
+      if (agName) {
+        openAgencyDeepDiveModal(applications, currentAnalyticsScope, agName);
+        e.target.value = '';
+      }
+    });
+    host.querySelectorAll('[data-ag-drill]').forEach(el => {
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const agName = el.getAttribute('data-ag-drill');
+        if (agName) openAgencyDeepDiveModal(applications, currentAnalyticsScope, agName);
+      });
+    });
     host.querySelectorAll('[data-ag-view]').forEach(btn => {
       btn.addEventListener('click', () => {
         currentAgencyView = btn.getAttribute('data-ag-view');
@@ -778,10 +805,668 @@
     host.querySelector('#btnPrintAnalyticsPdf')?.addEventListener('click', () => {
       printApplicantAnalyticsPdf(an);
     });
+    host.querySelector('#btnPrintAllAgenciesPdf')?.addEventListener('click', () => {
+      printAllAgenciesDeepDivePdf(applications, currentAnalyticsScope);
+    });
+    host.querySelector('#btnExportAllAgenciesXlsx')?.addEventListener('click', () => {
+      exportAllAgenciesDetailedExcel(applications, currentAnalyticsScope);
+    });
     host.querySelector('#btnExportAnalyticsCsv')?.addEventListener('click', () => {
       exportAgencyMatrixCsv(an);
     });
     U.enableAllTableDragPan(host);
+  }
+
+  // ==========================================================================
+  // เจาะลึกสถิติรายสังกัด (5 รางวัล × 4 ประเภทบุคลากร × 10 กลุ่มสาระฯ + Top โรงเรียน)
+  // ==========================================================================
+  function getScopeLabelThai(scope) {
+    if (scope === 'qualified') return 'เฉพาะผู้ผ่านคุณสมบัติขึ้นไป';
+    if (scope === 'passed') return 'เฉพาะผู้ผ่านการคัดเลือก';
+    return 'ผู้สมัครทั้งหมดในระบบ';
+  }
+
+  function filterAppsByScope(applications, scope) {
+    const active = (applications || []).filter(a => a && a.status !== 'ยกเลิก');
+    if (scope === 'qualified') {
+      return active.filter(a => ['ผ่านคุณสมบัติ-รอคัดเลือก', 'ผ่านการคัดเลือก', 'ไม่ผ่านการคัดเลือก'].includes(a.status));
+    }
+    if (scope === 'passed') {
+      return active.filter(a => a.status === 'ผ่านการคัดเลือก');
+    }
+    return active;
+  }
+
+  function computeAgencyDeepDive(applications, scope, agencyName) {
+    const scopedAll = filterAppsByScope(applications, scope);
+    const targetAgency = normalizeAgencyName(agencyName);
+    const rows = scopedAll.filter(a => normalizeAgencyName(a.agency) === targetAgency);
+
+    const shortLabel = targetAgency
+      .replace('สำนักงานคณะกรรมการส่งเสริมการศึกษาเอกชน (โรงเรียนเอกชนในจังหวัดอุบลราชธานี)', 'สช. (โรงเรียนเอกชน จ.อุบลฯ)')
+      .replace('องค์กรปกครองส่วนท้องถิ่น รวมถึงโรงเรียนในสังกัด อปท. ในจังหวัดอุบลราชธานี', 'อปท. และโรงเรียนสังกัด อปท.')
+      .replace('สำนักงานส่งเสริมการเรียนรู้ประจำจังหวัดอุบลราชธานี', 'สกร. ประจำจังหวัดอุบลราชธานี')
+      .replace('สำนักงานคณะกรรมการการอาชีวศึกษา', 'อาชีวศึกษา (สอศ.)')
+      .replace('สำนักงานพระพุทธศาสนาจังหวัดอุบลราชธานี', 'สำนักงานพระพุทธศาสนา จ.อุบลฯ')
+      .replace('โรงเรียนสาธิตมหาวิทยาลัยราชภัฏอุบลราชธานี', 'ร.ร.สาธิต มรภ.อุบลราชธานี')
+      .replace('สำนักงานศึกษาธิการจังหวัดอุบลราชธานี', 'ศธจ.อุบลราชธานี');
+
+    const pTypesCore = ['ประเภทผู้บริหาร', 'ประเภทครู', 'ประเภทบุคลากร', 'ประเภทศึกษานิเทศก์'];
+    let hasOtherPType = false;
+
+    const awardMap = {};
+    D.AWARDS.forEach(aw => {
+      awardMap[aw.code] = {
+        code: aw.code,
+        name: aw.name,
+        shortName: aw.shortName || aw.name,
+        color: AWARD_COLORS[aw.code] || '#4C1D95',
+        byPType: { 'ประเภทผู้บริหาร': 0, 'ประเภทครู': 0, 'ประเภทบุคลากร': 0, 'ประเภทศึกษานิเทศก์': 0, 'อื่นๆ / ไม่ระบุ': 0 },
+        total: 0,
+        qualified: 0,
+        passed: 0,
+        failed: 0,
+        supp: 0,
+        pending: 0
+      };
+    });
+
+    const subjectMap = {};
+    TEACHER_SUBJECT_GROUPS.forEach(sg => {
+      subjectMap[sg] = { label: sg, PS: 0, RT: 0, KN: 0, PC: 0, JR: 0, total: 0 };
+    });
+
+    const schoolMap = new Map();
+    let qualified = 0, passed = 0, failed = 0, ready = 0, supp = 0, pending = 0, disq = 0, fallback = 0;
+    let activeGov = 0, retired = 0, teacherTotal = 0;
+
+    rows.forEach(a => {
+      const awCode = String(a.awardCode || '').toUpperCase();
+      const st = String(a.status || '');
+      const pt = normalizePersonnelType(a.personnelType);
+      if (pt === 'อื่นๆ / ไม่ระบุ') hasOtherPType = true;
+
+      if (st === 'ผ่านการคัดเลือก') { passed++; qualified++; }
+      else if (st === 'ไม่ผ่านการคัดเลือก') { failed++; qualified++; }
+      else if (st === 'ผ่านคุณสมบัติ-รอคัดเลือก') { ready++; qualified++; }
+      else if (st === 'ขอเอกสารเพิ่มเติม') supp++;
+      else if (st === 'ไม่ผ่านคุณสมบัติ') disq++;
+      else pending++;
+
+      if (String(a.psFallbackEligible).toUpperCase() === 'TRUE') fallback++;
+      if (String(a.nomineeStatus || '').includes('เกษียณ')) retired++;
+      else activeGov++;
+
+      const awRow = awardMap[awCode];
+      if (awRow) {
+        awRow.total++;
+        if (awRow.byPType[pt] !== undefined) awRow.byPType[pt]++;
+        if (st === 'ผ่านการคัดเลือก') { awRow.passed++; awRow.qualified++; }
+        else if (st === 'ไม่ผ่านการคัดเลือก') { awRow.failed++; awRow.qualified++; }
+        else if (st === 'ผ่านคุณสมบัติ-รอคัดเลือก') awRow.qualified++;
+        else if (st === 'ขอเอกสารเพิ่มเติม') awRow.supp++;
+        else if (st !== 'ไม่ผ่านคุณสมบัติ') awRow.pending++;
+      }
+
+      if (pt === 'ประเภทครู') {
+        teacherTotal++;
+        const sg = normalizeSubjectGroup(a.subCategory);
+        if (!subjectMap[sg]) {
+          subjectMap[sg] = { label: sg, PS: 0, RT: 0, KN: 0, PC: 0, JR: 0, total: 0 };
+        }
+        subjectMap[sg].total++;
+        if (subjectMap[sg][awCode] !== undefined) subjectMap[sg][awCode]++;
+      }
+
+      const schName = String(a.schoolOrOrg || 'ไม่ระบุสถานศึกษา/หน่วยงาน').trim() || 'ไม่ระบุสถานศึกษา/หน่วยงาน';
+      if (!schoolMap.has(schName)) {
+        schoolMap.set(schName, { school: schName, PS: 0, RT: 0, KN: 0, PC: 0, JR: 0, total: 0 });
+      }
+      const sr = schoolMap.get(schName);
+      sr.total++;
+      if (sr[awCode] !== undefined) sr[awCode]++;
+    });
+
+    const pTypes = hasOtherPType ? [...pTypesCore, 'อื่นๆ / ไม่ระบุ'] : pTypesCore;
+    const awardByPType = D.AWARDS.map(aw => awardMap[aw.code]);
+    const pTypeTotals = {};
+    pTypes.forEach(pt => {
+      pTypeTotals[pt] = awardByPType.reduce((s, r) => s + (r.byPType[pt] || 0), 0);
+    });
+
+    const subjectByAward = Object.values(subjectMap).filter(s => s.total > 0 || TEACHER_SUBJECT_GROUPS.includes(s.label));
+    const subjectAwardTotals = {
+      PS: subjectByAward.reduce((s, r) => s + r.PS, 0),
+      RT: subjectByAward.reduce((s, r) => s + r.RT, 0),
+      KN: subjectByAward.reduce((s, r) => s + r.KN, 0),
+      PC: subjectByAward.reduce((s, r) => s + r.PC, 0),
+      JR: subjectByAward.reduce((s, r) => s + r.JR, 0),
+      total: teacherTotal
+    };
+
+    const topSchools = Array.from(schoolMap.values())
+      .sort((a, b) => b.total - a.total || a.school.localeCompare(b.school, 'th'));
+
+    return {
+      agency: targetAgency,
+      shortLabel,
+      scope,
+      scopeLabel: getScopeLabelThai(scope),
+      provinceTotal: scopedAll.length,
+      total: rows.length,
+      sharePct: scopedAll.length > 0 ? ((rows.length / scopedAll.length) * 100).toFixed(1) : '0.0',
+      qualified,
+      passed,
+      failed,
+      ready,
+      supp,
+      pending,
+      disq,
+      fallback,
+      activeGov,
+      retired,
+      teacherTotal,
+      pTypes,
+      awardByPType,
+      pTypeTotals,
+      subjectByAward,
+      subjectAwardTotals,
+      topSchools
+    };
+  }
+
+  function openAgencyDeepDiveModal(applications, scope, agencyName) {
+    const an = computeApplicantAnalytics(applications, scope);
+    const dd = computeAgencyDeepDive(applications, scope, agencyName);
+    const pct = (v, tot) => tot > 0 ? ((v / tot) * 100).toFixed(1) : '0.0';
+    const numCell = (n) => n ? n.toLocaleString() : '<span style="color:#CBD5E1;">0</span>';
+
+    window.App.openModal(`
+      <div class="modal-header">
+        <div style="display:flex; flex-direction:column; gap:2px; min-width:0;">
+          <h3 style="margin:0; display:flex; align-items:center; gap:8px;">${U.icon('barChart', 18)} เจาะลึกสถิติรายสังกัด: ${esc(dd.shortLabel)}</h3>
+          <span style="font-size:0.82rem; color:var(--ink-muted);">${esc(dd.agency)} • ขอบเขต: ${esc(dd.scopeLabel)}</span>
+        </div>
+        <button type="button" class="modal-close" onclick="window.App.closeModal()" aria-label="ปิดหน้าต่าง">${U.icon('x', 18)}</button>
+      </div>
+      <div class="modal-body ag-dd-body">
+        <div class="ag-dd-switcher">
+          <label for="agDdSelect">สลับดูสังกัดอื่น:</label>
+          <select id="agDdSelect" class="bento-scope-select" style="flex:1; max-width:440px;">
+            ${an.byAgencyRanked.filter(a => a.total > 0).map(ag => `
+              <option value="${esc(ag.agency)}" ${ag.agency === dd.agency ? 'selected' : ''}>${esc(ag.shortLabel)} — ${ag.total.toLocaleString()} ราย (${pct(ag.total, an.total)}%)</option>
+            `).join('')}
+          </select>
+        </div>
+
+        <div class="ag-dd-kpis">
+          <div class="ag-dd-kpi primary">
+            <div class="lbl">ผู้สมัครในสังกัดนี้</div>
+            <div class="val tabular">${dd.total.toLocaleString()} <small>ราย</small></div>
+            <div class="sub">คิดเป็น ${dd.sharePct}% ของทั้งจังหวัด (${dd.provinceTotal.toLocaleString()} ราย)</div>
+          </div>
+          <div class="ag-dd-kpi">
+            <div class="lbl">ผ่านคุณสมบัติ / ผ่านคัดเลือก</div>
+            <div class="val tabular" style="color:#15803D;">${dd.qualified.toLocaleString()} <small>/ ${dd.passed.toLocaleString()} ราย</small></div>
+            <div class="sub">ขอเอกสารเพิ่ม ${dd.supp.toLocaleString()} • รอตรวจ ${dd.pending.toLocaleString()}</div>
+          </div>
+          <div class="ag-dd-kpi">
+            <div class="lbl">จำแนกตาม 4 ประเภทบุคลากร</div>
+            <div class="val tabular">${dd.teacherTotal.toLocaleString()} <small>ครู (${pct(dd.teacherTotal, dd.total)}%)</small></div>
+            <div class="sub">บริหาร ${dd.pTypeTotals['ประเภทผู้บริหาร'].toLocaleString()} • บุคลากร ${dd.pTypeTotals['ประเภทบุคลากร'].toLocaleString()} • ศน. ${dd.pTypeTotals['ประเภทศึกษานิเทศก์'].toLocaleString()}</div>
+          </div>
+          <div class="ag-dd-kpi">
+            <div class="lbl">จำนวนสถานศึกษา / หน่วยงานที่ส่ง</div>
+            <div class="val tabular">${dd.topSchools.length.toLocaleString()} <small>แห่ง</small></div>
+            <div class="sub">ในราชการ ${dd.activeGov.toLocaleString()} • เกษียณ ${dd.retired.toLocaleString()}</div>
+          </div>
+        </div>
+
+        <section class="ag-dd-section">
+          <div class="ag-dd-sec-head">
+            <h4>1. จำแนกตาม 5 ประเภทรางวัล × 4 ประเภทบุคลากร</h4>
+            <span class="badge badge-purple tabular">รวม ${dd.total.toLocaleString()} ราย</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table bento-matrix-table">
+              <thead>
+                <tr>
+                  <th>ประเภทรางวัล (ชื่อเต็มตามประกาศฯ)</th>
+                  ${dd.pTypes.map(pt => `<th class="num">${esc(pt.replace('ประเภท', ''))}</th>`).join('')}
+                  <th class="num">รวมทั้งหมด</th>
+                  <th class="num">ร้อยละ</th>
+                  <th class="num">ผ่านคัดเลือก</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${dd.awardByPType.map(r => `
+                  <tr>
+                    <th><span class="ag-dd-dot" style="background:${r.color};"></span>${esc(r.name)}</th>
+                    ${dd.pTypes.map(pt => `<td class="num tabular">${numCell(r.byPType[pt])}</td>`).join('')}
+                    <td class="num tabular"><strong>${r.total.toLocaleString()}</strong></td>
+                    <td class="num tabular">${pct(r.total, dd.total)}%</td>
+                    <td class="num tabular" style="color:#15803D; font-weight:700;">${r.passed.toLocaleString()}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+              <tfoot>
+                <tr class="bento-matrix-total">
+                  <td><strong>รวมทั้งสิ้นของสังกัด</strong></td>
+                  ${dd.pTypes.map(pt => `<td class="num tabular"><strong>${(dd.pTypeTotals[pt] || 0).toLocaleString()}</strong></td>`).join('')}
+                  <td class="num tabular"><strong>${dd.total.toLocaleString()}</strong></td>
+                  <td class="num tabular"><strong>100.0%</strong></td>
+                  <td class="num tabular"><strong>${dd.passed.toLocaleString()}</strong></td>
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        </section>
+
+        <section class="ag-dd-section">
+          <div class="ag-dd-sec-head">
+            <h4>2. ประเภทครู จำแนกตาม 10 กลุ่มสาระการเรียนรู้ × 5 ประเภทรางวัล</h4>
+            <span class="badge badge-gold tabular">เฉพาะประเภทครู ${dd.teacherTotal.toLocaleString()} ราย</span>
+          </div>
+          ${dd.teacherTotal > 0 ? `
+            <div class="table-wrap">
+              <table class="data-table bento-matrix-table">
+                <thead>
+                  <tr>
+                    <th>กลุ่มสาระการเรียนรู้ (แนบท้ายประกาศ 1 ข้อ 4.2)</th>
+                    <th class="num">เพชรเสมา</th>
+                    <th class="num">ราชธานี</th>
+                    <th class="num">คุณูปการ</th>
+                    <th class="num">ปูชนียกร</th>
+                    <th class="num">จริยากร</th>
+                    <th class="num">รวม (ครู)</th>
+                    <th class="num">ร้อยละ</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${dd.subjectByAward.map(sg => `
+                    <tr>
+                      <th>${esc(sg.label)}</th>
+                      <td class="num tabular">${numCell(sg.PS)}</td>
+                      <td class="num tabular">${numCell(sg.RT)}</td>
+                      <td class="num tabular">${numCell(sg.KN)}</td>
+                      <td class="num tabular">${numCell(sg.PC)}</td>
+                      <td class="num tabular">${numCell(sg.JR)}</td>
+                      <td class="num tabular"><strong>${sg.total.toLocaleString()}</strong></td>
+                      <td class="num tabular">${pct(sg.total, dd.teacherTotal)}%</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+                <tfoot>
+                  <tr class="bento-matrix-total">
+                    <td><strong>รวมประเภทครูทั้งหมดในสังกัด</strong></td>
+                    <td class="num tabular"><strong>${dd.subjectAwardTotals.PS.toLocaleString()}</strong></td>
+                    <td class="num tabular"><strong>${dd.subjectAwardTotals.RT.toLocaleString()}</strong></td>
+                    <td class="num tabular"><strong>${dd.subjectAwardTotals.KN.toLocaleString()}</strong></td>
+                    <td class="num tabular"><strong>${dd.subjectAwardTotals.PC.toLocaleString()}</strong></td>
+                    <td class="num tabular"><strong>${dd.subjectAwardTotals.JR.toLocaleString()}</strong></td>
+                    <td class="num tabular"><strong>${dd.teacherTotal.toLocaleString()}</strong></td>
+                    <td class="num tabular"><strong>100.0%</strong></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+          ` : `<div class="notice info">ไม่มีผู้สมัครประเภทครูในสังกัดนี้</div>`}
+        </section>
+
+        <section class="ag-dd-section">
+          <div class="ag-dd-sec-head">
+            <h4>3. สถานศึกษา / หน่วยงานในสังกัดที่ส่งสมัครสูงสุด (แสดงสูงสุด 10 อันดับแรก จากทั้งหมด ${dd.topSchools.length.toLocaleString()} แห่ง)</h4>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table bento-matrix-table">
+              <thead>
+                <tr>
+                  <th style="width:44px; text-align:center;">ที่</th>
+                  <th>สถานศึกษา / หน่วยงาน</th>
+                  <th class="num">เพชรเสมา</th>
+                  <th class="num">ราชธานี</th>
+                  <th class="num">คุณูปการ</th>
+                  <th class="num">ปูชนียกร</th>
+                  <th class="num">จริยากร</th>
+                  <th class="num">รวม</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${dd.topSchools.slice(0, 10).map((s, i) => `
+                  <tr>
+                    <td class="num tabular">${i + 1}</td>
+                    <th>${esc(s.school)}</th>
+                    <td class="num tabular">${numCell(s.PS)}</td>
+                    <td class="num tabular">${numCell(s.RT)}</td>
+                    <td class="num tabular">${numCell(s.KN)}</td>
+                    <td class="num tabular">${numCell(s.PC)}</td>
+                    <td class="num tabular">${numCell(s.JR)}</td>
+                    <td class="num tabular"><strong>${s.total.toLocaleString()}</strong></td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-primary btn-sm" id="btnAgDdPrintPdf">${U.icon('printer', 15)} พิมพ์รายงานสังกัดนี้ (PDF A4)</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnAgDdCsv">${U.icon('download', 15)} Export CSV สังกัดนี้</button>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" onclick="window.App.closeModal()">ปิดหน้าต่าง</button>
+      </div>
+    `);
+
+    const panel = document.getElementById('modalPanel');
+    if (panel) panel.style.maxWidth = '980px';
+
+    document.getElementById('agDdSelect')?.addEventListener('change', (e) => {
+      if (e.target.value) openAgencyDeepDiveModal(applications, scope, e.target.value);
+    });
+    document.getElementById('btnAgDdPrintPdf')?.addEventListener('click', () => printAgencyDeepDivePdf([dd], an));
+    document.getElementById('btnAgDdCsv')?.addEventListener('click', () => exportAgencyDeepDiveCsv(dd));
+  }
+
+  function exportAgencyDeepDiveCsv(dd) {
+    const rows = [];
+    rows.push([`รายงานสถิติย่อยรายสังกัด: ${dd.agency}`, `ขอบเขต: ${dd.scopeLabel}`, `รวม ${dd.total} ราย (${dd.sharePct}% ของทั้งจังหวัด)`]);
+    rows.push([]);
+    rows.push(['1. จำแนกตาม 5 ประเภทรางวัล × 4 ประเภทบุคลากร']);
+    rows.push(['ประเภทรางวัล', ...dd.pTypes, 'รวมทั้งหมด', 'ร้อยละ', 'ผ่านการคัดเลือก']);
+    dd.awardByPType.forEach(r => {
+      const p = dd.total > 0 ? ((r.total / dd.total) * 100).toFixed(2) : '0.00';
+      rows.push([r.name, ...dd.pTypes.map(pt => r.byPType[pt] || 0), r.total, `${p}%`, r.passed]);
+    });
+    rows.push(['รวมทั้งสิ้น', ...dd.pTypes.map(pt => dd.pTypeTotals[pt] || 0), dd.total, '100.00%', dd.passed]);
+    rows.push([]);
+    rows.push([`2. ประเภทครู จำแนกตาม 10 กลุ่มสาระการเรียนรู้ × 5 ประเภทรางวัล (รวม ${dd.teacherTotal} ราย)`]);
+    rows.push(['กลุ่มสาระการเรียนรู้', 'รางวัลอุบลคุรุคุณากรเพชรเสมา', 'รางวัลอุบลคุรุคุณากรราชธานี', 'รางวัลอุบลเสมาคุณูปการ', 'รางวัลอุบลเสมาปูชนียกร', 'รางวัลอุบลเสมาจริยากร', 'รวม (ครู)', 'ร้อยละ']);
+    dd.subjectByAward.forEach(sg => {
+      const p = dd.teacherTotal > 0 ? ((sg.total / dd.teacherTotal) * 100).toFixed(2) : '0.00';
+      rows.push([sg.label, sg.PS, sg.RT, sg.KN, sg.PC, sg.JR, sg.total, `${p}%`]);
+    });
+    rows.push(['รวมประเภทครู', dd.subjectAwardTotals.PS, dd.subjectAwardTotals.RT, dd.subjectAwardTotals.KN, dd.subjectAwardTotals.PC, dd.subjectAwardTotals.JR, dd.teacherTotal, '100.00%']);
+    rows.push([]);
+    rows.push([`3. สถานศึกษา / หน่วยงานในสังกัด (${dd.topSchools.length} แห่ง)`]);
+    rows.push(['ลำดับ', 'สถานศึกษา / หน่วยงาน', 'เพชรเสมา', 'ราชธานี', 'คุณูปการ', 'ปูชนียกร', 'จริยากร', 'รวม']);
+    dd.topSchools.forEach((s, i) => rows.push([i + 1, s.school, s.PS, s.RT, s.KN, s.PC, s.JR, s.total]));
+
+    const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `สถิติเจาะลึก_${dd.shortLabel.replace(/[^\u0E00-\u0E7Fa-zA-Z0-9_-]/g, '_')}_2569.csv`;
+    a.click();
+  }
+
+  function printAllAgenciesDeepDivePdf(applications, scope) {
+    const an = computeApplicantAnalytics(applications, scope);
+    const activeAgencies = an.byAgencyOfficial.filter(ag => ag.total > 0);
+    const list = activeAgencies.map(ag => computeAgencyDeepDive(applications, scope, ag.agency));
+    printAgencyDeepDivePdf(list, an);
+  }
+
+  function printAgencyDeepDivePdf(deepDiveList, an) {
+    if (!deepDiveList || !deepDiveList.length) {
+      window.App.toast('ไม่พบข้อมูลสังกัดสำหรับพิมพ์รายงาน', 'err');
+      return;
+    }
+    const win = window.open('', '_blank', 'width=1040,height=880');
+    if (!win) {
+      window.App.toast('กรุณาอนุญาตป๊อปอัป (Pop-up) เพื่อเปิดหน้าพิมพ์รายงาน PDF', 'err');
+      return;
+    }
+    const nowStr = U.formatThaiDateTime(new Date().toISOString());
+    const absUrl = (rel) => new URL(rel, window.location.href).href;
+    const logoKsp = absUrl('assets/logo-ksp.png');
+    const logoUbn = absUrl('assets/logo-ubnpeo.png');
+    const logoProv = absUrl('assets/logo-ubon.png');
+    const pct = (v, tot) => tot > 0 ? ((v / tot) * 100).toFixed(1) : '0.0';
+    const isMulti = deepDiveList.length > 1;
+
+    const pagesHtml = deepDiveList.map((dd, pageIdx) => `
+      <div class="sheet ${pageIdx < deepDiveList.length - 1 ? 'page-break' : ''}">
+        <header class="hdr">
+          <div class="hdr-left">
+            <img src="${esc(logoKsp)}" alt=""><img src="${esc(logoUbn)}" alt=""><img src="${esc(logoProv)}" alt="">
+            <div>
+              <h1>รายงานสรุปสถิติผู้สมัครแยกตามสังกัด: ${esc(dd.shortLabel)}</h1>
+              <div class="sub">${esc(dd.agency)} • งานวันครู ครั้งที่ 71 พ.ศ. 2570</div>
+              <div class="meta">ข้อมูล ณ วันที่ ${esc(nowStr)} • ขอบเขต: ${esc(dd.scopeLabel)}</div>
+            </div>
+          </div>
+          <div class="page-pill">สังกัดที่ ${pageIdx + 1} / ${deepDiveList.length}</div>
+        </header>
+
+        <div class="kpi-row">
+          <div class="kpi royal"><div class="lbl">ผู้สมัครในสังกัด</div><div class="val">${dd.total.toLocaleString()} ราย</div><div class="sm">${dd.sharePct}% ของจังหวัด (${dd.provinceTotal.toLocaleString()})</div></div>
+          <div class="kpi"><div class="lbl">ผ่านคุณสมบัติ / ผ่านคัดเลือก</div><div class="val">${dd.qualified.toLocaleString()} / ${dd.passed.toLocaleString()}</div><div class="sm">ขอเพิ่ม ${dd.supp.toLocaleString()} • รอตรวจ ${dd.pending.toLocaleString()}</div></div>
+          <div class="kpi"><div class="lbl">ประเภทครู / ผู้บริหาร / บุคลากร / ศน.</div><div class="val">${dd.teacherTotal.toLocaleString()} ครู</div><div class="sm">ผบห. ${dd.pTypeTotals['ประเภทผู้บริหาร']} • บคล. ${dd.pTypeTotals['ประเภทบุคลากร']} • ศน. ${dd.pTypeTotals['ประเภทศึกษานิเทศก์']}</div></div>
+          <div class="kpi"><div class="lbl">สถานศึกษา/หน่วยงานที่ส่ง</div><div class="val">${dd.topSchools.length.toLocaleString()} แห่ง</div><div class="sm">ในราชการ ${dd.activeGov} • เกษียณ ${dd.retired}</div></div>
+        </div>
+
+        <h2>1. จำแนกตาม 5 ประเภทรางวัล × 4 ประเภทบุคลากร</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>ประเภทรางวัล</th>
+              ${dd.pTypes.map(pt => `<th class="num">${esc(pt.replace('ประเภท', ''))}</th>`).join('')}
+              <th class="num">รวม</th>
+              <th class="num">ร้อยละ</th>
+              <th class="num">ผ่านคัดเลือก</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${dd.awardByPType.map(r => `
+              <tr>
+                <td>${esc(r.name)}</td>
+                ${dd.pTypes.map(pt => `<td class="num">${(r.byPType[pt] || 0).toLocaleString()}</td>`).join('')}
+                <td class="num"><strong>${r.total.toLocaleString()}</strong></td>
+                <td class="num">${pct(r.total, dd.total)}%</td>
+                <td class="num">${r.passed.toLocaleString()}</td>
+              </tr>
+            `).join('')}
+            <tr class="tr-total">
+              <td>รวมทั้งสิ้นของสังกัด</td>
+              ${dd.pTypes.map(pt => `<td class="num">${(dd.pTypeTotals[pt] || 0).toLocaleString()}</td>`).join('')}
+              <td class="num">${dd.total.toLocaleString()}</td>
+              <td class="num">100.0%</td>
+              <td class="num">${dd.passed.toLocaleString()}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h2>2. ประเภทครู จำแนกตาม 10 กลุ่มสาระการเรียนรู้ × 5 ประเภทรางวัล (รวม ${dd.teacherTotal.toLocaleString()} ราย)</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>กลุ่มสาระการเรียนรู้ (แนบท้ายประกาศ 1 ข้อ 4.2)</th>
+              <th class="num">เพชรเสมา</th>
+              <th class="num">ราชธานี</th>
+              <th class="num">คุณูปการ</th>
+              <th class="num">ปูชนียกร</th>
+              <th class="num">จริยากร</th>
+              <th class="num">รวม (ครู)</th>
+              <th class="num">ร้อยละ</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${dd.subjectByAward.map(sg => `
+              <tr>
+                <td>${esc(sg.label)}</td>
+                <td class="num">${sg.PS.toLocaleString()}</td>
+                <td class="num">${sg.RT.toLocaleString()}</td>
+                <td class="num">${sg.KN.toLocaleString()}</td>
+                <td class="num">${sg.PC.toLocaleString()}</td>
+                <td class="num">${sg.JR.toLocaleString()}</td>
+                <td class="num"><strong>${sg.total.toLocaleString()}</strong></td>
+                <td class="num">${pct(sg.total, dd.teacherTotal)}%</td>
+              </tr>
+            `).join('')}
+            <tr class="tr-total">
+              <td>รวมประเภทครูทั้งหมดในสังกัด</td>
+              <td class="num">${dd.subjectAwardTotals.PS.toLocaleString()}</td>
+              <td class="num">${dd.subjectAwardTotals.RT.toLocaleString()}</td>
+              <td class="num">${dd.subjectAwardTotals.KN.toLocaleString()}</td>
+              <td class="num">${dd.subjectAwardTotals.PC.toLocaleString()}</td>
+              <td class="num">${dd.subjectAwardTotals.JR.toLocaleString()}</td>
+              <td class="num">${dd.teacherTotal.toLocaleString()}</td>
+              <td class="num">${dd.teacherTotal > 0 ? '100.0%' : '0.0%'}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h2>3. สถานศึกษา / หน่วยงานในสังกัดที่ส่งสมัครสูงสุด (Top 8 จาก ${dd.topSchools.length.toLocaleString()} แห่ง)</h2>
+        <table>
+          <thead>
+            <tr><th style="width:26px;text-align:center;">ที่</th><th>สถานศึกษา / หน่วยงาน</th><th class="num">เพชรเสมา</th><th class="num">ราชธานี</th><th class="num">คุณูปการ</th><th class="num">ปูชนียกร</th><th class="num">จริยากร</th><th class="num">รวม</th></tr>
+          </thead>
+          <tbody>
+            ${dd.topSchools.slice(0, 8).map((s, i) => `
+              <tr>
+                <td style="text-align:center;">${i + 1}</td>
+                <td>${esc(s.school)}</td>
+                <td class="num">${s.PS}</td><td class="num">${s.RT}</td><td class="num">${s.KN}</td><td class="num">${s.PC}</td><td class="num">${s.JR}</td>
+                <td class="num"><strong>${s.total}</strong></td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+
+        <div class="foot">
+          <span>กลุ่มบริหารงานบุคคล สำนักงานศึกษาธิการจังหวัดอุบลราชธานี • โทร. 045-959-660 ต่อ 105</span>
+          <span>หน้า ${pageIdx + 1} / ${deepDiveList.length}</span>
+        </div>
+      </div>
+    `).join('');
+
+    win.document.write(`<!doctype html><html lang="th"><head><meta charset="utf-8">
+      <title>${isMulti ? 'รายงานเจาะลึกสถิติรายสังกัดครบทุกหน่วยงาน' : 'รายงานสถิติ_' + esc(deepDiveList[0].shortLabel)} — ศธจ.อุบลราชธานี 2569</title>
+      <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+      <style>
+        @page { size: A4 portrait; margin: 10mm 11mm; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: 'Noto Sans Thai', sans-serif; color: #1A102B; background: #EDE7F6; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        .toolbar { position: sticky; top: 0; z-index: 20; background: #260B56; color: #FFF; padding: 10px 20px; display: flex; justify-content: space-between; align-items: center; }
+        .toolbar button { font-family: inherit; font-weight: 700; background: #E8C75A; color: #1E0747; border: none; padding: 8px 18px; border-radius: 999px; cursor: pointer; }
+        .sheet { max-width: 210mm; margin: 14px auto; background: #FFF; padding: 12mm 12mm 10mm; border-radius: 10px; box-shadow: 0 10px 28px rgba(34,9,78,0.12); }
+        .page-break { page-break-after: always; break-after: page; }
+        .hdr { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-bottom: 8px; border-bottom: 2.5px solid #2B0D60; margin-bottom: 10px; }
+        .hdr-left { display: flex; align-items: center; gap: 10px; }
+        .hdr-left img { width: 32px; height: 32px; object-fit: contain; }
+        .hdr h1 { margin: 0; font-size: 14px; font-weight: 800; color: #260B56; }
+        .hdr .sub { font-size: 10.5px; color: #554771; }
+        .hdr .meta { font-size: 9.8px; color: #6E5F8A; }
+        .page-pill { padding: 4px 10px; border-radius: 999px; background: #F3EEFC; border: 1px solid #C4B5FD; color: #2B0D60; font-size: 10px; font-weight: 700; white-space: nowrap; }
+        .kpi-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+        .kpi { border: 1px solid #DDD3F0; border-radius: 8px; padding: 7px 10px; background: #FAF8FE; }
+        .kpi.royal { background: linear-gradient(135deg, #270B58, #42178D); color: #FFF; border-color: #270B58; }
+        .kpi .lbl { font-size: 9.2px; opacity: 0.85; }
+        .kpi .val { font-size: 15px; font-weight: 800; font-variant-numeric: tabular-nums; margin: 2px 0; }
+        .kpi .sm { font-size: 8.8px; opacity: 0.88; }
+        h2 { margin: 10px 0 5px; font-size: 11.5px; font-weight: 800; color: #260B56; }
+        table { width: 100%; border-collapse: collapse; font-size: 9.6px; margin-bottom: 6px; }
+        th, td { border: 1px solid #DCD2EE; padding: 3.6px 6px; }
+        th { background: #F3EEFC; color: #22094E; font-weight: 700; text-align: left; }
+        .num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .tr-total td { background: #260B56; color: #FFF; font-weight: 800; border-color: #260B56; }
+        .foot { margin-top: 8px; padding-top: 6px; border-top: 1px solid #E5DCF3; display: flex; justify-content: space-between; font-size: 9px; color: #6E5F8A; }
+        @media print { body { background: #FFF; } .toolbar { display: none !important; } .sheet { margin: 0; padding: 0; box-shadow: none; border-radius: 0; max-width: none; } }
+      </style></head><body>
+      <div class="toolbar">
+        <div><strong>${isMulti ? `รายงานสถิติย่อยรายสังกัดครบทุกหน่วยงาน (${deepDiveList.length} หน้า A4)` : `รายงานเจาะลึกสถิติ: ${esc(deepDiveList[0].shortLabel)}`}</strong></div>
+        <button type="button" onclick="window.print()">สั่งพิมพ์ / บันทึกเป็นไฟล์ PDF</button>
+      </div>
+      ${pagesHtml}
+    </body></html>`);
+    win.document.close();
+  }
+
+  async function exportAllAgenciesDetailedExcel(applications, scope) {
+    if (typeof window.XLSX === 'undefined') {
+      if (window.ExcelHelper && typeof window.ExcelHelper.ensureXlsxLoaded === 'function') {
+        window.App.toast('กำลังเตรียมเครื่องมือสร้างไฟล์ Excel (.xlsx)...', 'info');
+        await window.ExcelHelper.ensureXlsxLoaded();
+      }
+    }
+    if (typeof window.XLSX === 'undefined') {
+      window.App.toast('ไม่สามารถโหลดตัวสร้างไฟล์ Excel ได้ กรุณาใช้ปุ่ม CSV แทนครับ', 'err');
+      return;
+    }
+
+    const XLSX = window.XLSX;
+    const wb = XLSX.utils.book_new();
+    const an = computeApplicantAnalytics(applications, scope);
+    const activeAgencies = an.byAgencyOfficial.filter(ag => ag.total > 0);
+    const deepDives = activeAgencies.map(ag => computeAgencyDeepDive(applications, scope, ag.agency));
+
+    // ชีต 1: สรุป 16 สังกัด × 5 รางวัล
+    const aoa1 = [['ลำดับ', 'สังกัดหน่วยงานทางการศึกษา', 'รางวัลอุบลคุรุคุณากรเพชรเสมา', 'รางวัลอุบลคุรุคุณากรราชธานี', 'รางวัลอุบลเสมาคุณูปการ', 'รางวัลอุบลเสมาปูชนียกร', 'รางวัลอุบลเสมาจริยากร', 'รวมทั้งสิ้น', 'ร้อยละ']];
+    an.byAgencyOfficial.forEach((ag, i) => {
+      const p = an.total > 0 ? Number(((ag.total / an.total) * 100).toFixed(2)) : 0;
+      aoa1.push([i + 1, ag.agency, ag.PS, ag.RT, ag.KN, ag.PC, ag.JR, ag.total, p]);
+    });
+    aoa1.push(['', 'รวมทั้งสิ้น', an.byAward[0].count, an.byAward[1].count, an.byAward[2].count, an.byAward[3].count, an.byAward[4].count, an.total, 100]);
+    const ws1 = XLSX.utils.aoa_to_sheet(aoa1);
+    ws1['!cols'] = [{ wch: 8 }, { wch: 46 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 16 }, { wch: 14 }, { wch: 12 }];
+    XLSX.utils.book_append_sheet(wb, ws1, '1_สรุป16สังกัด_5รางวัล');
+
+    // ชีต 2: รายสังกัด × 5 รางวัล × 4 ประเภทบุคลากร
+    const aoa2 = [['สังกัดหน่วยงานทางการศึกษา', 'ประเภทรางวัล', 'ประเภทผู้บริหาร', 'ประเภทครู', 'ประเภทบุคลากร', 'ประเภทศึกษานิเทศก์', 'อื่นๆ/ไม่ระบุ', 'รวมทั้งหมด', 'ผ่านการคัดเลือก']];
+    deepDives.forEach(dd => {
+      dd.awardByPType.forEach(r => {
+        aoa2.push([
+          dd.shortLabel, r.name,
+          r.byPType['ประเภทผู้บริหาร'] || 0,
+          r.byPType['ประเภทครู'] || 0,
+          r.byPType['ประเภทบุคลากร'] || 0,
+          r.byPType['ประเภทศึกษานิเทศก์'] || 0,
+          r.byPType['อื่นๆ / ไม่ระบุ'] || 0,
+          r.total, r.passed
+        ]);
+      });
+      aoa2.push([
+        `รวม ${dd.shortLabel}`, 'ทุกประเภทรางวัล',
+        dd.pTypeTotals['ประเภทผู้บริหาร'] || 0,
+        dd.pTypeTotals['ประเภทครู'] || 0,
+        dd.pTypeTotals['ประเภทบุคลากร'] || 0,
+        dd.pTypeTotals['ประเภทศึกษานิเทศก์'] || 0,
+        dd.pTypeTotals['อื่นๆ / ไม่ระบุ'] || 0,
+        dd.total, dd.passed
+      ]);
+    });
+    const ws2 = XLSX.utils.aoa_to_sheet(aoa2);
+    ws2['!cols'] = [{ wch: 30 }, { wch: 30 }, { wch: 14 }, { wch: 14 }, { wch: 14 }, { wch: 16 }, { wch: 12 }, { wch: 14 }, { wch: 14 }];
+    XLSX.utils.book_append_sheet(wb, ws2, '2_สังกัด_รางวัล_ประเภท');
+
+    // ชีต 3: รายสังกัด × 10 กลุ่มสาระการเรียนรู้ × 5 ประเภทรางวัล (ประเภทครู)
+    const aoa3 = [['สังกัดหน่วยงานทางการศึกษา', 'กลุ่มสาระการเรียนรู้ (ประเภทครู)', 'เพชรเสมา', 'ราชธานี', 'คุณูปการ', 'ปูชนียกร', 'จริยากร', 'รวม (ครู)']];
+    deepDives.forEach(dd => {
+      if (!dd.teacherTotal) return;
+      dd.subjectByAward.forEach(sg => {
+        aoa3.push([dd.shortLabel, sg.label, sg.PS, sg.RT, sg.KN, sg.PC, sg.JR, sg.total]);
+      });
+      aoa3.push([`รวมครู ${dd.shortLabel}`, 'ทุกกลุ่มสาระฯ', dd.subjectAwardTotals.PS, dd.subjectAwardTotals.RT, dd.subjectAwardTotals.KN, dd.subjectAwardTotals.PC, dd.subjectAwardTotals.JR, dd.teacherTotal]);
+    });
+    const ws3 = XLSX.utils.aoa_to_sheet(aoa3);
+    ws3['!cols'] = [{ wch: 30 }, { wch: 34 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 14 }];
+    XLSX.utils.book_append_sheet(wb, ws3, '3_สังกัด_10กลุ่มสาระ_รางวัล');
+
+    // ชีต 4: สถานศึกษา / หน่วยงาน ย่อยในแต่ละสังกัด
+    const aoa4 = [['สังกัดหน่วยงานทางการศึกษา', 'สถานศึกษา / หน่วยงาน', 'เพชรเสมา', 'ราชธานี', 'คุณูปการ', 'ปูชนียกร', 'จริยากร', 'รวมทั้งสิ้น']];
+    deepDives.forEach(dd => {
+      dd.topSchools.forEach(s => {
+        aoa4.push([dd.shortLabel, s.school, s.PS, s.RT, s.KN, s.PC, s.JR, s.total]);
+      });
+    });
+    const ws4 = XLSX.utils.aoa_to_sheet(aoa4);
+    ws4['!cols'] = [{ wch: 30 }, { wch: 42 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 14 }];
+    XLSX.utils.book_append_sheet(wb, ws4, '4_สถานศึกษาแยกสังกัด');
+
+    const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    XLSX.writeFile(wb, `สถิติเจาะลึกรายสังกัดครบทุกมิติ_ศธจอุบล_2569_${stamp}.xlsx`);
+    window.App.toast(`ส่งออก Excel รายสังกัดละเอียด 4 ชีต (${deepDives.length} สังกัด) เรียบร้อยแล้ว`, 'ok');
   }
 
   function exportAgencyMatrixCsv(an) {
@@ -2505,6 +3190,10 @@
 
   window.ExecutiveModules = {
     computeApplicantAnalytics,
+    computeAgencyDeepDive,
+    openAgencyDeepDiveModal,
+    printAllAgenciesDeepDivePdf,
+    exportAllAgenciesDetailedExcel,
     renderApplicantAnalyticsTab,
     openAnalyticsSnapshotPngModal,
     printApplicantAnalyticsPdf,
