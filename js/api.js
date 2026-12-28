@@ -622,7 +622,10 @@ window.ApiClient = (() => {
           originalAwardCode: found.originalAwardCode || '', originalAwardName: found.originalAwardName || '',
           psFallbackAcceptedAt: found.psFallbackAcceptedAt || '',
           personnelType: found.personnelType, subCategory: found.subCategory,
-          fullName: found.fullName, position: found.position, academicRank: found.academicRank || '',
+          prefix: found.prefix || '', firstName: found.firstName || '', lastName: found.lastName || '',
+          fullName: found.fullName,
+          nameCorrection: (() => { try { return found.nameCorrectionJson ? JSON.parse(found.nameCorrectionJson) : null; } catch (e) { return null; } })(),
+          position: found.position, academicRank: found.academicRank || '',
           schoolOrOrg: found.schoolOrOrg, agency: found.agency, serviceText: found.serviceText,
           startDate: found.startDate || '', positionStartDate: found.positionStartDate || '',
           nomineeStatus: found.nomineeStatus || '', summaryHighlight: found.summaryHighlight || '',
@@ -855,7 +858,21 @@ window.ApiClient = (() => {
       app.updatedAt = nowStr();
       addLog(db, app.appCode, 'applicant', 'FINALIZE_APPLICATION', app.appCode, 'ส่งใบสมัครและอัปโหลดไฟล์ครบถ้วน');
       saveDb(db);
-      return { ok: true, appCode: app.appCode, awardName: app.awardName, fullName: app.fullName, serviceText: app.serviceText, createdAt: app.createdAt, status: app.status };
+      return {
+        ok: true,
+        appCode: app.appCode,
+        awardCode: app.awardCode,
+        awardName: app.awardName,
+        fullName: app.fullName,
+        position: app.position || '',
+        schoolOrOrg: app.schoolOrOrg || '',
+        phone: app.phone || '',
+        nominatorName: app.nominatorName || '',
+        nominatorPhone: app.nominatorPhone || '',
+        serviceText: app.serviceText,
+        createdAt: app.createdAt,
+        status: app.status
+      };
     }
 
     if (action === 'uploadSupplementDocument') {
@@ -903,8 +920,10 @@ window.ApiClient = (() => {
       const earlyEnabled = db.settings.earlyConfirmEnabled !== 'FALSE';
       const earlyList = String(db.settings.earlyConfirmAwardsV2 || 'RT,KN,PC,JR').split(',').map(x => x.trim().toUpperCase()).filter(x => x && x !== 'PS');
       const isGlobalOpen = window.Utils.isAnnouncementDateReached() && db.settings.announcementPublished === 'TRUE' && db.settings.confirmationOpen !== 'FALSE';
-      if (!isGlobalOpen && (!earlyEnabled || !earlyList.length)) {
-        return { ok: false, closed: true, error: `หน้าประกาศผลและระบบตอบรับการเข้ารับรางวัลจะเปิดเผยแพร่${db.settings.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570'}` };
+      const allowPreOrder = data.allowPreOrder === true || data.allowPreOrder === 'TRUE';
+      const annText = db.settings.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570';
+      if (!allowPreOrder && !isGlobalOpen && (!earlyEnabled || !earlyList.length)) {
+        return { ok: false, closed: true, error: `หน้าประกาศผลและระบบตอบรับการเข้ารับรางวัลจะเปิดเผยแพร่${annText}` };
       }
       const code = String(data.appCode || '').trim().toUpperCase();
       const cid = window.Utils.normalizeIdentityId(data.citizenId);
@@ -913,26 +932,48 @@ window.ApiClient = (() => {
       if (!found) return { ok: false, error: code ? 'ไม่พบข้อมูลที่ตรงกับรหัสใบสมัครและเลขประจำตัวประชาชน 13 หลัก' : 'ไม่พบข้อมูลใบสมัครจากเลขประจำตัวประชาชน 13 หลักที่ระบุ' };
       const isPubWin = isGlobalOpen && found.published === 'TRUE' && found.status === 'ผ่านการคัดเลือก';
       const isEarlyOk = earlyEnabled && earlyList.includes(found.awardCode) && (found.status === 'ผ่านคุณสมบัติ-รอคัดเลือก' || found.status === 'ผ่านการคัดเลือก');
-      if (!isPubWin && !isEarlyOk) {
+      const isPreOrderOk = allowPreOrder && !!code && found.status !== 'ไม่ผ่านคุณสมบัติ' && found.status !== 'ยกเลิก';
+      if (!isPubWin && !isEarlyOk && !isPreOrderOk) {
         if (!isGlobalOpen && !earlyList.includes(found.awardCode)) {
-          return { ok: false, error: `ขณะนี้เปิดรอบตอบรับล่วงหน้าเฉพาะ 4 ประเภทรางวัลที่ผ่านการตรวจสอบเอกสารแล้ว (รางวัลอุบลคุรุคุณากรราชธานี, รางวัลอุบลเสมาคุณูปการ, รางวัลอุบลเสมาปูชนียกร และรางวัลอุบลเสมาจริยากร) สำหรับ “${found.awardName}” จะเปิดให้ตอบรับภายหลังประกาศผลอย่างเป็นทางการ (${db.settings.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570'})` };
+          return { ok: false, error: `ขณะนี้เปิดรอบตอบรับล่วงหน้าเฉพาะ 4 ประเภทรางวัลที่ผ่านการตรวจสอบเอกสารแล้ว (รางวัลอุบลคุรุคุณากรราชธานี, รางวัลอุบลเสมาคุณูปการ, รางวัลอุบลเสมาปูชนียกร และรางวัลอุบลเสมาจริยากร) สำหรับ “${found.awardName}” จะเปิดให้ตอบรับภายหลังประกาศผลอย่างเป็นทางการ (${annText})` };
         }
         return { ok: false, error: `ใบสมัครรหัส ${found.appCode} ปัจจุบันอยู่ในสถานะ “${found.status}” ต้องผ่านตรวจสอบเอกสารจากเจ้าหน้าที่ก่อนจึงจะสามารถทำแบบตอบรับล่วงหน้าได้` };
       }
       const info = window.AWARD_DATA.getAwardByCode(found.awardCode);
       const allowShipping = found.awardCode === 'RT' || found.awardCode === 'KN';
-      const certEnabled = String(db.settings.certOptionEnabled || '').toUpperCase() === 'TRUE';
+      const certEnabled = (isPreOrderOk && !isPubWin) ? false : String(db.settings.certOptionEnabled || '').toUpperCase() === 'TRUE';
+      const rawExisting = db.confirmations.find(c => c.appCode === found.appCode) || null;
+      const parseSlipsDemo = (c) => {
+        if (!c) return [];
+        try {
+          const arr = c.slipsJson ? JSON.parse(c.slipsJson) : null;
+          if (Array.isArray(arr) && arr.length) return arr;
+        } catch (e) {}
+        if (c.slipUrl) {
+          return [{ slipNo: 1, url: c.slipUrl, fileName: 'สลิปเดิมในระบบ', payerName: 'สลิปเดิมในระบบ (ก่อนเพิ่มช่องชื่อบัญชี)', bankName: '-', transferDate: '', transferTime: '', amount: Number(c.totalAmount || c.plaqueAmount || 0), uploadedAt: c.confirmedAt || '', legacy: true }];
+        }
+        return [];
+      };
+      const existingConfirmation = rawExisting ? Object.assign({}, rawExisting, {
+        slips: parseSlipsDemo(rawExisting),
+        slipCount: parseSlipsDemo(rawExisting).length,
+        slipTotalAmount: parseSlipsDemo(rawExisting).reduce((s, x) => s + Number(x.amount || 0), 0)
+      }) : null;
       return {
         ok: true,
-        isEarlyConfirm: !isPubWin && isEarlyOk,
+        isEarlyConfirm: !isPubWin && (isEarlyOk || isPreOrderOk),
+        isPreOrder: !isPubWin && isPreOrderOk,
         winner: {
           appCode: found.appCode, awardCode: found.awardCode, awardName: found.awardName,
           originalAwardName: found.originalAwardName || '',
-          fullName: found.fullName, position: found.position, academicRank: found.academicRank,
+          prefix: found.prefix || '', firstName: found.firstName || '', lastName: found.lastName || '',
+          fullName: found.fullName,
+          nameCorrection: (() => { try { return found.nameCorrectionJson ? JSON.parse(found.nameCorrectionJson) : null; } catch (e) { return null; } })(),
+          position: found.position, academicRank: found.academicRank,
           schoolOrOrg: found.schoolOrOrg, agency: found.agency, phone: found.phone,
           nominatorName: found.nominatorName || '', nominatorPhone: found.nominatorPhone || '',
           signer: info.signer, mustAttendSelf: info.mustAttendSelf, attendanceRule: info.attendanceRule,
-          allowShipping, isEarlyConfirm: !isPubWin && isEarlyOk
+          allowShipping, isEarlyConfirm: !isPubWin && (isEarlyOk || isPreOrderOk), isPreOrder: !isPubWin && isPreOrderOk
         },
         feeConfig: {
           certOptionEnabled: certEnabled,
@@ -942,6 +983,7 @@ window.ApiClient = (() => {
           shippingFee: Number(db.settings.shippingFeeAmount || 100),
           allowShipping,
           allowOfficePickup: allowShipping,
+          announcementDateText: annText,
           paymentInfo: db.settings.plaquePaymentInfo || ''
         },
         plaqueConfig: {
@@ -950,7 +992,7 @@ window.ApiClient = (() => {
           plaqueBoxFeeAmount: Number(db.settings.plaqueBoxFeeAmount || 1200),
           plaquePaymentInfo: db.settings.plaquePaymentInfo
         },
-        existingConfirmation: db.confirmations.find(c => c.appCode === found.appCode) || null
+        existingConfirmation
       };
     }
 
@@ -1000,7 +1042,12 @@ window.ApiClient = (() => {
         payerType: data.payerType || 'ผู้ได้รับรางวัล',
         certFee, plaqueFee, plaqueBoxFee, shippingFee, totalAmount, plaqueAmount: totalAmount,
         slipUrl: existing ? (existing.slipUrl || '') : '',
-        note: data.note || '', confirmedAt: existing ? existing.confirmedAt : now, updatedAt: now
+        slipsJson: existing ? (existing.slipsJson || '') : '',
+        slipTotalAmount: existing ? Number(existing.slipTotalAmount || 0) : 0,
+        slipCount: existing ? Number(existing.slipCount || 0) : 0,
+        payerAccountSummary: existing ? (existing.payerAccountSummary || '') : '',
+        note: verify.isPreOrder ? `[จองโล่ล่วงหน้าหลังสมัคร]${data.note ? ' ' + data.note : ''}` : (data.note || ''),
+        confirmedAt: existing ? existing.confirmedAt : now, updatedAt: now
       };
       const idx = db.confirmations.findIndex(c => c.appCode === rec.appCode);
       if (idx > -1) db.confirmations[idx] = rec; else db.confirmations.push(rec);
@@ -1010,9 +1057,79 @@ window.ApiClient = (() => {
     }
 
     if (action === 'uploadConfirmationSlip') {
-      const c = db.confirmations.find(x => x.appCode === String(data.appCode || '').toUpperCase());
-      if (c) { c.slipUrl = '#demo-slip'; saveDb(db); }
-      return { ok: true, slipUrl: '#demo-slip' };
+      const code = String(data.appCode || '').toUpperCase();
+      const c = db.confirmations.find(x => x.appCode === code);
+      if (!c) return { ok: false, error: 'กรุณาบันทึกข้อมูลการตอบรับก่อนแนบหลักฐาน' };
+      const payerName = String(data.payerName || '').trim();
+      const bankName = String(data.bankName || '').trim();
+      const transferDate = String(data.transferDate || '').trim();
+      const transferTime = String(data.transferTime || '').trim();
+      const slipAmount = Number(data.slipAmount || 0);
+      if (!payerName || !bankName || !transferDate || !transferTime || !(slipAmount > 0)) {
+        return { ok: false, error: 'กรุณากรอกข้อมูลสลิปให้ครบถ้วน (ชื่อ–สกุลเจ้าของบัญชีที่โอน, ธนาคาร, วันที่, เวลา และยอดเงิน)' };
+      }
+      let slips = [];
+      try { slips = c.slipsJson ? JSON.parse(c.slipsJson) : []; } catch (e) { slips = []; }
+      if (!slips.length && c.slipUrl) {
+        slips.push({ slipNo: 1, url: c.slipUrl, fileName: 'สลิปเดิมในระบบ', payerName: 'สลิปเดิมในระบบ', bankName: '-', transferDate: '', transferTime: '', amount: Number(c.totalAmount || 0), uploadedAt: c.confirmedAt || '', legacy: true });
+      }
+      if (slips.length >= 5) return { ok: false, error: 'แนบสลิปครบสูงสุด 5 ใบแล้ว' };
+      const newSlip = {
+        slipNo: slips.length + 1,
+        url: '#demo-slip-' + (slips.length + 1),
+        fileName: data.fileName || `SLIP_${code}_${slips.length + 1}.jpg`,
+        payerName, bankName, transferDate, transferTime,
+        amount: Math.round(slipAmount * 100) / 100,
+        note: String(data.slipNote || '').trim(),
+        uploadedAt: nowStr(),
+        legacy: false
+      };
+      slips.push(newSlip);
+      const slipTotalAmount = slips.reduce((s, x) => s + Number(x.amount || 0), 0);
+      c.slipUrl = newSlip.url;
+      c.slipsJson = JSON.stringify(slips);
+      c.slipTotalAmount = slipTotalAmount;
+      c.slipCount = slips.length;
+      c.payerAccountSummary = slips.map(s => `#${s.slipNo} ${s.payerName} (${s.bankName} ${s.transferDate} ${s.transferTime} น. = ${s.amount.toLocaleString()} บ.)`).join(' | ');
+      c.updatedAt = nowStr();
+      saveDb(db);
+      return { ok: true, slipUrl: newSlip.url, slip: newSlip, slips, slipTotalAmount, slipCount: slips.length };
+    }
+
+    if (action === 'submitNameCorrectionRequest') {
+      const code = String(data.appCode || '').trim().toUpperCase();
+      const cid = window.Utils.normalizeIdentityId(data.citizenId);
+      const app = db.applications.find(a => a.appCode === code && window.Utils.normalizeIdentityId(a.citizenId) === cid);
+      if (!app) return { ok: false, error: 'ไม่พบใบสมัครหรือเลขประจำตัวประชาชนไม่ตรงกัน' };
+      const reqPrefix = String(data.prefix || '').trim();
+      const reqFirst = String(data.firstName || '').trim();
+      const reqLast = String(data.lastName || '').trim();
+      if (!reqPrefix || !reqFirst || !reqLast) return { ok: false, error: 'กรุณากรอกคำนำหน้า ชื่อ และนามสกุลให้ครบถ้วน' };
+      const reqFullName = `${reqPrefix}${reqFirst} ${reqLast}`.replace(/\s+/g, ' ').trim();
+      const payload = {
+        status: 'pending',
+        oldPrefix: app.prefix || '', oldFirstName: app.firstName || '', oldLastName: app.lastName || '', oldFullName: app.fullName || '',
+        requestedPrefix: reqPrefix, requestedFirstName: reqFirst, requestedLastName: reqLast, requestedFullName: reqFullName,
+        reason: String(data.reason || '').trim() || 'ผู้สมัครแจ้งขอแก้ไขตัวสะกดชื่อ–สกุล',
+        requestedAt: nowStr()
+      };
+      app.nameCorrectionJson = JSON.stringify(payload);
+      app.updatedAt = nowStr();
+      addLog(db, app.appCode, 'applicant', 'REQUEST_NAME_CORRECTION', app.appCode, `${app.fullName} -> ${reqFullName}`);
+      saveDb(db);
+      return { ok: true, appCode: app.appCode, nameCorrection: payload };
+    }
+
+    if (action === 'recordPreOrderDeferred') {
+      const code = String(data.appCode || '').trim().toUpperCase();
+      const cid = window.Utils.normalizeIdentityId(data.citizenId);
+      const app = db.applications.find(a => a.appCode === code && window.Utils.normalizeIdentityId(a.citizenId) === cid);
+      if (!app) return { ok: false, error: 'ไม่พบใบสมัคร' };
+      app.preOrderDeferredAt = nowStr();
+      app.updatedAt = app.preOrderDeferredAt;
+      addLog(db, app.appCode, 'applicant', 'PREORDER_DEFERRED', app.appCode, 'เลือกยังไม่สะดวกจองโล่ล่วงหน้า (Demo)');
+      saveDb(db);
+      return { ok: true, appCode: app.appCode, preOrderDeferredAt: app.preOrderDeferredAt };
     }
 
     if (action === 'submitSatisfaction') {
@@ -1323,6 +1440,18 @@ window.ApiClient = (() => {
         remainingQuota: 97
       };
       if (emailNotification.sent) app.lastApplicantNotifAt = `${now} (Email: ${app.email})`;
+
+      let earlyConfirmEmailNotification = { attempted: false, sent: false, alreadyConfirmed: false, email: app.email || '', reason: '' };
+      if (data.decision === 'ผ่านคุณสมบัติ-รอคัดเลือก') {
+        const alreadyConf = db.confirmations.some(c => c.appCode === app.appCode);
+        if (alreadyConf) {
+          earlyConfirmEmailNotification = { attempted: false, sent: false, alreadyConfirmed: true, email: app.email || '', reason: 'ผู้สมัครสั่งจองโล่รางวัลล่วงหน้าไว้แล้ว' };
+        } else if (!app.earlyConfirmEmailSentAt && hasEmail) {
+          app.earlyConfirmEmailSentAt = `${now} (Demo Relay: ${app.email})`;
+          earlyConfirmEmailNotification = { attempted: true, sent: true, alreadyConfirmed: false, sentVia: 'Demo Relay', email: app.email };
+        }
+      }
+
       addLog(db, user.username, user.role, 'STAFF_REVIEW', app.appCode, `${data.decision} ${data.note || ''}`);
       saveDb(db);
       return {
@@ -1333,7 +1462,9 @@ window.ApiClient = (() => {
         staffReviewedAt: app.staffReviewedAt,
         updatedAt: app.updatedAt,
         lastApplicantNotifAt: app.lastApplicantNotifAt || '',
-        emailNotification
+        earlyConfirmEmailSentAt: app.earlyConfirmEmailSentAt || '',
+        emailNotification,
+        earlyConfirmEmailNotification
       };
     }
 
@@ -1725,6 +1856,61 @@ window.ApiClient = (() => {
         return { slot: idx + 1, hintEmail: h, configured: true, ok: true, senderEmail: h, remainingQuota: 100, status: 'พร้อมใช้งาน (เหลือ 100 ฉบับ — Demo)' };
       });
       return { ok: true, primaryRemainingQuota: 100, totalBackupQuota: totalBackup, totalCombinedQuota: 100 + totalBackup, relays };
+    }
+
+    if (action === 'adminSendSupplementExtensionEmailBatch') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      const limit = Math.min(120, Math.max(1, Number(data.batchLimit || 50)));
+      const force = !!data.forceResend;
+      const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      let sentCount = 0, skippedNoEmail = 0, remainingPending = 0, totalSupplementApps = 0, alreadySentBefore = 0;
+      const sentList = [];
+      const now = nowStr();
+      db.applications.forEach(a => {
+        if (a.status !== 'ขอเอกสารเพิ่มเติม') return;
+        totalSupplementApps++;
+        if (a.extSuppNotifSentAt && !force) { alreadySentBefore++; return; }
+        if (!emailRe.test(String(a.email || '').trim())) { skippedNoEmail++; return; }
+        if (sentCount >= limit) { remainingPending++; return; }
+        a.extSuppNotifSentAt = `${now} (Demo Relay)`;
+        sentCount++;
+        sentList.push({ appCode: a.appCode, fullName: a.fullName, email: a.email, sentVia: 'Demo Relay' });
+      });
+      if (sentCount) addLog(db, user.username, 'admin', 'SEND_EXT_SUPP_EMAIL_BATCH', 'BATCH', `ส่งแจ้งขยายเวลาขอเอกสารเพิ่มเติม ${sentCount} ราย (Demo)`);
+      saveDb(db);
+      return { ok: true, sentCount, failedCount: 0, skippedNoEmail, alreadySentBefore, remainingPending, totalSupplementApps, sentList, failedList: [] };
+    }
+
+    if (action === 'adminResolveNameCorrection') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      const code = String(data.appCode || '').trim().toUpperCase();
+      const decision = String(data.decision || '').trim().toLowerCase();
+      const app = db.applications.find(a => a.appCode === code);
+      if (!app) return { ok: false, error: 'ไม่พบใบสมัคร' };
+      let req = null;
+      try { req = app.nameCorrectionJson ? JSON.parse(app.nameCorrectionJson) : null; } catch (e) {}
+      if (!req) return { ok: false, error: 'ไม่พบคำขอแก้ไขชื่อ' };
+      const now = nowStr();
+      const resolved = Object.assign({}, req, {
+        status: decision === 'approve' ? 'approved' : 'rejected',
+        resolvedBy: user.fullName,
+        resolvedAt: now,
+        adminNote: String(data.adminNote || '').trim()
+      });
+      app.nameCorrectionJson = JSON.stringify(resolved);
+      let confirmationSynced = false;
+      if (decision === 'approve') {
+        app.prefix = req.requestedPrefix;
+        app.firstName = req.requestedFirstName;
+        app.lastName = req.requestedLastName;
+        app.fullName = req.requestedFullName;
+        const conf = db.confirmations.find(c => c.appCode === code);
+        if (conf) { conf.confirmedFullName = req.requestedFullName; conf.updatedAt = now; confirmationSynced = true; }
+      }
+      app.updatedAt = now;
+      addLog(db, user.username, 'admin', decision === 'approve' ? 'APPROVE_NAME_CORRECTION' : 'REJECT_NAME_CORRECTION', code, `${req.oldFullName} -> ${req.requestedFullName}`);
+      saveDb(db);
+      return { ok: true, appCode: code, decision, fullName: app.fullName, confirmationSynced, nameCorrection: resolved };
     }
 
     if (action === 'adminGetAuditLogs') {

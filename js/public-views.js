@@ -742,6 +742,276 @@ window.PublicViews = (() => {
   // --------------------------------------------------------------------------
   // ด่านที่ 1: คัดกรองคุณสมบัติ ตรวจเพชรเสมา 2568 (48 ราย) และยินยอมหมายเหตุ
   // --------------------------------------------------------------------------
+  const THAI_BANKS = [
+    'ธนาคารกรุงไทย (KTB)',
+    'ธนาคารกสิกรไทย (KBANK)',
+    'ธนาคารไทยพาณิชย์ (SCB)',
+    'ธนาคารกรุงเทพ (BBL)',
+    'ธนาคารออมสิน (GSB)',
+    'ธนาคารกรุงศรีอยุธยา (BAY)',
+    'ธนาคารทหารไทยธนชาต (ttb)',
+    'ธนาคารเพื่อการเกษตรและสหกรณ์การเกษตร (ธ.ก.ส.)',
+    'พร้อมเพย์ / ธนาคารอื่นๆ'
+  ];
+
+  function detectDuplicatePrefixIssue(prefix, firstName) {
+    const p = String(prefix || '').trim();
+    const f = String(firstName || '').trim();
+    if (!f) return { hasIssue: false, message: '' };
+    const known = ['ว่าที่ร้อยตรีหญิง', 'ว่าที่ร้อยตรี', 'ว่าที่ร้อยโทหญิง', 'ว่าที่ร้อยโท', 'ว่าที่ร้อยเอกหญิง', 'ว่าที่ร้อยเอก', 'นางสาว', 'นาย', 'นาง', 'ดร.', 'ผศ.', 'รศ.', 'ศ.'];
+    if (p && f.startsWith(p) && f.length > p.length) {
+      return {
+        hasIssue: true,
+        duplicateToken: p,
+        suggestedFirstName: f.slice(p.length).trim(),
+        message: `ตรวจพบคำนำหน้า “${p}” ซ้ำในช่องชื่อจริง (จะทำให้พิมพ์เป็น “${p}${f}” บนโล่รางวัล)`
+      };
+    }
+    for (let i = 0; i < known.length; i++) {
+      const k = known[i];
+      if (f.startsWith(k) && f.length > k.length && (k === 'นางสาว' || k === 'นาย' || k.startsWith('ว่าที่') || k.includes('.'))) {
+        return {
+          hasIssue: true,
+          duplicateToken: k,
+          suggestedFirstName: f.slice(k.length).trim(),
+          message: `ตรวจพบคำนำหน้า “${k}” ปนอยู่ในช่องชื่อจริง กรุณาลบออกเพื่อไม่ให้คำนำหน้าซ้ำบนโล่รางวัล`
+        };
+      }
+    }
+    if (/[0-9]/.test(f)) {
+      return { hasIssue: true, duplicateToken: '', suggestedFirstName: f.replace(/[0-9]/g, '').trim(), message: 'ตรวจพบตัวเลขปนอยู่ในช่องชื่อจริง กรุณาตรวจสอบตัวสะกดอีกครั้ง' };
+    }
+    if (/\s{2,}/.test(f)) {
+      return { hasIssue: true, duplicateToken: '', suggestedFirstName: f.replace(/\s+/g, ' ').trim(), message: 'ตรวจพบการเว้นวรรคซ้อนกันในช่องชื่อจริง' };
+    }
+    return { hasIssue: false, message: '' };
+  }
+
+  function buildEngravedFullName(prefix, firstName, lastName) {
+    const p = String(prefix || '').trim();
+    const f = String(firstName || '').trim().replace(/\s+/g, ' ');
+    const l = String(lastName || '').trim().replace(/\s+/g, ' ');
+    if (!p && !f && !l) return '';
+    return `${p}${f}${l ? ' ' + l : ''}`.trim();
+  }
+
+  function parseClientSlips(conf) {
+    if (!conf) return [];
+    if (Array.isArray(conf.slips) && conf.slips.length) return conf.slips;
+    if (conf.slipsJson) {
+      try {
+        const parsed = JSON.parse(conf.slipsJson);
+        if (Array.isArray(parsed) && parsed.length) return parsed;
+      } catch (e) {}
+    }
+    if (conf.slipUrl) {
+      return [{
+        slipNo: 1,
+        url: conf.slipUrl,
+        fileName: 'สลิปเดิมในระบบ',
+        payerName: 'สลิปเดิมในระบบ (ก่อนปรับปรุงช่องชื่อบัญชี)',
+        bankName: '-',
+        transferDate: '',
+        transferTime: '',
+        amount: Number(conf.totalAmount || conf.plaqueAmount || 0),
+        uploadedAt: conf.confirmedAt || conf.updatedAt || '',
+        legacy: true
+      }];
+    }
+    return [];
+  }
+
+  function renderNameEngravingVerificationCardHtml(info, idPrefix, prefillCitizenId = '') {
+    const nc = info.nameCorrection || null;
+    const isPending = nc && nc.status === 'pending';
+    const isApproved = nc && nc.status === 'approved';
+    const curPrefix = info.prefix || '';
+    const isKnownPrefix = !curPrefix || D.PREFIXES.includes(curPrefix);
+    const curPrefixSel = isKnownPrefix ? curPrefix : 'อื่นๆ';
+    const curPrefixOther = isKnownPrefix ? '' : curPrefix;
+
+    return `
+      <div class="plaque-guard-box" id="${idPrefix}_wrap" style="margin-top:16px;">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">
+          <div>
+            <div class="plaque-guard-title">${U.icon('shield', 18)} ตรวจสอบความถูกต้องของชื่อ–สกุลที่จะสลักบนโล่รางวัล (ด่านตรวจสอบโดยผู้สมัคร)</div>
+            <div style="font-size:0.84rem; color:var(--ink-secondary);">กรุณาตรวจทานตัวสะกดคำนำหน้า ชื่อ และนามสกุลด้านล่าง หากพบคำผิดหรือคำนำหน้าซ้ำ สามารถกดปุ่มแจ้งขอแก้ไขส่งตรงถึงผู้ดูแลระบบได้ทันที</div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="${idPrefix}_btnToggleFix" aria-expanded="false" aria-controls="${idPrefix}_fixForm">
+            ${U.icon('edit', 14)} แจ้งขอแก้ไขตัวสะกดชื่อ–สกุล
+          </button>
+        </div>
+
+        <div class="plaque-specimen" style="margin-bottom:10px;">
+          <div class="plaque-specimen-inner">
+            <div class="plaque-specimen-caption">ตัวอย่างชื่อ–สกุลที่จะใช้จัดทำโล่รางวัลเกียรติยศ</div>
+            <div class="plaque-specimen-name" id="${idPrefix}_displayName">${esc(info.fullName || '-')}</div>
+            <div class="plaque-specimen-award">${esc(info.awardName || '')}</div>
+          </div>
+        </div>
+
+        ${isPending ? `
+          <div class="notice warn" style="margin:8px 0 0;">
+            ${U.icon('clock', 17)}
+            <div>
+              <strong>ส่งคำขอแก้ไขตัวสะกดเรียบร้อยแล้ว (รอผู้ดูแลระบบอนุมัติ):</strong>
+              ขอแก้ไขเป็น <strong>“${esc(nc.requestedFullName)}”</strong> (แจ้งเมื่อ ${U.formatThaiDateTime(nc.requestedAt)})
+            </div>
+          </div>
+        ` : (isApproved ? `
+          <div class="notice ok" style="margin:8px 0 0;">
+            ${U.icon('checkCircle', 17)}
+            <div><strong>ผู้ดูแลระบบอนุมัติปรับแก้ตัวสะกดเรียบร้อยแล้ว</strong> เมื่อ ${U.formatThaiDateTime(nc.resolvedAt)}</div>
+          </div>
+        ` : '')}
+
+        <form id="${idPrefix}_fixForm" class="name-fix-inline-form hidden" novalidate>
+          <div style="font-weight:700; color:var(--purple-950); margin-bottom:10px;">แจ้งขอแก้ไขตัวสะกดชื่อ–สกุล (ส่งเข้าคิวให้ผู้ดูแลระบบอนุมัติ)</div>
+          <div class="form-grid-3" style="margin-bottom:10px;">
+            <div class="field">
+              <label for="${idPrefix}_fxPrefix">คำนำหน้าที่ถูกต้อง <span class="req">*</span></label>
+              <select id="${idPrefix}_fxPrefix" required>
+                <option value="">-- เลือกคำนำหน้า --</option>
+                ${D.PREFIXES.map(p => `<option value="${esc(p)}" ${curPrefixSel === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}
+              </select>
+              <div id="${idPrefix}_fxPrefixOtherWrap" class="${curPrefixSel === 'อื่นๆ' ? '' : 'hidden'}" style="margin-top:6px;">
+                <input type="text" id="${idPrefix}_fxPrefixOther" value="${esc(curPrefixOther)}" placeholder="ระบุคำนำหน้า">
+              </div>
+            </div>
+            <div class="field">
+              <label for="${idPrefix}_fxFirst">ชื่อจริง (ไม่ต้องใส่คำนำหน้า) <span class="req">*</span></label>
+              <input type="text" id="${idPrefix}_fxFirst" value="${esc(info.firstName || '')}" placeholder="กรอกชื่อจริงที่ถูกต้อง" required>
+            </div>
+            <div class="field">
+              <label for="${idPrefix}_fxLast">นามสกุลที่ถูกต้อง <span class="req">*</span></label>
+              <input type="text" id="${idPrefix}_fxLast" value="${esc(info.lastName || '')}" placeholder="กรอกนามสกุลที่ถูกต้อง" required>
+            </div>
+          </div>
+          <div id="${idPrefix}_fxDupWarn" class="hidden" style="margin-bottom:10px;"></div>
+          <div class="form-grid" style="margin-bottom:12px;">
+            <div class="field">
+              <label for="${idPrefix}_fxCid">ยืนยันเลข ปชช. 13 หลัก หรือเลข Work Permit <span class="req">*</span></label>
+              <input type="text" id="${idPrefix}_fxCid" value="${esc(prefillCitizenId ? U.formatCitizenId(prefillCitizenId) : '')}" maxlength="24" placeholder="X-XXXX-XXXXX-XX-X หรือเลข Work Permit" required>
+            </div>
+            <div class="field">
+              <label for="${idPrefix}_fxReason">เหตุผล / รายละเอียดที่ต้องการแก้ไข</label>
+              <input type="text" id="${idPrefix}_fxReason" placeholder="เช่น คำนำหน้าซ้ำ / สะกดสระผิดตามบัตรประชาชน">
+            </div>
+          </div>
+          <div style="font-size:0.86rem; color:var(--purple-900); margin-bottom:12px;">
+            ตัวอย่างชื่อหลังแก้ไข: <strong id="${idPrefix}_fxPreview">${esc(info.fullName || '-')}</strong>
+          </div>
+          <div style="display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" id="${idPrefix}_btnCancelFix">ยกเลิก</button>
+            <button type="submit" class="btn btn-primary btn-sm" id="${idPrefix}_btnSubmitFix">${U.icon('send', 14)} ส่งคำขอแก้ไขตัวสะกดถึงผู้ดูแลระบบ</button>
+          </div>
+        </form>
+      </div>
+    `;
+  }
+
+  function bindNameEngravingVerificationCard(container, info, idPrefix, onUpdated) {
+    const toggleBtn = container.querySelector(`#${idPrefix}_btnToggleFix`);
+    const form = container.querySelector(`#${idPrefix}_fixForm`);
+    if (!toggleBtn || !form) return;
+
+    const pSel = form.querySelector(`#${idPrefix}_fxPrefix`);
+    const pOtherWrap = form.querySelector(`#${idPrefix}_fxPrefixOtherWrap`);
+    const pOther = form.querySelector(`#${idPrefix}_fxPrefixOther`);
+    const fInp = form.querySelector(`#${idPrefix}_fxFirst`);
+    const lInp = form.querySelector(`#${idPrefix}_fxLast`);
+    const cidInp = form.querySelector(`#${idPrefix}_fxCid`);
+    const dupEl = form.querySelector(`#${idPrefix}_fxDupWarn`);
+    const prevEl = form.querySelector(`#${idPrefix}_fxPreview`);
+
+    const readP = () => (pSel.value === 'อื่นๆ' ? (pOther.value || '').trim() : (pSel.value || '').trim());
+    const syncFixPreview = () => {
+      pOtherWrap.classList.toggle('hidden', pSel.value !== 'อื่นๆ');
+      const p = readP();
+      const f = fInp.value.trim();
+      const l = lInp.value.trim();
+      const dup = detectDuplicatePrefixIssue(p, f);
+      if (dup.hasIssue) {
+        dupEl.classList.remove('hidden');
+        dupEl.innerHTML = `<div class="notice err" style="margin:0;">${U.icon('alertCircle', 16)}<div>${esc(dup.message)} ${dup.suggestedFirstName ? `<button type="button" class="btn btn-secondary btn-sm" id="${idPrefix}_btnAutoFixDup" style="margin-left:8px;">แก้ไขอัตโนมัติ</button>` : ''}</div></div>`;
+        dupEl.querySelector(`#${idPrefix}_btnAutoFixDup`)?.addEventListener('click', () => {
+          fInp.value = dup.suggestedFirstName;
+          syncFixPreview();
+        });
+      } else {
+        dupEl.classList.add('hidden');
+        dupEl.innerHTML = '';
+      }
+      prevEl.textContent = buildEngravedFullName(p, f, l) || '-';
+    };
+
+    toggleBtn.addEventListener('click', () => {
+      const opening = form.classList.contains('hidden');
+      form.classList.toggle('hidden', !opening);
+      toggleBtn.setAttribute('aria-expanded', opening ? 'true' : 'false');
+      if (opening) {
+        syncFixPreview();
+        fInp.focus();
+      }
+    });
+    form.querySelector(`#${idPrefix}_btnCancelFix`)?.addEventListener('click', () => {
+      form.classList.add('hidden');
+      toggleBtn.setAttribute('aria-expanded', 'false');
+    });
+    cidInp?.addEventListener('input', () => {
+      if (!/[a-zA-Z]/.test(cidInp.value)) cidInp.value = U.formatCitizenId(cidInp.value);
+    });
+    [pSel, pOther, fInp, lInp].forEach(el => el?.addEventListener('input', syncFixPreview));
+    pSel?.addEventListener('change', syncFixPreview);
+
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const p = readP();
+      const f = fInp.value.trim();
+      const l = lInp.value.trim();
+      const cid = U.normalizeIdentityId(cidInp.value);
+      const reason = form.querySelector(`#${idPrefix}_fxReason`)?.value.trim() || '';
+
+      if (!p || !f || !l) {
+        window.App.toast('กรุณากรอกคำนำหน้า ชื่อ และนามสกุลที่ถูกต้องให้ครบถ้วน', 'err');
+        return;
+      }
+      const dup = detectDuplicatePrefixIssue(p, f);
+      if (dup.hasIssue) {
+        window.App.toast(dup.message, 'err');
+        fInp.focus();
+        return;
+      }
+      if (!U.isValidApplicantId(cid, true)) {
+        window.App.toast('กรุณากรอกเลขประจำตัวประชาชน 13 หลัก หรือเลข Work Permit ให้ถูกต้อง', 'err');
+        cidInp.focus();
+        return;
+      }
+
+      const btn = form.querySelector(`#${idPrefix}_btnSubmitFix`);
+      btn.disabled = true;
+      btn.textContent = 'กำลังส่งคำขอแก้ไขตัวสะกด...';
+      const res = await window.ApiClient.call('submitNameCorrectionRequest', {
+        appCode: info.appCode,
+        citizenId: cid,
+        prefix: p,
+        firstName: f,
+        lastName: l,
+        reason
+      });
+      if (!res.ok) {
+        window.App.toast(res.error || 'ไม่สามารถส่งคำขอแก้ไขได้', 'err');
+        btn.disabled = false;
+        btn.innerHTML = `${U.icon('send', 14)} ส่งคำขอแก้ไขตัวสะกดถึงผู้ดูแลระบบ`;
+        return;
+      }
+      window.App.toast('ส่งคำขอแก้ไขตัวสะกดชื่อ–สกุลเข้าคิวผู้ดูแลระบบเรียบร้อยแล้ว', 'ok');
+      form.classList.add('hidden');
+      toggleBtn.setAttribute('aria-expanded', 'false');
+      if (typeof onUpdated === 'function') onUpdated(res.nameCorrection);
+    });
+  }
+
   function renderPreScreeningGate(root, award, appState) {
     const isNom = award.code === 'PC';
     const isJR = award.code === 'JR';
@@ -837,6 +1107,35 @@ window.PublicViews = (() => {
                 <label for="sc_lastName">นามสกุล (ภาษาไทย) <span class="req">*</span></label>
                 <input type="text" id="sc_lastName" value="${esc(prev.lastName || '')}" placeholder="กรอกนามสกุล" required>
               </div>
+            </div>
+
+            <!-- ด่านที่ 1: ระบบป้องกันชื่อ–สกุลผิด (จับคำนำหน้าซ้ำ + ภาพจำลองป้ายสลักจริง + พิมพ์ยืนยันซ้ำ 2 ครั้ง + ติ๊กรับรองตัวสะกด) -->
+            <div class="plaque-guard-box" aria-label="ตรวจสอบตัวสะกดชื่อ–สกุลที่จะสลักบนโล่รางวัล">
+              <div class="plaque-guard-title">
+                ${U.icon('award', 18)} ตรวจสอบตัวสะกดชื่อ–สกุลก่อนสลักลงโล่รางวัลเกียรติยศ (ป้องกันพิมพ์ชื่อผิด)
+              </div>
+              <div id="sc_nameDupWarn" class="hidden" style="margin-bottom:10px;" aria-live="polite"></div>
+
+              <div class="plaque-specimen">
+                <div class="plaque-specimen-inner">
+                  <div class="plaque-specimen-caption">ภาพจำลองชื่อ–สกุลที่จะสลักจริงบนโล่รางวัลเกียรติยศ (อัปเดตทันทีขณะพิมพ์)</div>
+                  <div class="plaque-specimen-name" id="sc_plaquePreviewName">กรุณากรอกคำนำหน้า ชื่อ และนามสกุลด้านบน</div>
+                  <div class="plaque-specimen-award">${esc(award.name)} • งานวันครู ครั้งที่ 71 พ.ศ. 2570</div>
+                </div>
+              </div>
+
+              <div class="field" style="margin-bottom:12px;">
+                <label for="sc_confirmFullName">พิมพ์ยืนยัน “ชื่อ นามสกุล” อีกครั้งเพื่อป้องกันตัวสะกดผิด (ไม่ต้องใส่คำนำหน้า) <span class="req">*</span></label>
+                <input type="text" id="sc_confirmFullName" value="${esc(prev.firstName && prev.lastName ? `${prev.firstName} ${prev.lastName}` : '')}" placeholder="เช่น สมชาย ใจดี (พิมพ์ซ้ำให้ตรงกับช่องชื่อและนามสกุลด้านบน)" autocomplete="off" required aria-invalid="false">
+                <div id="sc_confirmNameState" aria-live="polite">
+                  <span class="name-match-pill is-idle">กรุณาพิมพ์ยืนยันชื่อและนามสกุลซ้ำอีกครั้งเพื่อตรวจสอบตัวสะกด</span>
+                </div>
+              </div>
+
+              <label class="check-box-row" style="background:#FFFFFF; border-color:#CFC2E8; margin:0;">
+                <input type="checkbox" id="sc_chkNameSpelling" required>
+                <span><strong>รับรองความถูกต้องของตัวสะกดชื่อ–สกุล:</strong> ข้าพเจ้าได้ตรวจสอบคำนำหน้า ชื่อ และนามสกุลบนภาพจำลองป้ายโล่รางวัลด้านบนแล้ว ยืนยันว่าสะกดถูกต้องครบถ้วนทุกตัวอักษรและไม่มีคำนำหน้าซ้ำ</span>
+              </label>
             </div>
 
             <!-- กล่องแจ้งเตือนอัตโนมัติทันทีเมื่อพิมพ์ชื่อตรงกับผู้เคยได้รับเพชรเสมา 2568 (48 ราย) -->
@@ -1032,6 +1331,91 @@ window.PublicViews = (() => {
       return hit;
     };
 
+    // ด่านที่ 1: Live Duplicate Prefix Detector + Plaque Preview + Double-Entry Match
+    const nameDupWarnEl = root.querySelector('#sc_nameDupWarn');
+    const plaquePrevNameEl = root.querySelector('#sc_plaquePreviewName');
+    const confirmFullNameEl = root.querySelector('#sc_confirmFullName');
+    const confirmNameStateEl = root.querySelector('#sc_confirmNameState');
+
+    const normalizeNameCmp = (s) => String(s || '').trim().replace(/\s+/g, ' ');
+    const isConfirmNameMatching = () => {
+      const p = readScPrefix();
+      const f = fnEl.value.trim().replace(/\s+/g, ' ');
+      const l = lnEl.value.trim().replace(/\s+/g, ' ');
+      const typed = normalizeNameCmp(confirmFullNameEl?.value || '');
+      if (!f || !l || !typed) return false;
+      const expectedShort = normalizeNameCmp(`${f} ${l}`);
+      const expectedFull = normalizeNameCmp(buildEngravedFullName(p, f, l));
+      return typed === expectedShort || typed === expectedFull;
+    };
+
+    const syncNameProtectionGate = (showMismatchError = false) => {
+      const p = readScPrefix();
+      const f = fnEl.value.trim();
+      const l = lnEl.value.trim();
+      const dup = detectDuplicatePrefixIssue(p, f);
+
+      if (nameDupWarnEl) {
+        if (dup.hasIssue) {
+          nameDupWarnEl.classList.remove('hidden');
+          nameDupWarnEl.innerHTML = `
+            <div class="notice err" style="margin:0; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;">
+              <div style="display:flex; gap:8px; align-items:flex-start;">
+                ${U.icon('alertCircle', 18)}
+                <div><strong>ตรวจพบความผิดปกติของชื่อ–สกุล:</strong> ${esc(dup.message)}</div>
+              </div>
+              ${dup.suggestedFirstName ? `<button type="button" class="btn btn-secondary btn-sm" id="btnAutoFixPrefixDup">แก้ไขคำนำหน้าซ้ำอัตโนมัติ</button>` : ''}
+            </div>
+          `;
+          nameDupWarnEl.querySelector('#btnAutoFixPrefixDup')?.addEventListener('click', () => {
+            fnEl.value = dup.suggestedFirstName;
+            syncNameProtectionGate(false);
+            checkLivePastPS();
+          });
+        } else {
+          nameDupWarnEl.classList.add('hidden');
+          nameDupWarnEl.innerHTML = '';
+        }
+      }
+
+      if (plaquePrevNameEl) {
+        const preview = buildEngravedFullName(p, f, l);
+        plaquePrevNameEl.textContent = preview || 'กรุณากรอกคำนำหน้า ชื่อ และนามสกุลด้านบน';
+      }
+
+      if (confirmFullNameEl && confirmNameStateEl) {
+        const typed = normalizeNameCmp(confirmFullNameEl.value);
+        if (!typed) {
+          confirmFullNameEl.setAttribute('aria-invalid', showMismatchError ? 'true' : 'false');
+          confirmNameStateEl.innerHTML = showMismatchError
+            ? '<span class="name-match-pill is-err">กรุณาพิมพ์ยืนยันชื่อและนามสกุลซ้ำอีกครั้ง</span>'
+            : '<span class="name-match-pill is-idle">กรุณาพิมพ์ยืนยันชื่อและนามสกุลซ้ำอีกครั้งเพื่อตรวจสอบตัวสะกด</span>';
+        } else if (isConfirmNameMatching()) {
+          confirmFullNameEl.setAttribute('aria-invalid', 'false');
+          confirmNameStateEl.innerHTML = '<span class="name-match-pill is-ok">✓ ตัวสะกดชื่อ–นามสกุลตรงกัน 100% พร้อมจัดทำโล่รางวัล</span>';
+        } else if (showMismatchError) {
+          confirmFullNameEl.setAttribute('aria-invalid', 'true');
+          confirmNameStateEl.innerHTML = `<span class="name-match-pill is-err">✗ ชื่อ–นามสกุลยังไม่ตรงกัน กรุณาตรวจสอบตัวสะกดให้ตรงกับ “${esc(normalizeNameCmp(`${f} ${l}`))}”</span>`;
+        } else {
+          confirmFullNameEl.setAttribute('aria-invalid', 'false');
+          confirmNameStateEl.innerHTML = '<span class="name-match-pill is-idle">กำลังพิมพ์ยืนยันชื่อ–นามสกุล... (ตรวจสอบเมื่อพิมพ์เสร็จ)</span>';
+        }
+      }
+    };
+
+    [prefixSelEl, prefixOtherEl, fnEl, lnEl].forEach(el => {
+      el?.addEventListener('input', () => syncNameProtectionGate(false));
+      el?.addEventListener('change', () => syncNameProtectionGate(false));
+    });
+    confirmFullNameEl?.addEventListener('input', () => {
+      if (isConfirmNameMatching()) syncNameProtectionGate(false);
+      else if (confirmFullNameEl.getAttribute('aria-invalid') === 'true') syncNameProtectionGate(false);
+    });
+    confirmFullNameEl?.addEventListener('blur', () => {
+      if (confirmFullNameEl.value.trim()) syncNameProtectionGate(true);
+    });
+    syncNameProtectionGate(false);
+
     fnEl?.addEventListener('input', checkLivePastPS);
     lnEl?.addEventListener('input', checkLivePastPS);
     checkLivePastPS();
@@ -1178,6 +1562,24 @@ window.PublicViews = (() => {
       }
       if (!prefix || !firstName || !lastName) {
         window.App.toast('กรุณากรอกคำนำหน้า ชื่อ และนามสกุลให้ครบถ้วน', 'err');
+        return;
+      }
+      const dupCheck = detectDuplicatePrefixIssue(prefix, firstName);
+      if (dupCheck.hasIssue) {
+        syncNameProtectionGate(true);
+        window.App.toast(dupCheck.message, 'err');
+        fnEl.focus();
+        return;
+      }
+      if (!isConfirmNameMatching()) {
+        syncNameProtectionGate(true);
+        window.App.toast('กรุณาพิมพ์ยืนยัน “ชื่อ นามสกุล” ในช่องยืนยันให้ตรงกับด้านบนทุกตัวอักษร', 'err');
+        confirmFullNameEl?.focus();
+        return;
+      }
+      if (!root.querySelector('#sc_chkNameSpelling')?.checked) {
+        window.App.toast('กรุณาติ๊กยืนยันรับรองความถูกต้องของตัวสะกดชื่อ–สกุลบนภาพจำลองป้ายโล่รางวัล', 'err');
+        root.querySelector('#sc_chkNameSpelling')?.focus();
         return;
       }
       if (!U.isValidApplicantId(citizenId, isForeignWorkPermit)) {
@@ -1976,7 +2378,18 @@ window.PublicViews = (() => {
       progBar.style.width = '100%';
       progPct.textContent = '100%';
 
-      applyState.receipt = fin;
+      const sc = applyState.screenedData || {};
+      const receiptData = Object.assign({}, fin, {
+        awardCode: fin.awardCode || award.code,
+        citizenId: sc.citizenId || '',
+        prefix: sc.prefix || '',
+        firstName: sc.firstName || '',
+        lastName: sc.lastName || '',
+        position: fin.position || (ctx.formSnapshot?.position || ''),
+        schoolOrOrg: fin.schoolOrOrg || (ctx.formSnapshot?.schoolOrOrg || ''),
+        phone: fin.phone || (ctx.formSnapshot?.phone || '')
+      });
+      applyState.receipt = receiptData;
       applyState.stage = 'receipt';
       applyState.pendingRetry = null;
       applyState.files = {};
@@ -1984,7 +2397,7 @@ window.PublicViews = (() => {
       applyState.surveySuggestion = '';
       await window.App.refreshBootstrap();
       window.App.toast(`ส่งใบสมัครและบันทึกแบบประเมินเรียบร้อย รหัสของท่านคือ ${fin.appCode}`, 'ok');
-      renderApplicationReceipt(root, fin, appState);
+      renderApplicationReceipt(root, receiptData, appState);
     } catch (err) {
       progLabel.textContent = `อัปโหลดสะดุดที่รหัส ${ctx.appCode}: ${err.message}`;
       retryWrap.classList.remove('hidden');
@@ -2044,9 +2457,112 @@ window.PublicViews = (() => {
               <button type="button" class="btn btn-secondary" id="btnNewApp">คัดกรองและยื่นรายการใหม่</button>
             </div>
           </div>
+
+          <!-- บริการอำนวยความสะดวกสั่งจองจัดทำโล่รางวัลเกียรติยศล่วงหน้า (เฉพาะ 2 รูปแบบโล่รางวัล — ไม่เอ่ยถึงเกียรติบัตร) -->
+          <div class="preorder-service-card no-print" id="receiptPreOrderCard">
+            <div class="preorder-service-head">
+              <h3>${U.icon('award', 20)} บริการอำนวยความสะดวกสั่งจองจัดทำโล่รางวัลเกียรติยศล่วงหน้า</h3>
+              <p>
+                เพื่อให้การจัดทำโล่รางวัลเกียรติยศเสร็จทันพิธีมอบรางวัลใน<span class="nowrap">งานวันครู ครั้งที่ 71</span> (<span class="nowrap">วันเสาร์ที่ 16 มกราคม 2570</span> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span>)
+                ซึ่งภายหลังประกาศผลการคัดเลือก (<span class="nowrap">วันจันทร์ที่ 4 มกราคม 2570</span>) จะมีระยะเวลาดำเนินการผลิตเพียง <span class="nowrap">10 วันทำการ</span> —
+                ทั้งนี้ หากท่านไม่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการ <span class="nowrap">สำนักงานศึกษาธิการจังหวัดอุบลราชธานี</span>จะดำเนินการ<strong>คืนค่าใช้จ่ายเต็มจำนวน 100%</strong>
+              </p>
+            </div>
+            <div class="preorder-service-body" id="receiptPreOrderBody">
+              <div class="preorder-options-grid">
+                <div class="preorder-option-tile">
+                  <div>
+                    <div style="font-size:1.05rem; font-weight:800; color:var(--purple-950); margin-bottom:6px;">โล่รางวัลเกียรติยศ</div>
+                    <div class="preorder-option-price">1,000 บาท</div>
+                    <p style="margin:8px 0 0; font-size:0.86rem; color:var(--ink-secondary); line-height:1.58;">โล่รางวัลเกียรติยศสลักชื่อ–นามสกุลและประเภทรางวัลอย่างประณีตสมเกียรติ สำหรับเข้ารับในงานวันครู ครั้งที่ 71</p>
+                  </div>
+                  <button type="button" class="btn btn-primary" data-preorder-pick="plaque">${U.icon('checkCircle', 16)} สั่งจองโล่รางวัลเกียรติยศ (1,000 บาท)</button>
+                </div>
+                <div class="preorder-option-tile is-featured">
+                  <div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
+                      <span style="font-size:1.05rem; font-weight:800; color:var(--purple-950);">โล่รางวัลเกียรติยศ พร้อมกล่องกำมะหยี่หรู</span>
+                      <span class="badge badge-gold">ยอดนิยม</span>
+                    </div>
+                    <div class="preorder-option-price">1,200 บาท</div>
+                    <p style="margin:8px 0 0; font-size:0.86rem; color:var(--ink-secondary); line-height:1.58;">โล่รางวัลเกียรติยศบรรจุในกล่องกำมะหยี่บุผ้าอย่างดี แข็งแรง สง่างาม และสะดวกในการเก็บรักษา</p>
+                  </div>
+                  <button type="button" class="btn btn-gold" data-preorder-pick="plaqueBox">${U.icon('checkCircle', 16)} สั่งจองโล่รางวัลพร้อมกล่องกำมะหยี่ (1,200 บาท)</button>
+                </div>
+              </div>
+              <div style="text-align:center;">
+                <button type="button" class="btn btn-secondary" id="btnDeclinePreOrder">
+                  ยังไม่สะดวกจองตอนนี้ (ค่อยแจ้งความประสงค์หลังประกาศผล 4 มกราคม 2570 — มี 2 รูปแบบโล่รางวัลเช่นเดิม)
+                </button>
+              </div>
+              <div id="receiptPreOrderHost" style="margin-top:18px;"></div>
+            </div>
+          </div>
         </div>
       </section>
     `;
+
+    root.querySelector('#btnDeclinePreOrder')?.addEventListener('click', () => {
+      // บันทึกสถานะไว้ในระบบเพื่อแจ้งเตือนทางอีเมลอีกครั้งเมื่อเจ้าหน้าที่ตรวจเอกสารเบื้องต้นผ่านแล้ว
+      if (rec.appCode && rec.citizenId) {
+        window.ApiClient.call('recordPreOrderDeferred', { appCode: rec.appCode, citizenId: rec.citizenId }).catch(() => {});
+      }
+      const body = root.querySelector('#receiptPreOrderBody');
+      if (body) {
+        body.innerHTML = `
+          <div class="notice info" style="margin:0;">
+            ${U.icon('checkCircle', 18)}
+            <div>
+              <strong>รับทราบความประสงค์เรียบร้อยแล้ว</strong><br>
+              เมื่อเจ้าหน้าที่ตรวจสอบคุณสมบัติและเอกสารเบื้องต้นของท่านผ่านแล้ว ระบบจะจัดส่งอีเมลแจ้งลิงก์บริการสั่งจองโล่รางวัลเกียรติยศล่วงหน้าให้ท่านอีกครั้งเผื่อเปลี่ยนใจ
+              หรือหากยังไม่สะดวก สามารถรอแจ้งความประสงค์ภายหลังประกาศผลการคัดเลือก <span class="nowrap">วันจันทร์ที่ 4 มกราคม 2570</span> ได้เช่นเดิม (มี 2 รูปแบบโล่รางวัลเกียรติยศ: <strong>โล่รางวัล 1,000 บาท</strong> และ <strong>โล่รางวัลพร้อมกล่องกำมะหยี่หรู 1,200 บาท</strong>) โดยใช้เลขประจำตัวประชาชน 13 หลัก หรือรหัสใบสมัคร <strong>${esc(rec.appCode)}</strong>
+            </div>
+          </div>
+        `;
+      }
+    });
+
+    root.querySelectorAll('[data-preorder-pick]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const pick = btn.getAttribute('data-preorder-pick');
+        const pHost = root.querySelector('#receiptPreOrderHost');
+        if (!pHost) return;
+        const aw = D.getAwardByCode(rec.awardCode || 'RT');
+        const settingsNow = appState?.bootstrap?.settings || {};
+        const preWinner = {
+          appCode: rec.appCode,
+          awardCode: aw.code,
+          awardName: rec.awardName || aw.name,
+          prefix: rec.prefix || '',
+          firstName: rec.firstName || '',
+          lastName: rec.lastName || '',
+          fullName: rec.fullName || '',
+          position: rec.position || '',
+          schoolOrOrg: rec.schoolOrOrg || '',
+          phone: rec.phone || '',
+          nominatorName: rec.nominatorName || '',
+          nominatorPhone: rec.nominatorPhone || '',
+          signer: aw.signer || '',
+          attendanceRule: aw.attendanceRule || 'flexible',
+          allowShipping: aw.code === 'RT' || aw.code === 'KN',
+          isEarlyConfirm: true,
+          isPreOrder: true
+        };
+        const preFeeCfg = {
+          certOptionEnabled: false,
+          certFee: 0,
+          plaqueFee: Number(settingsNow.plaqueFeeAmount) > 0 ? Number(settingsNow.plaqueFeeAmount) : 1000,
+          plaqueBoxFee: Number(settingsNow.plaqueBoxFeeAmount) > 0 ? Number(settingsNow.plaqueBoxFeeAmount) : 1200,
+          shippingFee: Number(settingsNow.shippingFeeAmount) > 0 ? Number(settingsNow.shippingFeeAmount) : 100,
+          allowShipping: aw.code === 'RT' || aw.code === 'KN',
+          announcementDateText: settingsNow.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570',
+          isPreOrder: true,
+          preselectPlaque: pick
+        };
+        renderWinnerConfirmationForm(pHost, preWinner, preFeeCfg, null, rec.citizenId || '', false);
+        pHost.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    });
 
     root.querySelector('#btnCopyCode')?.addEventListener('click', async () => {
       try {
@@ -2350,6 +2866,8 @@ window.PublicViews = (() => {
             </div>
           ` : ''}
 
+          ${renderNameEngravingVerificationCardHtml(app, 'stNameFix')}
+
           ${isUploadableStatus ? (
             canSupp ? `
               <div class="supplement-upload-card">
@@ -2485,6 +3003,11 @@ window.PublicViews = (() => {
       // Bind A4 Print button for Applicant Evaluation Card (กรรมการคนที่ 1, 2, ...)
       resArea.querySelector('#btnPrintPublicEvalA4')?.addEventListener('click', () => {
         printApplicantEvaluationCardA4(app);
+      });
+
+      // Bind ด่านที่ 2: แจ้งขอแก้ไขตัวสะกดชื่อ–สกุลจากหน้าตรวจสอบสถานะ
+      bindNameEngravingVerificationCard(resArea, app, 'stNameFix', async () => {
+        await runLookup(app.appCode);
       });
 
       // Bind PS -> RT Fallback Accept Form
@@ -2832,6 +3355,7 @@ window.PublicViews = (() => {
     const isAdminLoggedIn = !!(storedUser && storedUser.role === 'admin');
     const startPreview = isAdminLoggedIn && String(params.preview || '') === '1';
     const prefillCode = String(params.code || '').trim().toUpperCase();
+    const isPreOrderLink = String(params.preorder || '') === '1' && !!prefillCode;
     const confirmAnnDateText = settings.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570';
 
     root.innerHTML = `
@@ -2849,7 +3373,7 @@ window.PublicViews = (() => {
 
       <section class="page-section">
         <div class="container">
-          ${!isConfirmFormOpen ? `
+          ${(!isConfirmFormOpen && !isPreOrderLink) ? `
             <div class="panel" style="max-width:900px; margin:0 auto;">
               <div class="notice gold">
                 ${U.icon('lock', 20)}
@@ -2879,7 +3403,19 @@ window.PublicViews = (() => {
             </div>
           ` : `
             <div class="panel" style="max-width:900px; margin:0 auto;">
-              ${isEarlyOpen ? `
+              ${isPreOrderLink ? `
+                <div class="notice ok confirm-formal-notice" style="margin-bottom:16px;">
+                  ${U.icon('award', 20)}
+                  <div class="confirm-formal-body">
+                    <strong class="confirm-formal-title">บริการอำนวยความสะดวกสั่งจองจัดทำโล่รางวัลเกียรติยศล่วงหน้า (รหัส ${esc(prefillCode)})</strong>
+                    <ul class="confirm-formal-list">
+                      <li><strong>รูปแบบโล่รางวัลเกียรติยศที่เปิดสั่งจอง (2 รูปแบบ):</strong> <strong><span class="nowrap">โล่รางวัลเกียรติยศ (1,000 บาท)</span></strong> และ <strong><span class="nowrap">โล่รางวัลเกียรติยศ พร้อมกล่องกำมะหยี่หรู (1,200 บาท)</span></strong></li>
+                      <li><strong>การรับประกันคืนเงิน 100%:</strong> เพื่อให้ผลิตทัน<span class="nowrap">งานวันครู ครั้งที่ 71</span> (<span class="nowrap">16 มกราคม 2570</span>) ทั้งนี้ หากไม่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการ <span class="nowrap">สำนักงานศึกษาธิการจังหวัดอุบลราชธานี</span>จะดำเนินการคืนค่าใช้จ่ายเต็มจำนวน 100%</li>
+                      <li><strong>กรณีที่ยังไม่สะดวกสั่งจองตอนนี้:</strong> สามารถรอแจ้งความประสงค์ภายหลังประกาศผลอย่างเป็นทางการ (<span class="nowrap">${esc(confirmAnnDateText)}</span>) ได้เช่นเดิม</li>
+                    </ul>
+                  </div>
+                </div>
+              ` : (isEarlyOpen ? `
                 <div class="notice ok confirm-formal-notice" style="margin-bottom:16px;">
                   ${U.icon('checkCircle', 20)}
                   <div class="confirm-formal-body">
@@ -2891,7 +3427,7 @@ window.PublicViews = (() => {
                     </ul>
                   </div>
                 </div>
-              ` : ''}
+              ` : '')}
               <div class="panel-head">
                 <h2>${U.icon('shield', 20)} ${isEarlyOpen ? 'ยืนยันตัวตนเพื่อทำแบบตอบรับล่วงหน้า (กรอกแค่เลข 13 หลักก็เข้าได้ทันที)' : 'ยืนยันตัวตนผู้มีรายชื่อในประกาศผล'}</h2>
                 ${isAdminLoggedIn ? `<button type="button" class="btn btn-secondary btn-sm" id="btnOpenAdminConfirmPreview">${U.icon('eye', 15)} ทดลองใช้งาน (โหมดแอดมิน)</button>` : ''}
@@ -2938,29 +3474,36 @@ window.PublicViews = (() => {
     const host = root.querySelector('#confirmFormHost');
     verifyForm?.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const appCode = (root.querySelector('#cnfAppCode')?.value || '').trim().toUpperCase();
-      const citizenId = U.normalizeIdentityId(root.querySelector('#cnfCitizenId')?.value || '');
-      if (!U.isValidApplicantId(citizenId, true)) {
-        host.innerHTML = `<div class="notice err">${U.icon('alertCircle', 18)}<div>กรุณากรอกเลขประจำตัวประชาชน 13 หลัก หรือเลข Work Permit (ครูต่างชาติ) ให้ครบถ้วนครับ</div></div>`;
-        return;
-      }
-      host.innerHTML = '<div class="loading-shell" style="padding:28px 0;"><div class="spinner"></div><p>กำลังตรวจสอบสิทธิ์กับฐานข้อมูล...</p></div>';
+      try {
+        const appCode = (root.querySelector('#cnfAppCode')?.value || '').trim().toUpperCase();
+        const citizenId = U.normalizeIdentityId(root.querySelector('#cnfCitizenId')?.value || '');
+        if (!U.isValidApplicantId(citizenId, true)) {
+          host.innerHTML = `<div class="notice err">${U.icon('alertCircle', 18)}<div>กรุณากรอกเลขประจำตัวประชาชน 13 หลัก หรือเลข Work Permit (ครูต่างชาติ) ให้ครบถ้วน</div></div>`;
+          return;
+        }
+        host.innerHTML = '<div class="loading-shell" style="padding:28px 0;"><div class="spinner"></div><p>กำลังตรวจสอบสิทธิ์กับฐานข้อมูล...</p></div>';
 
-      const res = await window.ApiClient.call('verifyWinnerForConfirmation', { appCode, citizenId });
-      if (!res.ok) {
-        host.innerHTML = `<div class="notice err">${U.icon('alertCircle', 18)}<div>${esc(res.error)}</div></div>`;
-        return;
-      }
+        const res = await window.ApiClient.call('verifyWinnerForConfirmation', { appCode, citizenId, allowPreOrder: isPreOrderLink });
+        if (!res || !res.ok) {
+          host.innerHTML = `<div class="notice err">${U.icon('alertCircle', 18)}<div>${esc(res?.error || 'ไม่สามารถตรวจสอบสิทธิ์ได้ กรุณาลองใหม่อีกครั้ง')}</div></div>`;
+          return;
+        }
 
-      const defaultFeeCfg = {
-        certOptionEnabled: settings.certOptionEnabled === true,
-        certFee: Number(settings.certFeeAmount) > 0 ? Number(settings.certFeeAmount) : 100,
-        plaqueFee: Number(settings.plaqueFeeAmount) > 0 ? Number(settings.plaqueFeeAmount) : 1000,
-        plaqueBoxFee: Number(settings.plaqueBoxFeeAmount) > 0 ? Number(settings.plaqueBoxFeeAmount) : 1200,
-        shippingFee: Number(settings.shippingFeeAmount) > 0 ? Number(settings.shippingFeeAmount) : 100,
-        allowShipping: (res.winner.awardCode === 'RT' || res.winner.awardCode === 'KN')
-      };
-      renderWinnerConfirmationForm(host, res.winner, Object.assign(defaultFeeCfg, res.feeConfig || {}), res.existingConfirmation, citizenId, false);
+        const defaultFeeCfg = {
+          certOptionEnabled: isPreOrderLink ? false : (settings.certOptionEnabled === true),
+          certFee: Number(settings.certFeeAmount) > 0 ? Number(settings.certFeeAmount) : 100,
+          plaqueFee: Number(settings.plaqueFeeAmount) > 0 ? Number(settings.plaqueFeeAmount) : 1000,
+          plaqueBoxFee: Number(settings.plaqueBoxFeeAmount) > 0 ? Number(settings.plaqueBoxFeeAmount) : 1200,
+          shippingFee: Number(settings.shippingFeeAmount) > 0 ? Number(settings.shippingFeeAmount) : 100,
+          allowShipping: (res.winner.awardCode === 'RT' || res.winner.awardCode === 'KN'),
+          announcementDateText: confirmAnnDateText,
+          isPreOrder: isPreOrderLink || !!res.isPreOrder
+        };
+        renderWinnerConfirmationForm(host, res.winner, Object.assign(defaultFeeCfg, res.feeConfig || {}), res.existingConfirmation, citizenId, false);
+      } catch (err) {
+        console.error('[confirm verify error]', err);
+        host.innerHTML = `<div class="notice err">${U.icon('alertCircle', 18)}<div>เกิดข้อผิดพลาดในการแสดงแบบตอบรับ: ${esc(err?.message || 'กรุณารีเฟรชหน้าเว็บและลองใหม่อีกครั้ง')}</div></div>`;
+      }
     });
   }
 
@@ -3026,20 +3569,30 @@ window.PublicViews = (() => {
     const allowMultiChannel = code === 'RT' || code === 'KN';
     const isPC = code === 'PC';
     const isSelfOnly = code === 'PS' || code === 'JR';
+    const isPreOrder = !!(winner.isPreOrder || feeCfg.isPreOrder);
+    const confirmAnnDateText = feeCfg.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570';
 
-    const certEnabled = !!feeCfg.certOptionEnabled;
+    const certEnabled = isPreOrder ? false : !!feeCfg.certOptionEnabled;
     const certFeeVal = Number(feeCfg.certFee) > 0 ? Number(feeCfg.certFee) : 100;
     const plaqueFeeVal = Number(feeCfg.plaqueFee) > 0 ? Number(feeCfg.plaqueFee) : 1000;
     const plaqueBoxFeeVal = Number(feeCfg.plaqueBoxFee) > 0 ? Number(feeCfg.plaqueBoxFee) : 1200;
     const shippingFeeVal = Number(feeCfg.shippingFee) > 0 ? Number(feeCfg.shippingFee) : 100;
+
+    const existingSlips = parseClientSlips(existing);
+    const existingSlipsSum = existingSlips.reduce((s, x) => s + Number(x.amount || 0), 0);
+    const todayIso = new Date(Date.now() + 7 * 3600 * 1000).toISOString().slice(0, 10);
 
     const prevAtt = existing?.attendanceType || 'ประสงค์เข้ารับรางวัลด้วยตนเอง (งานวันครู ครั้งที่ 71)';
     const normAtt = (prevAtt === 'มารับด้วยตนเอง' || prevAtt === 'ประสงค์เข้ารับรางวัลด้วยตนเอง')
       ? 'ประสงค์เข้ารับรางวัลด้วยตนเอง (งานวันครู ครั้งที่ 71)'
       : prevAtt;
     const prevWantCert = certEnabled && (existing ? String(existing.wantCertificate || '').includes('ประสงค์รับเกียรติบัตร') : true);
-    const prevWantPlaque = existing ? String(existing.wantPlaque || '').includes('ประสงค์รับโล่รางวัล') : false;
-    const prevWantPlaqueBox = existing ? String(existing.wantPlaqueBox || '').includes('ประสงค์รับโล่รางวัลพร้อมกล่อง') : false;
+    const prevWantPlaque = existing
+      ? String(existing.wantPlaque || '').includes('ประสงค์รับโล่รางวัล')
+      : (feeCfg.preselectPlaque === 'plaque');
+    const prevWantPlaqueBox = existing
+      ? String(existing.wantPlaqueBox || '').includes('ประสงค์รับโล่รางวัลพร้อมกล่อง')
+      : (feeCfg.preselectPlaque === 'plaqueBox');
 
     let attendanceOptionsHtml = '';
     if (isSelfOnly) {
@@ -3096,26 +3649,28 @@ window.PublicViews = (() => {
         <div class="notice ${isPreview ? 'info' : 'ok'}">
           ${U.icon('award', 20)}
           <div>
-            <strong>${isPreview ? '[จำลองทดสอบแอดมิน]' : (winner.isEarlyConfirm ? 'ตรวจสอบสิทธิ์รอบตอบรับล่วงหน้าผ่านเรียบร้อย!' : 'ตรวจสอบสิทธิ์ผ่านเรียบร้อย!')}</strong> ${esc(winner.awardName)}<br>
-            รหัสใบสมัคร: <span class="code-chip">${esc(winner.appCode)}</span> • เกียรติบัตรลงนามโดย: ${esc(winner.signer)}
+            <strong>${isPreview ? '[จำลองทดสอบแอดมิน]' : (isPreOrder ? 'แบบสั่งจองจัดทำโล่รางวัลเกียรติยศล่วงหน้า' : (winner.isEarlyConfirm ? 'ตรวจสอบสิทธิ์รอบตอบรับล่วงหน้าผ่านเรียบร้อย' : 'ตรวจสอบสิทธิ์ผ่านเรียบร้อย'))}</strong> — ${esc(winner.awardName)}<br>
+            รหัสใบสมัคร: <span class="code-chip">${esc(winner.appCode)}</span>${!isPreOrder && winner.signer ? ` • ลงนามโดย: ${esc(winner.signer)}` : ''}
             ${winner.originalAwardName ? `<br><span class="badge badge-gold" style="margin-top:4px;">โอนสิทธิ์จาก ${esc(winner.originalAwardName)}</span>` : ''}
           </div>
         </div>
 
-        ${winner.isEarlyConfirm ? `
+        ${(winner.isEarlyConfirm && !isPreOrder) ? `
           <div class="notice gold" style="margin-bottom:14px;">
             ${U.icon('shield', 18)}
             <div>
-              <strong>หมายเหตุสำคัญ (รอบตอบรับล่วงหน้าก่อนประกาศผลอย่างเป็นทางการ ${esc(confirmAnnDateText)}):</strong>
-              การตอบรับและชำระค่าจัดทำรางวัลนี้เปิดสำหรับ 4 รางวัลที่ผ่านตรวจสอบเอกสารแล้ว (<span class="nowrap">รางวัลอุบลคุรุคุณากรราชธานี</span>, <span class="nowrap">รางวัลอุบลเสมาคุณูปการ</span>, <span class="nowrap">รางวัลอุบลเสมาปูชนียกร</span> และ <span class="nowrap">รางวัลอุบลเสมาจริยากร</span>) เพื่อจัดเตรียมโล่รางวัลให้ทันพิธีมอบรางวัลในงานวันครู ครั้งที่ 71 ทั้งนี้ การตัดสินผลการคัดเลือกขึ้นอยู่กับคณะกรรมการเป็นที่สุด <strong>หากผู้สมัครไม่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการ สำนักงานศึกษาธิการจังหวัดอุบลราชธานีจะดำเนินการคืนค่าใช้จ่ายเต็มจำนวน 100%</strong>
+              <strong>หมายเหตุสำคัญ (รอบตอบรับล่วงหน้าก่อนประกาศผลอย่างเป็นทางการ <span class="nowrap">${esc(confirmAnnDateText)}</span>):</strong>
+              เปิดสำหรับ 4 ประเภทรางวัลที่ผ่านการตรวจสอบเอกสารแล้ว (<span class="nowrap">รางวัลอุบลคุรุคุณากรราชธานี</span>, <span class="nowrap">รางวัลอุบลเสมาคุณูปการ</span>, <span class="nowrap">รางวัลอุบลเสมาปูชนียกร</span> และ<span class="nowrap">รางวัลอุบลเสมาจริยากร</span>) เพื่อจัดเตรียมโล่รางวัลให้ทันพิธีมอบรางวัลในงานวันครู ครั้งที่ 71 ทั้งนี้ การตัดสินผลการคัดเลือกขึ้นอยู่กับคณะกรรมการเป็นที่สุด <strong>หากผู้สมัครไม่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการ สำนักงานศึกษาธิการจังหวัดอุบลราชธานีจะดำเนินการคืนค่าใช้จ่ายเต็มจำนวน 100%</strong>
             </div>
           </div>
         ` : ''}
 
-        ${existing ? `<div class="notice info">${U.icon('checkCircle', 18)}<div>ท่านได้บันทึกการตอบรับไว้แล้วเมื่อ ${U.formatThaiDateTime(existing.updatedAt)} (ยอดชำระ ${Number(existing.totalAmount || existing.plaqueAmount || 0).toLocaleString()} บาท) — สามารถตรวจสอบหรือแก้ไขข้อมูลแล้วกดบันทึกใหม่ได้</div></div>` : ''}
+        ${existing ? `<div class="notice info">${U.icon('checkCircle', 18)}<div>ท่านได้บันทึกการตอบรับไว้แล้วเมื่อ ${U.formatThaiDateTime(existing.updatedAt)} (ยอดจอง ${Number(existing.totalAmount || existing.plaqueAmount || 0).toLocaleString()} บาท • แนบสลิปแล้ว ${existingSlips.length} ใบ) — สามารถตรวจสอบ แก้ไขรายการ หรือแนบสลิปโอนเงินเพิ่มเติมได้ด้านล่างโดยสลิปเดิมจะไม่ถูกลบ</div></div>` : ''}
+
+        ${(!isPreview && !isPreOrder) ? renderNameEngravingVerificationCardHtml(winner, 'cnfNameFix', citizenId) : ''}
 
         <form id="winnerConfirmSubmitForm" novalidate>
-          <h3 style="margin:12px 0 14px; color:var(--purple-950);">1. ตรวจสอบข้อมูลสำหรับพิมพ์บน${certEnabled ? 'เกียรติบัตร / โล่รางวัล' : 'โล่รางวัล'}</h3>
+          <h3 style="margin:12px 0 14px; color:var(--purple-950);">1. ตรวจสอบข้อมูลสำหรับสลักบน${certEnabled ? 'เกียรติบัตร / โล่รางวัล' : 'โล่รางวัลเกียรติยศ'}</h3>
           <div class="form-grid" style="margin-bottom:20px;">
             <div class="field">
               <label for="wFullName">ชื่อ–สกุล (สำหรับพิมพ์ลง${certEnabled ? 'เกียรติบัตร/โล่รางวัล' : 'โล่รางวัล'}) <span class="req">*</span></label>
@@ -3165,8 +3720,8 @@ window.PublicViews = (() => {
             </div>
           </div>
 
-          <h3 style="margin:18px 0 8px; color:var(--purple-950);">3. ${certEnabled ? 'ตัวเลือกย่อยรายการรางวัลที่ประสงค์รับ (สามารถเลือกได้มากกว่า 1 ตัวเลือก)' : 'เลือกรายการโล่รางวัลที่ประสงค์รับ (เปิดรับเฉพาะประเภทโล่รางวัล / โล่รางวัลพร้อมกล่อง)'}</h3>
-          <p style="margin:0 0 12px; font-size:0.86rem; color:var(--ink-muted);">${certEnabled ? 'กรุณาติ๊กเลือกอย่างน้อย 1 รายการ ระบบจะคำนวณยอดชำระทั้งหมดให้อัตโนมัติ' : 'กรุณาติ๊กเลือก โล่รางวัล (1,000 บาท) หรือ โล่รางวัลพร้อมกล่อง (1,200 บาท) อย่างน้อย 1 รายการ ระบบจะคำนวณยอดชำระทั้งหมดให้อัตโนมัติ'}</p>
+          <h3 style="margin:18px 0 8px; color:var(--purple-950);">3. ${certEnabled ? 'ตัวเลือกย่อยรายการรางวัลที่ประสงค์รับ (สามารถเลือกได้มากกว่า 1 ตัวเลือก)' : 'เลือกรูปแบบโล่รางวัลเกียรติยศที่ประสงค์สั่งจอง'}</h3>
+          <p style="margin:0 0 12px; font-size:0.86rem; color:var(--ink-muted);">${certEnabled ? 'กรุณาติ๊กเลือกอย่างน้อย 1 รายการ ระบบจะคำนวณยอดชำระทั้งหมดให้อัตโนมัติ' : 'กรุณาเลือกรูปแบบโล่รางวัลเกียรติยศ (1,000 บาท) หรือ โล่รางวัลเกียรติยศ พร้อมกล่องกำมะหยี่หรู (1,200 บาท) ระบบจะคำนวณยอดชำระทั้งหมดให้อัตโนมัติ'}</p>
           <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:20px;">
             ${certEnabled ? `
               <label class="check-box-row" style="background:#FFFFFF;">
@@ -3176,16 +3731,16 @@ window.PublicViews = (() => {
             ` : ''}
             <label class="check-box-row" style="background:var(--gold-50); border-color:var(--gold-400);">
               <input type="checkbox" id="chkWantPlaque" ${prevWantPlaque ? 'checked' : ''}>
-              <span><strong>ประสงค์รับโล่รางวัล</strong> — ค่าใช้จ่าย <strong class="tabular" style="color:var(--purple-900);">${plaqueFeeVal.toLocaleString()} บาท</strong></span>
+              <span><strong>โล่รางวัลเกียรติยศ</strong> — ค่าจัดทำ <strong class="tabular" style="color:var(--purple-900);">${plaqueFeeVal.toLocaleString()} บาท</strong></span>
             </label>
             <label class="check-box-row" style="background:#FFF8E7; border-color:var(--gold-500);">
               <input type="checkbox" id="chkWantPlaqueBox" ${prevWantPlaqueBox ? 'checked' : ''}>
-              <span><strong>ประสงค์รับโล่รางวัลพร้อมกล่อง</strong> — ค่าใช้จ่าย <strong class="tabular" style="color:var(--purple-900);">${plaqueBoxFeeVal.toLocaleString()} บาท</strong></span>
+              <span><strong>โล่รางวัลเกียรติยศ พร้อมกล่องกำมะหยี่หรู</strong> — ค่าจัดทำ <strong class="tabular" style="color:var(--purple-900);">${plaqueBoxFeeVal.toLocaleString()} บาท</strong></span>
             </label>
           </div>
 
-          <!-- ส่วนสรุปยอดเงินอัตโนมัติ + QR Code พร้อมเพย์ + อัปโหลดสลิป -->
-          <h3 style="margin:18px 0 12px; color:var(--purple-950);">4. สรุปค่าใช้จ่าย ชำระเงินผ่าน QR Code พร้อมเพย์ และอัปโหลดสลิป</h3>
+          <!-- ส่วนสรุปยอดเงินอัตโนมัติ + QR Code พร้อมเพย์ + อัปโหลดสลิปหลายใบ (สูงสุด 5 ใบ) -->
+          <h3 style="margin:18px 0 12px; color:var(--purple-950);">4. สรุปค่าใช้จ่าย ชำระเงินผ่าน QR Code พร้อมเพย์ และแนบสลิปการโอนเงิน (รองรับสูงสุด 5 ใบ)</h3>
           <div class="payment-calc-grid">
             <div class="payment-qr-card">
               <div style="font-size:0.84rem; font-weight:700; color:var(--purple-950); margin-bottom:8px;">สแกน QR Code พร้อมเพย์เพื่อชำระเงิน</div>
@@ -3209,21 +3764,52 @@ window.PublicViews = (() => {
                 <strong id="feeTotalDisplay" class="tabular">0 บาท</strong>
               </div>
 
-              <div class="field" style="margin-top:14px;">
+              <div id="slipBalanceIndicator" class="slip-balance-banner is-short" aria-live="polite"></div>
+
+              <div class="field" style="margin-top:12px;">
                 <label for="payerType">ผู้รับผิดชอบค่าใช้จ่าย</label>
                 <select id="payerType">
                   <option value="ผู้ได้รับรางวัล" ${existing?.payerType === 'ผู้ได้รับรางวัล' ? 'selected' : ''}>ผู้ได้รับรางวัล</option>
                   <option value="หน่วยงานต้นสังกัด" ${existing?.payerType === 'หน่วยงานต้นสังกัด' ? 'selected' : ''}>หน่วยงานต้นสังกัด / สถานศึกษา</option>
                 </select>
               </div>
-
-              <div class="field" style="margin-top:12px;">
-                <label for="slipFile">อัปโหลดสลิปหลักฐานการชำระเงิน (JPG / PNG / PDF) <span class="req">${isPreview ? '(โหมดทดลอง — ไม่บังคับแนบ)' : (existing?.slipUrl ? '(แนบเดิมไว้แล้ว — เลือกใหม่หากต้องการเปลี่ยน)' : '*')}</span></label>
-                <input type="file" id="slipFile" accept=".jpg,.jpeg,.png,.pdf" style="font-family:var(--font-main);">
-                ${existing?.slipUrl ? `<span class="field-hint"><a href="${esc(existing.slipUrl)}" target="_blank" rel="noopener" style="color:var(--purple-800); font-weight:700;">ดูสลิปเดิมที่อัปโหลดไว้แล้ว ↗</a></span>` : '<span class="field-hint">กรุณาโอนเงินตามยอดรวมด้านบน แล้วแนบภาพสลิปให้เห็นยอดเงินและวันเวลาชัดเจน</span>'}
-                <div id="slipPreviewWrap" style="margin-top:8px;"></div>
-              </div>
             </div>
+          </div>
+
+          <!-- รายการสลิปเดิมที่บันทึกไว้ในระบบแล้ว (ไม่ลบเมื่อแนบเพิ่ม) -->
+          ${existingSlips.length ? `
+            <div class="slip-ledger-card" style="margin-top:16px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                <strong style="color:var(--purple-950);">สลิปที่แนบไว้ในระบบแล้ว (${existingSlips.length}/5 ใบ — เก็บรักษาครบทุกใบไม่ลบ)</strong>
+                <span class="badge badge-purple tabular">รวมยอดสลิปเดิม ${existingSlipsSum.toLocaleString()} บาท</span>
+              </div>
+              ${existingSlips.map((sl, idx) => `
+                <div class="slip-ledger-item">
+                  <div style="font-size:0.85rem; line-height:1.55;">
+                    <strong>สลิปใบที่ ${sl.slipNo || (idx + 1)}:</strong>
+                    บัญชีผู้โอน <strong>${esc(sl.payerName || '-')}</strong>
+                    ${sl.bankName && sl.bankName !== '-' ? ` • ${esc(sl.bankName)}` : ''}
+                    ${sl.transferDate || sl.transferTime ? `<br>โอนเมื่อ: <span class="tabular">${esc(sl.transferDate || '-')} ${sl.transferTime ? esc(sl.transferTime) + ' น.' : ''}</span>` : ''}
+                  </div>
+                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                    <strong class="tabular" style="color:var(--purple-900);">${Number(sl.amount || 0).toLocaleString()} บาท</strong>
+                    ${sl.url ? `<a href="${esc(sl.url)}" target="_blank" rel="noopener" class="badge badge-gold" style="text-decoration:none;">ดูสลิป ↗</a>` : ''}
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          <!-- ส่วนเพิ่มสลิปการโอนเงิน (รองรับสูงสุด 5 ใบ พร้อมชื่อบัญชีผู้โอน/ธนาคาร/วัน/เวลา/ยอดเงิน) -->
+          <div style="margin-top:16px;">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+              <div>
+                <strong style="color:var(--purple-950); font-size:0.95rem;">แนบหลักฐานการโอนเงิน${existingSlips.length ? 'เพิ่มเติม (กรณีโอนเพิ่มจากยอดเดิม)' : ''}</strong>
+                <div style="font-size:0.82rem; color:var(--ink-muted);">กรุณาระบุชื่อ–สกุลเจ้าของบัญชีที่โอน ธนาคาร วันที่ เวลา และยอดเงินให้ตรงกับสลิป (กรณีให้ผู้อื่นโอนแทน ให้กรอกชื่อเจ้าของบัญชีที่โอนจริง)</div>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnAddNewSlipRow">${U.icon('plus', 14)} เพิ่มสลิปการโอนเงิน</button>
+            </div>
+            <div id="newSlipsContainer"></div>
           </div>
 
           <div class="field full" style="margin:18px 0 20px;">
@@ -3237,11 +3823,126 @@ window.PublicViews = (() => {
           </div>
 
           <div style="display:flex; justify-content:flex-end;">
-            <button type="submit" class="btn btn-gold" id="btnSaveConfirm">${U.icon('checkCircle', 18)} ${isPreview ? 'ทดสอบจำลองการกดยืนยันแบบตอบรับ (ไม่บันทึกจริง)' : 'ยืนยันการตอบรับและส่งสลิปการชำระเงิน'}</button>
+            <button type="submit" class="btn btn-gold" id="btnSaveConfirm">${U.icon('checkCircle', 18)} ${isPreview ? 'ทดสอบจำลองการกดยืนยันแบบตอบรับ (ไม่บันทึกจริง)' : (isPreOrder ? 'ยืนยันสั่งจองโล่รางวัลเกียรติยศล่วงหน้าและส่งสลิป' : 'ยืนยันการตอบรับและส่งสลิปการชำระเงิน')}</button>
           </div>
         </form>
       </div>
     `;
+
+    // Bind ด่านที่ 2: แจ้งขอแก้ไขตัวสะกดชื่อ–สกุลในหน้าตอบรับ
+    if (!isPreview && !isPreOrder) {
+      bindNameEngravingVerificationCard(host, winner, 'cnfNameFix', (nc) => {
+        if (nc && nc.requestedFullName) {
+          const wInp = host.querySelector('#wFullName');
+          if (wInp) wInp.value = nc.requestedFullName;
+        }
+      });
+    }
+
+    const newSlipsContainer = host.querySelector('#newSlipsContainer');
+    const btnAddNewSlipRow = host.querySelector('#btnAddNewSlipRow');
+    let slipRowSeq = 0;
+
+    const getNewSlipCards = () => Array.from(newSlipsContainer?.querySelectorAll('.slip-entry-card') || []);
+    const getTotalSlipCount = () => existingSlips.length + getNewSlipCards().length;
+
+    const readNewSlipsDraft = () => getNewSlipCards().map((card) => {
+      const amtRaw = String(card.querySelector('[data-sl-amount]')?.value || '').replace(/,/g, '').trim();
+      const amt = Number(amtRaw);
+      return {
+        card,
+        payerName: String(card.querySelector('[data-sl-payer]')?.value || '').trim(),
+        bankName: String(card.querySelector('[data-sl-bank]')?.value || '').trim(),
+        transferDate: String(card.querySelector('[data-sl-date]')?.value || '').trim(),
+        transferTime: String(card.querySelector('[data-sl-time]')?.value || '').trim(),
+        amount: isNaN(amt) ? 0 : amt,
+        file: card.querySelector('[data-sl-file]')?.files?.[0] || null
+      };
+    });
+
+    const syncAddSlipButtonState = () => {
+      const totalCnt = getTotalSlipCount();
+      if (!btnAddNewSlipRow) return;
+      btnAddNewSlipRow.disabled = totalCnt >= 5;
+      btnAddNewSlipRow.innerHTML = totalCnt >= 5
+        ? 'แนบครบสูงสุด 5 ใบแล้ว'
+        : `${U.icon('plus', 14)} เพิ่มสลิปการโอนเงิน (ใบที่ ${totalCnt + 1}/5)`;
+      // Renumber visible slip cards cleanly
+      getNewSlipCards().forEach((card, i) => {
+        const titleEl = card.querySelector('[data-sl-title]');
+        if (titleEl) titleEl.textContent = `สลิปใบที่ ${existingSlips.length + i + 1} (จากสูงสุด 5 ใบ)`;
+      });
+    };
+
+    const addNewSlipRow = (defaultAmount = '') => {
+      if (getTotalSlipCount() >= 5) {
+        window.App.toast('แนบสลิปได้สูงสุด 5 ใบต่อรายการ', 'warn');
+        return;
+      }
+      slipRowSeq++;
+      const rid = `slRow_${slipRowSeq}`;
+      const numLabel = existingSlips.length + getNewSlipCards().length + 1;
+      const canRemove = existingSlips.length > 0 || getNewSlipCards().length > 0;
+      const div = document.createElement('div');
+      div.className = 'slip-entry-card';
+      div.dataset.slipRowId = rid;
+      div.innerHTML = `
+        <div class="slip-entry-head">
+          <strong data-sl-title style="color:var(--purple-950); font-size:0.92rem;">สลิปใบที่ ${numLabel} (จากสูงสุด 5 ใบ)</strong>
+          ${canRemove ? `<button type="button" class="btn btn-secondary btn-sm" data-sl-remove>ลบช่องนี้</button>` : '<span class="badge badge-purple">หลักฐานหลัก</span>'}
+        </div>
+        <div class="slip-entry-grid">
+          <div class="field" style="grid-column: 1 / -1;">
+            <label for="${rid}_payer">ชื่อ–สกุล เจ้าของบัญชีที่โอนเงิน <span class="req">*</span></label>
+            <input type="text" id="${rid}_payer" data-sl-payer placeholder="เช่น นางสมหญิง ใจดี (กรณีผู้อื่นโอนแทน ให้กรอกชื่อเจ้าของบัญชีผู้โอน)" required>
+          </div>
+          <div class="field">
+            <label for="${rid}_bank">ธนาคารที่โอนเงิน <span class="req">*</span></label>
+            <select id="${rid}_bank" data-sl-bank required>
+              <option value="">-- เลือกธนาคารที่โอน --</option>
+              ${THAI_BANKS.map(b => `<option value="${esc(b)}">${esc(b)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="${rid}_amount">ยอดเงินในสลิป (บาท) <span class="req">*</span></label>
+            <input type="text" id="${rid}_amount" data-sl-amount inputmode="decimal" value="${defaultAmount !== '' ? esc(String(defaultAmount)) : ''}" placeholder="เช่น 1200 หรือ 100" required>
+          </div>
+          <div class="field">
+            <label for="${rid}_date">วันที่โอนเงิน <span class="req">*</span></label>
+            <input type="date" id="${rid}_date" data-sl-date value="${todayIso}" required>
+          </div>
+          <div class="field">
+            <label for="${rid}_time">เวลาที่โอนเงิน (เช่น 14:35) <span class="req">*</span></label>
+            <input type="time" id="${rid}_time" data-sl-time required>
+          </div>
+          <div class="field" style="grid-column: 1 / -1;">
+            <label for="${rid}_file">ไฟล์ภาพสลิป / PDF <span class="req">${isPreview ? '(โหมดทดลอง — ไม่บังคับแนบ)' : '*'}</span></label>
+            <input type="file" id="${rid}_file" data-sl-file accept=".jpg,.jpeg,.png,.pdf" style="font-family:var(--font-main);">
+            <div data-sl-preview style="margin-top:6px;"></div>
+          </div>
+        </div>
+      `;
+      newSlipsContainer.appendChild(div);
+
+      div.querySelector('[data-sl-remove]')?.addEventListener('click', () => {
+        div.remove();
+        syncAddSlipButtonState();
+        calcAndRenderFees();
+      });
+      div.querySelector('[data-sl-amount]')?.addEventListener('input', () => calcAndRenderFees());
+      div.querySelector('[data-sl-file]')?.addEventListener('change', (ev) => {
+        const f = ev.target.files?.[0];
+        const prevWrap = div.querySelector('[data-sl-preview]');
+        if (!prevWrap) return;
+        if (!f) { prevWrap.innerHTML = ''; return; }
+        if (f.type.startsWith('image/')) {
+          prevWrap.innerHTML = `<img src="${URL.createObjectURL(f)}" alt="ตัวอย่างสลิป" style="max-height:110px; border-radius:8px; border:1px solid var(--border-strong);">`;
+        } else {
+          prevWrap.innerHTML = `<span class="badge badge-green">เลือกไฟล์ PDF แล้ว: ${esc(f.name)}</span>`;
+        }
+      });
+      syncAddSlipButtonState();
+    };
 
     const calcAndRenderFees = () => {
       const att = host.querySelector('input[name="attendanceType"]:checked')?.value || 'ประสงค์เข้ารับรางวัลด้วยตนเอง (งานวันครู ครั้งที่ 71)';
@@ -3261,34 +3962,59 @@ window.PublicViews = (() => {
 
       const listEl = host.querySelector('#feeBreakdownList');
       const totalEl = host.querySelector('#feeTotalDisplay');
+      const balEl = host.querySelector('#slipBalanceIndicator');
       const lines = [];
       if (wantCert) lines.push(`<div class="fee-line"><span>เกียรติบัตร</span><strong class="tabular">${cFee.toLocaleString()} บาท</strong></div>`);
-      if (wantPlaque) lines.push(`<div class="fee-line"><span>โล่รางวัล</span><strong class="tabular">${pFee.toLocaleString()} บาท</strong></div>`);
-      if (wantPlaqueBox) lines.push(`<div class="fee-line"><span>โล่รางวัลพร้อมกล่อง</span><strong class="tabular">${pbFee.toLocaleString()} บาท</strong></div>`);
+      if (wantPlaque) lines.push(`<div class="fee-line"><span>โล่รางวัลเกียรติยศ</span><strong class="tabular">${pFee.toLocaleString()} บาท</strong></div>`);
+      if (wantPlaqueBox) lines.push(`<div class="fee-line"><span>โล่รางวัลเกียรติยศ พร้อมกล่องกำมะหยี่หรู</span><strong class="tabular">${pbFee.toLocaleString()} บาท</strong></div>`);
       if (isPostal) lines.push(`<div class="fee-line"><span>ค่าจัดส่งทางไปรษณีย์</span><strong class="tabular">${sFee.toLocaleString()} บาท</strong></div>`);
-      if (!lines.length) lines.push(`<div class="fee-line" style="color:var(--err-ink);"><span>${certEnabled ? 'กรุณาติ๊กเลือกอย่างน้อย 1 รายการ (เกียรติบัตร / โล่รางวัล / โล่รางวัลพร้อมกล่อง)' : 'กรุณาติ๊กเลือกอย่างน้อย 1 รายการ (โล่รางวัล 1,000 บาท หรือ โล่รางวัลพร้อมกล่อง 1,200 บาท)'}</span><strong>-</strong></div>`);
+      if (!lines.length) lines.push(`<div class="fee-line" style="color:var(--err-ink);"><span>${certEnabled ? 'กรุณาติ๊กเลือกอย่างน้อย 1 รายการ (เกียรติบัตร / โล่รางวัล / โล่รางวัลพร้อมกล่อง)' : 'กรุณาเลือกรูปแบบโล่รางวัลเกียรติยศอย่างน้อย 1 รายการ (1,000 บาท หรือ 1,200 บาท)'}</span><strong>-</strong></div>`);
       if (listEl) listEl.innerHTML = lines.join('');
       if (totalEl) totalEl.textContent = `${total.toLocaleString()} บาท`;
-      return { att, isPostal, isNom, wantCert, wantPlaque, wantPlaqueBox, cFee, pFee, pbFee, sFee, total };
+
+      const draftSum = readNewSlipsDraft().reduce((s, x) => s + (x.amount > 0 ? x.amount : 0), 0);
+      const combinedSlipSum = Math.round((existingSlipsSum + draftSum) * 100) / 100;
+      const diff = Math.round((combinedSlipSum - total) * 100) / 100;
+      if (balEl) {
+        if (total <= 0) {
+          balEl.className = 'slip-balance-banner is-over';
+          balEl.innerHTML = '<span>กรุณาเลือกรายการโล่รางวัลด้านบนก่อน</span><span class="tabular">-</span>';
+        } else if (diff === 0) {
+          balEl.className = 'slip-balance-banner is-match';
+          balEl.innerHTML = `<span>✓ ยอดสลิปรวมตรงตามยอดจองครบถ้วน</span><span class="tabular">${combinedSlipSum.toLocaleString()} / ${total.toLocaleString()} บาท</span>`;
+        } else if (diff < 0) {
+          balEl.className = 'slip-balance-banner is-short';
+          balEl.innerHTML = `<span>ยังมียอดโอนคงเหลืออีก ${Math.abs(diff).toLocaleString()} บาท (แนบสลิปโอนเพิ่มได้สูงสุด 5 ใบ)</span><span class="tabular">โอนแล้ว ${combinedSlipSum.toLocaleString()} / ${total.toLocaleString()} บาท</span>`;
+        } else {
+          balEl.className = 'slip-balance-banner is-over';
+          balEl.innerHTML = `<span>ยอดสลิปรวมเกินยอดจอง +${diff.toLocaleString()} บาท (กรุณาตรวจสอบรายการที่เลือกหรือยอดเงินในสลิป)</span><span class="tabular">${combinedSlipSum.toLocaleString()} / ${total.toLocaleString()} บาท</span>`;
+        }
+      }
+      return { att, isPostal, isNom, wantCert, wantPlaque, wantPlaqueBox, cFee, pFee, pbFee, sFee, total, combinedSlipSum, diff };
     };
+
+    // สร้างช่องสลิปเริ่มต้น 1 ใบเมื่อยังไม่มีสลิปเดิม (หรือเมื่อสลิปเดิมยังไม่ครบยอดจอง)
+    const initState = calcAndRenderFees();
+    if (existingSlips.length === 0) {
+      addNewSlipRow(initState.total > 0 ? initState.total : '');
+    } else if (initState.total > existingSlipsSum && existingSlips.length < 5) {
+      addNewSlipRow(initState.total - existingSlipsSum);
+    } else {
+      syncAddSlipButtonState();
+    }
+
+    btnAddNewSlipRow?.addEventListener('click', () => {
+      const stNow = calcAndRenderFees();
+      const rem = stNow.total - stNow.combinedSlipSum;
+      addNewSlipRow(rem > 0 ? rem : '');
+      calcAndRenderFees();
+    });
 
     host.querySelectorAll('input[name="attendanceType"]').forEach(r => r.addEventListener('change', calcAndRenderFees));
     host.querySelector('#chkWantCert')?.addEventListener('change', calcAndRenderFees);
     host.querySelector('#chkWantPlaque')?.addEventListener('change', calcAndRenderFees);
     host.querySelector('#chkWantPlaqueBox')?.addEventListener('change', calcAndRenderFees);
     calcAndRenderFees();
-
-    host.querySelector('#slipFile')?.addEventListener('change', (ev) => {
-      const f = ev.target.files?.[0];
-      const wrap = host.querySelector('#slipPreviewWrap');
-      if (!wrap) return;
-      if (!f) { wrap.innerHTML = ''; return; }
-      if (f.type.startsWith('image/')) {
-        wrap.innerHTML = `<img src="${URL.createObjectURL(f)}" alt="ตัวอย่างสลิป" style="max-height:130px; border-radius:8px; border:1px solid var(--border-strong);">`;
-      } else {
-        wrap.innerHTML = `<span class="badge badge-green">เลือกไฟล์ PDF แล้ว: ${esc(f.name)}</span>`;
-      }
-    });
 
     host.querySelector('#winnerConfirmSubmitForm')?.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -3301,16 +4027,16 @@ window.PublicViews = (() => {
       const shipPhone = host.querySelector('#shippingPhone')?.value.trim() || '';
       const proxyName = host.querySelector('#proxyName')?.value.trim() || '';
       const proxyPhone = host.querySelector('#proxyPhone')?.value.trim() || '';
-      const slipFile = host.querySelector('#slipFile')?.files?.[0];
+      const newSlips = readNewSlipsDraft();
 
       if (!fullName || !pos || !org || !phone) {
-        window.App.toast('กรุณากรอกข้อมูลชื่อ-สกุล ตำแหน่ง สถานศึกษา และเบอร์โทรศัพท์ให้ครบถ้วน', 'err');
+        window.App.toast('กรุณากรอกข้อมูลชื่อ–สกุล ตำแหน่ง สถานศึกษา และเบอร์โทรศัพท์ให้ครบถ้วน', 'err');
         return;
       }
       if (!state.wantCert && !state.wantPlaque && !state.wantPlaqueBox) {
         window.App.toast(certEnabled
           ? 'กรุณาติ๊กเลือกอย่างน้อย 1 รายการ (เกียรติบัตร / โล่รางวัล / โล่รางวัลพร้อมกล่อง)'
-          : 'กรุณาติ๊กเลือกอย่างน้อย 1 รายการ (โล่รางวัล 1,000 บาท หรือ โล่รางวัลพร้อมกล่อง 1,200 บาท)', 'err');
+          : 'กรุณาเลือกรูปแบบโล่รางวัลเกียรติยศอย่างน้อย 1 รายการ (1,000 บาท หรือ 1,200 บาท)', 'err');
         return;
       }
       if (state.isNom && !proxyName) {
@@ -3328,17 +4054,49 @@ window.PublicViews = (() => {
         host.querySelector('#shippingPhone')?.focus();
         return;
       }
-      if (!isPreview && !slipFile && !existing?.slipUrl) {
-        window.App.toast('กรุณาแนบไฟล์สลิปหลักฐานการชำระเงินก่อนกดยืนยันการตอบรับครับ', 'err');
-        host.querySelector('#slipFile')?.focus();
+      if (!isPreview && existingSlips.length === 0 && newSlips.length === 0) {
+        window.App.toast('กรุณากดปุ่ม "เพิ่มสลิปการโอนเงิน" และแนบหลักฐานอย่างน้อย 1 ใบ', 'err');
         return;
       }
 
-      const renderReceipt = (c, finalSlipUrl) => {
+      // ตรวจสอบความครบถ้วนของข้อมูลสลิปทุกใบที่เพิ่มเข้ามาใหม่
+      for (let i = 0; i < newSlips.length; i++) {
+        const s = newSlips[i];
+        const no = existingSlips.length + i + 1;
+        if (!s.payerName) {
+          window.App.toast(`สลิปใบที่ ${no}: กรุณากรอกชื่อ–สกุลเจ้าของบัญชีที่โอนเงิน`, 'err');
+          s.card.querySelector('[data-sl-payer]')?.focus();
+          return;
+        }
+        if (!s.bankName) {
+          window.App.toast(`สลิปใบที่ ${no}: กรุณาเลือกธนาคารที่โอนเงิน`, 'err');
+          s.card.querySelector('[data-sl-bank]')?.focus();
+          return;
+        }
+        if (!s.transferDate || !s.transferTime) {
+          window.App.toast(`สลิปใบที่ ${no}: กรุณาระบุวันที่และเวลาที่โอนเงินให้ครบถ้วน`, 'err');
+          s.card.querySelector(!s.transferDate ? '[data-sl-date]' : '[data-sl-time]')?.focus();
+          return;
+        }
+        if (!(s.amount > 0)) {
+          window.App.toast(`สลิปใบที่ ${no}: กรุณาระบุยอดเงินในสลิปให้ถูกต้อง`, 'err');
+          s.card.querySelector('[data-sl-amount]')?.focus();
+          return;
+        }
+        if (!isPreview && !s.file) {
+          window.App.toast(`สลิปใบที่ ${no}: กรุณาเลือกไฟล์ภาพหรือ PDF ของสลิปการโอนเงิน`, 'err');
+          s.card.querySelector('[data-sl-file]')?.focus();
+          return;
+        }
+      }
+
+      const renderReceipt = (c, finalSlips) => {
+        const slipsAll = Array.isArray(finalSlips) ? finalSlips : [];
+        const slipsSum = slipsAll.reduce((acc, x) => acc + Number(x.amount || 0), 0);
         const itemsList = [
           state.wantCert ? `เกียรติบัตร (${state.cFee.toLocaleString()} บาท)` : '',
-          state.wantPlaque ? `โล่รางวัล (${state.pFee.toLocaleString()} บาท)` : '',
-          state.wantPlaqueBox ? `โล่รางวัลพร้อมกล่อง (${state.pbFee.toLocaleString()} บาท)` : '',
+          state.wantPlaque ? `โล่รางวัลเกียรติยศ (${state.pFee.toLocaleString()} บาท)` : '',
+          state.wantPlaqueBox ? `โล่รางวัลเกียรติยศ พร้อมกล่องกำมะหยี่หรู (${state.pbFee.toLocaleString()} บาท)` : '',
           state.isPostal ? `ค่าจัดส่งไปรษณีย์ (${state.sFee.toLocaleString()} บาท)` : ''
         ].filter(Boolean).join(' • ');
 
@@ -3347,7 +4105,7 @@ window.PublicViews = (() => {
             <div class="notice ${isPreview ? 'info' : 'ok'}" style="margin-bottom:16px;">
               ${U.icon('checkCircle', 22)}
               <div>
-                <strong>${isPreview ? '[ตัวอย่างใบยืนยันจากโหมดทดลอง — ไม่ได้บันทึกลง Google Sheet จริง]' : 'บันทึกแบบตอบรับการเข้ารับรางวัลและสลิปชำระเงินเรียบร้อยแล้ว'}</strong><br>
+                <strong>${isPreview ? '[ตัวอย่างใบยืนยันจากโหมดทดลอง — ไม่ได้บันทึกลง Google Sheet จริง]' : (isPreOrder ? 'บันทึกการสั่งจองโล่รางวัลเกียรติยศล่วงหน้าและสลิปเรียบร้อยแล้ว' : 'บันทึกแบบตอบรับการเข้ารับรางวัลและสลิปชำระเงินเรียบร้อยแล้ว')}</strong><br>
                 ท่านสามารถพิมพ์หรือบันทึกหน้านี้ไว้เป็นหลักฐานได้ทันที
               </div>
             </div>
@@ -3356,20 +4114,29 @@ window.PublicViews = (() => {
                 <tbody>
                   <tr><th style="width:36%;">รหัสใบสมัคร</th><td><span class="code-chip">${esc(winner.appCode)}</span></td></tr>
                   <tr><th>ประเภทรางวัล</th><td><strong>${esc(winner.awardName)}</strong></td></tr>
-                  <tr><th>ชื่อ–สกุล บน${certEnabled ? 'เกียรติบัตร/โล่' : 'โล่รางวัล'}</th><td><strong>${esc(c.confirmedFullName)}</strong> (${esc(c.confirmedPosition)} • ${esc(c.confirmedOrg)})</td></tr>
+                  <tr><th>ชื่อ–สกุล บน${certEnabled ? 'เกียรติบัตร/โล่รางวัล' : 'โล่รางวัลเกียรติยศ'}</th><td><strong>${esc(c.confirmedFullName)}</strong> (${esc(c.confirmedPosition)} • ${esc(c.confirmedOrg)})</td></tr>
                   <tr><th>รูปแบบการรับรางวัล</th><td><strong>${esc(c.attendanceType)}</strong>${c.proxyName ? ` (ผู้เสนอชื่อมารับแทน: ${esc(c.proxyName)})` : ''}</td></tr>
                   ${c.shippingAddress ? `<tr><th>ที่อยู่และเบอร์โทรจัดส่งไปรษณีย์</th><td>${esc(c.shippingAddress)}<br><strong>โทร. ${esc(U.formatThaiPhone(c.shippingPhone || c.phone))}</strong></td></tr>` : ''}
                   <tr><th>รายการที่เลือก</th><td>${esc(itemsList)}</td></tr>
-                  <tr><th>ยอดชำระรวมทั้งสิ้น</th><td class="tabular"><strong style="font-size:1.15rem; color:var(--purple-900);">${Number(c.totalAmount || 0).toLocaleString()} บาท</strong></td></tr>
-                  <tr><th>สลิปหลักฐานการโอนเงิน</th><td>${finalSlipUrl ? `<a href="${esc(finalSlipUrl)}" target="_blank" rel="noopener" style="color:var(--purple-800); font-weight:700;">แนบสลิปเรียบร้อยแล้ว (เปิดดู ↗)</a>` : (isPreview ? 'โหมดทดลอง (ไม่ได้อัปโหลดเข้า Drive)' : 'บันทึกในระบบแล้ว')}</td></tr>
+                  <tr><th>ยอดจองรวมทั้งสิ้น</th><td class="tabular"><strong style="font-size:1.15rem; color:var(--purple-900);">${Number(c.totalAmount || 0).toLocaleString()} บาท</strong></td></tr>
+                  <tr>
+                    <th>หลักฐานสลิปทั้งหมด (${slipsAll.length} ใบ • รวม ${slipsSum.toLocaleString()} บาท)</th>
+                    <td>
+                      ${slipsAll.length ? slipsAll.map((s, idx) => `
+                        <div style="margin-bottom:6px; font-size:0.86rem;">
+                          <strong>ใบที่ ${s.slipNo || (idx + 1)}:</strong> ${esc(s.payerName || '-')} (${esc(s.bankName || '-')} ${esc(s.transferDate || '')} ${s.transferTime ? esc(s.transferTime) + ' น.' : ''}) — <strong class="tabular">${Number(s.amount || 0).toLocaleString()} บาท</strong>
+                          ${s.url && !String(s.url).startsWith('#demo') ? ` <a href="${esc(s.url)}" target="_blank" rel="noopener" style="color:var(--purple-800); font-weight:700;">[เปิดดู ↗]</a>` : ''}
+                        </div>
+                      `).join('') : (isPreview ? 'โหมดทดลอง (ไม่ได้อัปโหลดเข้า Drive)' : 'บันทึกในระบบแล้ว')}
+                    </td>
+                  </tr>
                 </tbody>
               </table>
             </div>
             <div class="no-print" style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
               ${isPreview ? `<button type="button" class="btn btn-primary" id="btnRetryPreviewForm">กลับไปลองเลือกตัวเลือกอื่นอีกครั้ง</button>` : `
-                <button type="button" class="btn btn-gold" onclick="window.print()">${U.icon('printer', 16)} พิมพ์ใบยืนยันการตอบรับ</button>
-                <a href="#survey" class="btn btn-primary" data-route="survey">${U.icon('star', 16)} ร่วมประเมินความพึงพอใจระบบ</a>
-                <a href="#results" class="btn btn-secondary" data-route="results">กลับไปหน้าประกาศผล</a>
+                <button type="button" class="btn btn-gold" onclick="window.print()">${U.icon('printer', 16)} พิมพ์ใบยืนยันการจอง/ตอบรับ</button>
+                <a href="#status" class="btn btn-secondary" data-route="status">ตรวจสอบสถานะใบสมัคร</a>
               `}
             </div>
           </div>
@@ -3379,16 +4146,19 @@ window.PublicViews = (() => {
         });
       };
 
-      // หากเป็นโหมดแอดมินทดลองใช้ ให้แสดงผลลัพธ์จำลองทันทีโดยไม่เขียนลง Google Sheet จริง!
       if (isPreview) {
-        window.App.toast('จำลองการบันทึกแบบตอบรับสำเร็จ (ไม่ได้เขียนลงฐานข้อมูลจริง)', 'ok');
+        window.App.toast('จำลองการบันทึกแบบตอบรับและสลิปหลายใบสำเร็จ (ไม่ได้เขียนลงฐานข้อมูลจริง)', 'ok');
+        const mockSlips = existingSlips.concat(newSlips.map((s, i) => ({
+          slipNo: existingSlips.length + i + 1,
+          payerName: s.payerName, bankName: s.bankName, transferDate: s.transferDate, transferTime: s.transferTime, amount: s.amount, url: ''
+        })));
         renderReceipt({
           confirmedFullName: fullName, confirmedPosition: pos, confirmedOrg: org, phone,
           attendanceType: state.att, proxyName, proxyPhone,
           shippingAddress: state.isPostal ? shipAddr : '',
           shippingPhone: state.isPostal ? shipPhone : '',
           totalAmount: state.total
-        }, '');
+        }, mockSlips);
         return;
       }
 
@@ -3398,12 +4168,13 @@ window.PublicViews = (() => {
       const progLabel = host.querySelector('#confirmProgLabel');
       btn.disabled = true;
       progWrap.classList.remove('hidden');
-      progBar.style.width = '30%';
+      progBar.style.width = '25%';
       progLabel.textContent = 'ขั้นตอนที่ 1/2: กำลังบันทึกแบบตอบรับและยอดค่าใช้จ่าย...';
 
       const res = await window.ApiClient.call('submitConfirmation', {
         appCode: winner.appCode,
         citizenId,
+        allowPreOrder: isPreOrder,
         confirmedFullName: fullName,
         confirmedPosition: pos,
         confirmedOrg: org,
@@ -3420,29 +4191,38 @@ window.PublicViews = (() => {
         note: host.querySelector('#wNote').value.trim()
       });
 
-      if (!res.ok) {
-        window.App.toast(res.error || 'บันทึกการตอบรับไม่สำเร็จ', 'err');
+      if (!res || !res.ok) {
+        window.App.toast(res?.error || 'บันทึกการตอบรับไม่สำเร็จ', 'err');
         btn.disabled = false;
         progWrap.classList.add('hidden');
         return;
       }
 
-      let finalSlipUrl = existing?.slipUrl || '';
-      if (slipFile) {
+      let finalSlips = existingSlips.slice();
+      for (let i = 0; i < newSlips.length; i++) {
+        const s = newSlips[i];
         try {
-          progBar.style.width = '68%';
-          progLabel.textContent = 'ขั้นตอนที่ 2/2: กำลังอัปโหลดสลิปหลักฐานการชำระเงินเข้าสู่ Google Drive...';
-          const prep = await U.prepareFileForUpload(slipFile, 'slip');
+          const pct = Math.min(95, 35 + Math.round(((i + 0.5) / newSlips.length) * 60));
+          progBar.style.width = `${pct}%`;
+          progLabel.textContent = `ขั้นตอนที่ 2/2: กำลังอัปโหลดสลิปใบที่ ${i + 1}/${newSlips.length} เข้าสู่ Google Drive...`;
+          const prep = await U.prepareFileForUpload(s.file, 'slip');
           const upRes = await window.ApiClient.call('uploadConfirmationSlip', {
             appCode: winner.appCode,
             citizenId,
+            allowPreOrder: isPreOrder,
+            payerName: s.payerName,
+            bankName: s.bankName,
+            transferDate: s.transferDate,
+            transferTime: s.transferTime,
+            slipAmount: s.amount,
+            fileName: prep.fileName || s.file.name,
             mimeType: prep.mimeType,
             base64Data: prep.base64Data
           });
-          if (!upRes.ok) throw new Error(upRes.error || 'อัปโหลดสลิปไม่สำเร็จ');
-          finalSlipUrl = upRes.slipUrl || '';
+          if (!upRes || !upRes.ok) throw new Error(upRes?.error || 'อัปโหลดสลิปไม่สำเร็จ');
+          if (Array.isArray(upRes.slips)) finalSlips = upRes.slips;
         } catch (err) {
-          window.App.toast('บันทึกตอบรับแล้ว แต่อัปโหลดสลิปไม่สำเร็จ: ' + err.message + ' (กรุณากดแนบสลิปและส่งใหม่อีกครั้ง)', 'err');
+          window.App.toast(`บันทึกตอบรับแล้ว แต่อัปโหลดสลิปใบที่ ${i + 1} ไม่สำเร็จ: ${err.message} (สลิปที่ส่งแล้วไม่หาย กดส่งเพิ่มได้ทันที)`, 'err');
           btn.disabled = false;
           progWrap.classList.add('hidden');
           return;
@@ -3450,8 +4230,8 @@ window.PublicViews = (() => {
       }
 
       progBar.style.width = '100%';
-      window.App.toast('บันทึกการตอบรับและหลักฐานการชำระเงินเรียบร้อยแล้วครับ', 'ok');
-      renderReceipt(res.confirmation, finalSlipUrl);
+      window.App.toast('บันทึกการตอบรับและหลักฐานการชำระเงินเรียบร้อยแล้ว', 'ok');
+      renderReceipt(res.confirmation, finalSlips);
     });
   }
 

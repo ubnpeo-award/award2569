@@ -49,7 +49,8 @@ window.PortalViews = (() => {
     syncing: false,
     filters: { search: '', award: 'ALL', status: 'ALL', agency: 'ALL' },
     staffFilters: { search: '', award: 'ALL', status: 'ALL', reviewer: 'ALL', sort: 'newest' },
-    confFilter: { search: '', award: 'ALL', channel: 'ALL', sort: 'newest' },
+    confViewMode: 'standard', // 'standard' | 'treasurer'
+    confFilter: { search: '', award: 'ALL', channel: 'ALL', sort: 'newest', reconcile: 'ALL' },
     pages: { overview: 1, staff: 1, cmQuick: 1, cmDone: 1, conf: 1, pastps: 1, surveys: 1 },
     surveyFilter: { search: '', onlySuggestions: false, sort: 'newest' },
     excelPreview: null
@@ -1394,8 +1395,331 @@ window.PortalViews = (() => {
     return last;
   }
 
+  function parsePortalNameCorrection(app) {
+    if (!app) return null;
+    if (app.nameCorrection && typeof app.nameCorrection === 'object') return app.nameCorrection;
+    if (!app.nameCorrectionJson) return null;
+    try {
+      return typeof app.nameCorrectionJson === 'string' ? JSON.parse(app.nameCorrectionJson) : app.nameCorrectionJson;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function parsePortalSlips(c) {
+    if (!c) return [];
+    if (Array.isArray(c.slips) && c.slips.length) return c.slips;
+    if (c.slipsJson) {
+      try {
+        const parsed = typeof c.slipsJson === 'string' ? JSON.parse(c.slipsJson) : c.slipsJson;
+        if (Array.isArray(parsed) && parsed.length) return parsed;
+      } catch (e) {}
+    }
+    if (c.slipUrl) {
+      return [{
+        slipNo: 1,
+        url: c.slipUrl,
+        fileName: 'สลิปเดิมในระบบ',
+        payerName: 'สลิปเดิมในระบบ (ก่อนเพิ่มช่องชื่อบัญชี)',
+        bankName: '-',
+        transferDate: '',
+        transferTime: '',
+        amount: Number(c.totalAmount || c.plaqueAmount || 0),
+        uploadedAt: c.confirmedAt || c.updatedAt || '',
+        legacy: true
+      }];
+    }
+    return [];
+  }
+
+  function computeConfirmationReconciliation(c) {
+    const booked = Number(c.totalAmount || c.plaqueAmount || 0);
+    const slips = parsePortalSlips(c);
+    const slipCount = slips.length;
+    const isAllLegacy = slipCount > 0 && slips.every(s => !!s.legacy);
+    const slipSum = Math.round(slips.reduce((s, x) => s + Number(x.amount || 0), 0) * 100) / 100;
+    const diff = Math.round((slipSum - booked) * 100) / 100;
+    let status = 'missing'; // 'missing' | 'legacy' | 'match' | 'short' | 'over'
+    if (slipCount === 0) status = 'missing';
+    else if (isAllLegacy) status = 'legacy';
+    else if (diff === 0) status = 'match';
+    else if (diff < 0) status = 'short';
+    else status = 'over';
+    return { booked, slips, slipCount, isAllLegacy, slipSum, diff, status };
+  }
+
+  function scanAllApplicationNames(applications, confirmations) {
+    const t0 = performance.now();
+    const confByCode = new Map();
+    (confirmations || []).forEach(c => confByCode.set(String(c.appCode || '').trim().toUpperCase(), c));
+    const knownPrefixes = ['ว่าที่ร้อยตรีหญิง', 'ว่าที่ร้อยตรี', 'ว่าที่ร้อยโทหญิง', 'ว่าที่ร้อยโท', 'ว่าที่ร้อยเอกหญิง', 'ว่าที่ร้อยเอก', 'นางสาว', 'นาย', 'นาง', 'ดร.', 'ผศ.', 'รศ.', 'ศ.'];
+    const findings = [];
+    const activeApps = (applications || []).filter(a => a.status !== 'ยกเลิก' && !String(a.appCode || '').startsWith('LOCKED-'));
+
+    activeApps.forEach(a => {
+      const issues = [];
+      const p = String(a.prefix || '').trim();
+      const f = String(a.firstName || '').trim();
+      const l = String(a.lastName || '').trim();
+      const full = String(a.fullName || '').trim();
+
+      if (p === 'อื่นๆ' || full.startsWith('อื่นๆ')) {
+        issues.push({ code: 'other_prefix', label: 'คำนำหน้ายังเป็นคำว่า “อื่นๆ”' });
+      }
+      if (p && f && f.startsWith(p) && f.length > p.length) {
+        issues.push({ code: 'dup_prefix', label: `คำนำหน้าซ้ำ (“${p}” ซ้ำในช่องชื่อจริง)` });
+      } else if (/^(นายนาย|นางนาง|นางสาวนางสาว|ว่าที่ร้อยตรีว่าที่ร้อยตรี)/.test(full.replace(/\s+/g, ''))) {
+        issues.push({ code: 'dup_prefix', label: 'ตรวจพบคำนำหน้าซ้อนกันในชื่อเต็ม' });
+      } else if (f) {
+        for (let i = 0; i < knownPrefixes.length; i++) {
+          const k = knownPrefixes[i];
+          if (f.startsWith(k) && f.length > k.length && (k === 'นางสาว' || k === 'นาย' || k.startsWith('ว่าที่') || k.includes('.'))) {
+            issues.push({ code: 'dup_prefix', label: `มีคำนำหน้า “${k}” ปนอยู่ในช่องชื่อจริง` });
+            break;
+          }
+        }
+      }
+      if (/\s{2,}/.test(full) || /^\s|\s$/.test(String(a.fullName || ''))) {
+        issues.push({ code: 'spacing', label: 'เว้นวรรคซ้อนกันหรือมีช่องว่างนำหน้า/ต่อท้าย' });
+      }
+      if (full && !full.includes(' ')) {
+        issues.push({ code: 'spacing', label: 'ไม่มีเว้นวรรคระหว่างชื่อกับนามสกุล' });
+      }
+      if (/[0-9]/.test(full)) {
+        issues.push({ code: 'chars', label: 'มีตัวเลขปนในชื่อ–สกุล' });
+      }
+      const conf = confByCode.get(String(a.appCode || '').trim().toUpperCase());
+      if (conf && conf.confirmedFullName) {
+        const nApp = full.replace(/\s+/g, ' ').trim();
+        const nConf = String(conf.confirmedFullName).replace(/\s+/g, ' ').trim();
+        if (nApp && nConf && nApp !== nConf) {
+          issues.push({ code: 'mismatch_conf', label: `ชื่อไม่ตรงกับตารางตอบรับ (“${nConf}”)` });
+        }
+      }
+      const nc = parsePortalNameCorrection(a);
+      if (nc && nc.status === 'pending') {
+        issues.push({ code: 'pending_fix', label: `ผู้สมัครส่งคำขอแก้ชื่อเป็น “${nc.requestedFullName}”` });
+      }
+
+      if (issues.length) {
+        findings.push({ app: a, conf, nc, issues });
+      }
+    });
+
+    const elapsedMs = Math.max(1, Math.round(performance.now() - t0));
+    return { totalScanned: activeApps.length, elapsedMs, findings };
+  }
+
+  function openNameAutoAuditModal(applications, confirmations, root) {
+    const res = scanAllApplicationNames(applications, confirmations);
+    const byCode = {
+      dup_prefix: res.findings.filter(x => x.issues.some(i => i.code === 'dup_prefix' || i.code === 'other_prefix')).length,
+      spacing: res.findings.filter(x => x.issues.some(i => i.code === 'spacing' || i.code === 'chars')).length,
+      mismatch_conf: res.findings.filter(x => x.issues.some(i => i.code === 'mismatch_conf')).length,
+      pending_fix: res.findings.filter(x => x.issues.some(i => i.code === 'pending_fix')).length
+    };
+
+    const html = `
+      <div class="modal-header">
+        <h3>${U.icon('shield', 18)} ด่านที่ 3: สแกนตรวจสอบชื่อ–สกุลผิดปกติทั้งระบบ (Auto-Audit)</h3>
+        <button type="button" class="modal-close" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
+      </div>
+      <div class="modal-body">
+        <div class="notice ${res.findings.length ? 'warn' : 'ok'}" style="margin-bottom:14px;">
+          ${U.icon(res.findings.length ? 'alertCircle' : 'checkCircle', 19)}
+          <div>
+            <strong>สแกนผู้สมัครทั้งหมด ${res.totalScanned.toLocaleString()} ราย เสร็จสิ้นใน ${res.elapsedMs} มิลลิวินาที</strong><br>
+            ${res.findings.length
+              ? `ตรวจพบรายการที่ควรตรวจสอบก่อนส่งร้านผลิตโล่รางวัลทั้งหมด <strong>${res.findings.length.toLocaleString()} ราย</strong> (คำนำหน้าซ้ำ/อื่นๆ: ${byCode.dup_prefix} • เว้นวรรค/ตัวเลข: ${byCode.spacing} • ชื่อไม่ตรงกับตอบรับ: ${byCode.mismatch_conf} • รอคิวอนุมัติแก้ชื่อ: ${byCode.pending_fix})`
+              : 'ไม่พบความผิดปกติของคำนำหน้าซ้ำ เว้นวรรค หรือชื่อไม่ตรงกันทั้งระบบ พร้อมส่งร้านผลิตโล่รางวัลได้อย่างมั่นใจ'}
+          </div>
+        </div>
+
+        <div class="filter-bar" style="margin-bottom:12px;">
+          <input type="search" id="naSearch" placeholder="ค้นหารหัสใบสมัคร หรือชื่อ–สกุล...">
+          <select id="naTypeFilter">
+            <option value="ALL">ทุกความผิดปกติ (${res.findings.length})</option>
+            <option value="dup_prefix">คำนำหน้าซ้ำ / อื่นๆ (${byCode.dup_prefix})</option>
+            <option value="spacing">เว้นวรรคผิด / ตัวเลขปน (${byCode.spacing})</option>
+            <option value="mismatch_conf">ชื่อไม่ตรงกับตารางตอบรับ (${byCode.mismatch_conf})</option>
+            <option value="pending_fix">ผู้สมัครแจ้งขอแก้ไขตัวสะกด (${byCode.pending_fix})</option>
+          </select>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnExportNameAuditCsv">${U.icon('download', 14)} Export CSV รายชื่อต้องตรวจ</button>
+        </div>
+
+        <div id="nameAuditTableHost" style="max-height:52vh; overflow:auto;"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="window.App.closeModal()">ปิดหน้าต่าง</button>
+      </div>
+    `;
+    window.App.openModal(html);
+    const panel = document.getElementById('modalPanel');
+    if (panel) panel.style.maxWidth = '980px';
+
+    const paintAudit = () => {
+      const q = (document.getElementById('naSearch')?.value || '').trim().toLowerCase();
+      const tf = document.getElementById('naTypeFilter')?.value || 'ALL';
+      const filtered = res.findings.filter(item => {
+        if (tf === 'dup_prefix' && !item.issues.some(i => i.code === 'dup_prefix' || i.code === 'other_prefix')) return false;
+        if (tf === 'spacing' && !item.issues.some(i => i.code === 'spacing' || i.code === 'chars')) return false;
+        if (tf === 'mismatch_conf' && !item.issues.some(i => i.code === 'mismatch_conf')) return false;
+        if (tf === 'pending_fix' && !item.issues.some(i => i.code === 'pending_fix')) return false;
+        if (q && !`${item.app.appCode} ${item.app.fullName} ${item.app.schoolOrOrg}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      const tblHost = document.getElementById('nameAuditTableHost');
+      if (!tblHost) return;
+      if (!filtered.length) {
+        tblHost.innerHTML = '<div style="text-align:center; padding:26px; color:var(--ink-muted);">ไม่พบรายการตามเงื่อนไขที่เลือก</div>';
+        return;
+      }
+      tblHost.innerHTML = `
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr><th>รหัสใบสมัคร</th><th>ชื่อ–สกุลในระบบ</th><th>รางวัล / สังกัด</th><th>รายการที่ตรวจพบ</th><th>จัดการ</th></tr>
+            </thead>
+            <tbody>
+              ${filtered.map(item => `
+                <tr>
+                  <td><span class="code-chip">${esc(item.app.appCode)}</span></td>
+                  <td>
+                    <strong style="color:var(--purple-950);">${esc(item.app.fullName)}</strong>
+                    <div style="font-size:0.78rem; color:var(--ink-muted);">คำนำหน้า: ${esc(item.app.prefix || '-')} | ชื่อ: ${esc(item.app.firstName || '-')} | สกุล: ${esc(item.app.lastName || '-')}</div>
+                  </td>
+                  <td style="font-size:0.82rem;"><strong>${esc(item.app.awardName)}</strong><div style="color:var(--ink-muted);">${esc(item.app.schoolOrOrg)}</div></td>
+                  <td>
+                    ${item.issues.map(iss => `<div style="margin-bottom:4px;"><span class="badge ${iss.code === 'pending_fix' ? 'badge-gold' : 'badge-red'}">${esc(iss.label)}</span></div>`).join('')}
+                  </td>
+                  <td>
+                    <button type="button" class="btn btn-primary btn-sm" data-na-edit="${esc(item.app.appCode)}">${U.icon('edit', 13)} แก้ไขทันที</button>
+                  </td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        </div>
+      `;
+      tblHost.querySelectorAll('[data-na-edit]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const code = btn.getAttribute('data-na-edit');
+          const appObj = (applications || []).find(a => a.appCode === code);
+          if (appObj) {
+            window.App.closeModal();
+            openEditApplicantModal(appObj, root);
+          }
+        });
+      });
+    };
+
+    paintAudit();
+    document.getElementById('naSearch')?.addEventListener('input', paintAudit);
+    document.getElementById('naTypeFilter')?.addEventListener('change', paintAudit);
+    document.getElementById('btnExportNameAuditCsv')?.addEventListener('click', () => {
+      const headers = ['รหัสใบสมัคร', 'ประเภทรางวัล', 'คำนำหน้า', 'ชื่อ', 'นามสกุล', 'ชื่อเต็มในใบสมัคร', 'ชื่อในตารางตอบรับ', 'ความผิดปกติที่ตรวจพบ', 'สถานศึกษา', 'เบอร์โทร'];
+      const rows = res.findings.map(x => [
+        x.app.appCode, x.app.awardName, x.app.prefix || '', x.app.firstName || '', x.app.lastName || '',
+        x.app.fullName || '', x.conf?.confirmedFullName || '',
+        x.issues.map(i => i.label).join(' | '), x.app.schoolOrOrg || '', U.normalizeThaiPhoneDigits(x.app.phone || '')
+      ]);
+      U.exportToCsv('รายงานAutoAudit_ตรวจชื่อสกุลก่อนผลิตโล่_2569.csv', headers, rows);
+    });
+  }
+
+  function openNameFixQueueModal(applications, root) {
+    const queue = (applications || [])
+      .filter(a => a.status !== 'ยกเลิก')
+      .map(a => ({ app: a, nc: parsePortalNameCorrection(a) }))
+      .filter(x => x.nc && x.nc.requestedFullName)
+      .sort((a, b) => (a.nc.status === 'pending' ? -1 : 1) - (b.nc.status === 'pending' ? -1 : 1));
+    const pendingCnt = queue.filter(x => x.nc.status === 'pending').length;
+
+    const html = `
+      <div class="modal-header">
+        <h3>${U.icon('edit', 18)} คิวคำขอแก้ไขตัวสะกดชื่อ–สกุลจากผู้สมัคร (รออนุมัติ ${pendingCnt} ราย)</h3>
+        <button type="button" class="modal-close" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
+      </div>
+      <div class="modal-body">
+        <div class="notice info" style="margin-bottom:14px;">
+          ${U.icon('shield', 18)}
+          <div>เมื่อผู้ดูแลระบบกด <strong>“อนุมัติและอัปเดตทันที”</strong> ระบบจะเปลี่ยนคำนำหน้า ชื่อ และนามสกุลในตาราง <strong>Applications</strong> พร้อมซิงก์ชื่อสลักในตาราง <strong>Confirmations</strong> (ถ้ามีการตอบรับแล้ว) ให้อัตโนมัติในคลิกเดียว</div>
+        </div>
+        ${queue.length ? `
+          <div class="table-wrap" style="max-height:55vh; overflow:auto;">
+            <table class="data-table">
+              <thead>
+                <tr><th>รหัสใบสมัคร</th><th>ชื่อเดิม → ชื่อที่ขอแก้ไข</th><th>เหตุผล / เวลาแจ้ง</th><th>สถานะ / ดำเนินการ</th></tr>
+              </thead>
+              <tbody>
+                ${queue.map(item => {
+                  const isPend = item.nc.status === 'pending';
+                  const isApp = item.nc.status === 'approved';
+                  return `
+                    <tr>
+                      <td><span class="code-chip">${esc(item.app.appCode)}</span><div style="font-size:0.78rem; color:var(--ink-muted); margin-top:3px;">${esc(item.app.awardName)}</div></td>
+                      <td>
+                        <div style="font-size:0.84rem; color:var(--ink-muted); text-decoration:line-through;">${esc(item.nc.oldFullName || item.app.fullName)}</div>
+                        <div style="font-size:0.96rem; font-weight:800; color:var(--purple-950); margin-top:2px;">→ ${esc(item.nc.requestedFullName)}</div>
+                      </td>
+                      <td style="font-size:0.82rem;">
+                        <div>${esc(item.nc.reason || '-')}</div>
+                        <div style="color:var(--ink-muted); margin-top:3px;">แจ้งเมื่อ: ${U.formatThaiDateTime(item.nc.requestedAt)}</div>
+                      </td>
+                      <td>
+                        ${isPend ? `
+                          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                            <button type="button" class="btn btn-gold btn-sm" data-resolve-fix="approve|${esc(item.app.appCode)}">${U.icon('checkCircle', 14)} อนุมัติและอัปเดตทันที</button>
+                            <button type="button" class="btn btn-secondary btn-sm" data-resolve-fix="reject|${esc(item.app.appCode)}">ไม่อนุมัติ</button>
+                          </div>
+                        ` : `
+                          <span class="badge ${isApp ? 'badge-green' : 'badge-red'}">${isApp ? 'อนุมัติและอัปเดตแล้ว' : 'ไม่อนุมัติ'}</span>
+                          <div style="font-size:0.76rem; color:var(--ink-muted); margin-top:3px;">${esc(item.nc.resolvedBy || '')} • ${U.formatThaiDateTime(item.nc.resolvedAt)}</div>
+                        `}
+                      </td>
+                    </tr>
+                  `;
+                }).join('')}
+              </tbody>
+            </table>
+          </div>
+        ` : '<div style="text-align:center; padding:32px; color:var(--ink-muted);">ยังไม่มีคำขอแก้ไขตัวสะกดชื่อ–สกุลจากผู้สมัคร</div>'}
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="window.App.closeModal()">ปิดหน้าต่าง</button>
+      </div>
+    `;
+    window.App.openModal(html);
+    const panel = document.getElementById('modalPanel');
+    if (panel) panel.style.maxWidth = '960px';
+
+    document.querySelectorAll('[data-resolve-fix]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const [decision, appCode] = btn.getAttribute('data-resolve-fix').split('|');
+        let adminNote = '';
+        if (decision === 'reject') {
+          adminNote = window.prompt(`ระบุเหตุผลที่ไม่อนุมัติคำขอแก้ไขชื่อของ ${appCode} (ถ้ามี):`, '') || '';
+        }
+        btn.disabled = true;
+        btn.textContent = 'กำลังบันทึก...';
+        const r = await window.ApiClient.call('adminResolveNameCorrection', { appCode, decision, adminNote });
+        if (!r || !r.ok) {
+          window.App.toast(r?.error || 'ดำเนินการไม่สำเร็จ', 'err');
+          btn.disabled = false;
+          return;
+        }
+        window.App.toast(decision === 'approve'
+          ? `อนุมัติและอัปเดตชื่อเป็น “${r.fullName}” เรียบร้อยแล้ว${r.confirmationSynced ? ' (ซิงก์ตารางตอบรับแล้ว)' : ''}`
+          : `บันทึกไม่อนุมัติคำขอของ ${appCode} แล้ว`, 'ok');
+        window.App.closeModal();
+        renderPortal(root, { forceNetwork: true });
+      });
+    });
+  }
+
   function renderStaffReviewTab(host, root) {
-    const { applications, settings, user } = portalState.data;
+    const { applications, confirmations, settings, user } = portalState.data;
     const stats = computeStaffStats(applications);
     const lockActive = isStaffQualifiedLocked(settings);
     const isAdmin = user?.role === 'admin';
@@ -1403,6 +1727,14 @@ window.PortalViews = (() => {
     const lockedQualifiedApps = stats.activeApps.filter(a => isQualifiedLockedApp(a));
     const queueApps = stats.activeApps.filter(a => !isQualifiedLockedApp(a));
     const visibleApps = (lockActive && !showLockedNow) ? queueApps : stats.activeApps;
+
+    // สถิติส่งอีเมลแจ้งขยายเวลา (ถึง 30 ธ.ค. 12.00 น.) ให้กลุ่มขอเอกสารเพิ่มเติม (91 ราย) + คิวแก้ตัวสะกดชื่อ
+    const emailRe = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const allSuppStatusApps = stats.activeApps.filter(a => a.status === 'ขอเอกสารเพิ่มเติม');
+    const suppExtPendingApps = allSuppStatusApps.filter(a => !String(a.extSuppNotifSentAt || '').trim() && emailRe.test(String(a.email || '').trim()));
+    const suppExtSentCount = allSuppStatusApps.filter(a => !!String(a.extSuppNotifSentAt || '').trim()).length;
+    const suppExtNoEmailCount = allSuppStatusApps.filter(a => !emailRe.test(String(a.email || '').trim())).length;
+    const pendingNameFixCount = stats.activeApps.filter(a => parsePortalNameCorrection(a)?.status === 'pending').length;
 
     const suppResubmitCount = visibleApps.filter(a => !!getLatestSupplementInfo(a)).length;
     const newOnlyCount = queueApps.filter(a => (a.status === 'รอเจ้าหน้าที่ตรวจสอบ' || a.status === 'กำลังอัปโหลดเอกสาร') && !getLatestSupplementInfo(a)).length;
@@ -1431,9 +1763,33 @@ window.PortalViews = (() => {
         <div class="panel-head">
           <h2>${U.icon('clipboard', 20)} ตรวจสอบคุณสมบัติและเอกสารเบื้องต้น (เจ้าหน้าที่)</h2>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            ${isAdmin ? `
+              <button type="button" class="btn btn-primary btn-sm" id="btnOpenNameAutoAudit">${U.icon('shield', 15)} ด่าน 3: สแกนชื่อ–สกุลผิดปกติทั้งระบบ (Auto-Audit)</button>
+              <button type="button" class="btn ${pendingNameFixCount > 0 ? 'btn-gold' : 'btn-secondary'} btn-sm" id="btnOpenNameFixQueue">${U.icon('edit', 15)} คิวขอแก้ตัวสะกด (${pendingNameFixCount})</button>
+            ` : ''}
             <button type="button" class="btn btn-secondary btn-sm" id="btnExportStaffCsv">${U.icon('download', 15)} ${lockActive && !showLockedNow ? `Export CSV คิวตรวจเอกสาร (${visibleApps.length.toLocaleString()} ราย)` : `Export CSV ใบสมัครทั้งหมด (${visibleApps.length.toLocaleString()} ราย)`}</button>
           </div>
         </div>
+
+        ${isAdmin && allSuppStatusApps.length > 0 ? `
+          <div class="notice gold" style="margin-bottom:14px; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+            <div style="display:flex; gap:10px; align-items:flex-start; flex:1; min-width:260px;">
+              ${U.icon('send', 19)}
+              <div>
+                <strong>แจ้งขยายเวลาทางอีเมลให้กลุ่ม “ขอเอกสารเพิ่มเติม” (${allSuppStatusApps.length.toLocaleString()} ราย) — ส่งเอกสารเพิ่มได้ถึง 30 ธ.ค. 2569 เวลา 12.00 น.</strong>
+                <div style="font-size:0.84rem; margin-top:2px;">
+                  ส่งแจ้งขยายเวลาแล้ว <strong>${suppExtSentCount} ราย</strong> •
+                  รอส่งอีเมลแจ้งขยายเวลา <strong style="color:#B45309;">${suppExtPendingApps.length} ราย</strong>
+                  ${suppExtNoEmailCount > 0 ? ` • ไม่มีอีเมล ${suppExtNoEmailCount} ราย` : ''}
+                  (สลับท่อ Gmail หลัก → สำรอง → Brevo อัตโนมัติ ไม่ส่งซ้ำคนเดิม)
+                </div>
+              </div>
+            </div>
+            <button type="button" class="btn btn-gold btn-sm" id="btnSendExtSuppEmailBatch" ${suppExtPendingApps.length === 0 ? 'disabled' : ''}>
+              ${U.icon('send', 15)} ${suppExtPendingApps.length > 0 ? `ส่งอีเมลแจ้งขยายเวลา (${Math.min(60, suppExtPendingApps.length)} รายในรอบนี้)` : 'ส่งอีเมลแจ้งขยายเวลาครบทุกรายแล้ว ✓'}
+            </button>
+          </div>
+        ` : ''}
 
         <div class="staff-submode-bar" role="tablist">
           <button type="button" class="staff-submode-btn ${portalState.staffSubMode === 'list' ? 'active' : ''}" data-staff-sub="list">
@@ -1453,6 +1809,36 @@ window.PortalViews = (() => {
         portalState.staffSubMode = btn.getAttribute('data-staff-sub');
         renderStaffReviewTab(host, root);
       });
+    });
+
+    host.querySelector('#btnOpenNameAutoAudit')?.addEventListener('click', () => {
+      openNameAutoAuditModal(applications, confirmations || [], root);
+    });
+
+    host.querySelector('#btnOpenNameFixQueue')?.addEventListener('click', () => {
+      openNameFixQueueModal(applications, root);
+    });
+
+    host.querySelector('#btnSendExtSuppEmailBatch')?.addEventListener('click', async () => {
+      const btn = host.querySelector('#btnSendExtSuppEmailBatch');
+      const countBatch = Math.min(60, suppExtPendingApps.length);
+      if (!confirm(`ยืนยันส่งอีเมลแจ้งขยายเวลาส่งเอกสารเพิ่มเติม (ถึงวันพุธที่ 30 ธันวาคม 2569 เวลา 12.00 น.) ให้ผู้สมัครสถานะ “ขอเอกสารเพิ่มเติม” จำนวน ${countBatch} รายในรอบนี้ (ไม่ส่งซ้ำคนเดิม) ใช่หรือไม่?`)) return;
+      btn.disabled = true;
+      btn.textContent = `กำลังทยอยส่งอีเมล (${countBatch} ราย)...`;
+      const r = await window.ApiClient.call('adminSendSupplementExtensionEmailBatch', { batchLimit: 60 });
+      if (!r || !r.ok) {
+        window.App.toast(r?.error || 'ส่งอีเมลแจ้งขยายเวลาไม่สำเร็จ', 'err');
+        btn.disabled = false;
+        btn.innerHTML = `${U.icon('send', 15)} ส่งอีเมลแจ้งขยายเวลา`;
+        return;
+      }
+      window.App.toast(
+        `ส่งอีเมลแจ้งขยายเวลาสำเร็จ ${r.sentCount} ราย` +
+        (r.failedCount ? ` (ไม่สำเร็จ ${r.failedCount} ราย)` : '') +
+        (r.remainingPending > 0 ? ` • คงเหลือรอส่งอีก ${r.remainingPending} ราย (กดปุ่มอีกครั้งเพื่อส่งต่อให้ครบ)` : ' • ส่งครบทุกรายแล้ว!'),
+        r.sentCount > 0 ? 'ok' : 'info'
+      );
+      renderPortal(root, { forceNetwork: true });
     });
 
     host.querySelector('#btnExportStaffCsv')?.addEventListener('click', () => {
@@ -2522,6 +2908,25 @@ window.PortalViews = (() => {
             </div>
           `;
         }
+      } else if (dec === 'ผ่านคุณสมบัติ-รอคัดเลือก') {
+        const alreadyBooked = !!app.confirmation;
+        if (alreadyBooked) {
+          emailPreviewEl.innerHTML = `
+            <div class="notice ok" style="margin-bottom:0;">
+              ${U.icon('checkCircle', 17)}
+              <div><strong>ผู้สมัครสั่งจองโล่รางวัลล่วงหน้าไว้แล้ว:</strong> ระบบจะไม่ส่งอีเมลเชิญจองซ้ำ</div>
+            </div>
+          `;
+        } else if (hasEmail && !app.earlyConfirmEmailSentAt) {
+          emailPreviewEl.innerHTML = `
+            <div class="notice info" style="margin-bottom:0;">
+              ${U.icon('send', 17)}
+              <div><strong>อีเมลเชิญจองโล่รางวัลล่วงหน้าอัตโนมัติ:</strong> เมื่อกดบันทึกผ่านคุณสมบัติ ระบบจะส่งอีเมลแจ้งผ่านการตรวจเอกสารพร้อมลิงก์สั่งจองโล่รางวัลเกียรติยศล่วงหน้า (1,000 / 1,200 บาท) ไปยัง <strong>${esc(app.email)}</strong> อัตโนมัติ เผื่อผู้สมัครที่ยังไม่สะดวกจองตอนแรกเปลี่ยนใจ</div>
+            </div>
+          `;
+        } else {
+          emailPreviewEl.innerHTML = '';
+        }
       } else {
         emailPreviewEl.innerHTML = '';
       }
@@ -2688,7 +3093,9 @@ window.PortalViews = (() => {
       window.App.refreshBootstrap(true);
       window.App.pollNotificationsNow(true);
       if (r.earlyConfirmEmailNotification?.sent) {
-        window.App.toast(`ส่งอีเมลเชิญตอบรับล่วงหน้าให้ ${app.appCode} ผ่าน ${r.earlyConfirmEmailNotification.sentVia || 'Brevo'} เรียบร้อยแล้ว (ไม่กินโควตา Gmail หลัก)`, 'ok');
+        window.App.toast(`ส่งอีเมลแจ้งผ่านคุณสมบัติและเชิญสั่งจองโล่ล่วงหน้าให้ ${app.appCode} ผ่าน ${r.earlyConfirmEmailNotification.sentVia || 'ระบบส่งอีเมล'} เรียบร้อยแล้ว`, 'ok');
+      } else if (dec === 'ผ่านคุณสมบัติ-รอคัดเลือก' && r.earlyConfirmEmailNotification?.alreadyConfirmed) {
+        window.App.toast(`บันทึกผ่านคุณสมบัติ ${app.appCode} แล้ว (ผู้สมัครจองโล่ล่วงหน้าไว้แล้ว จึงไม่ส่งอีเมลซ้ำ)`, 'info');
       }
 
       // กรณี "ขอเอกสารเพิ่มเติม" หรือ "ไม่ผ่านคุณสมบัติ" -> แสดงผลส่งอีเมล + ปุ่มคัดลอกข้อความส่ง LINE สำรอง
@@ -4414,8 +4821,8 @@ window.PortalViews = (() => {
         <div class="notice ${settings.confirmationOpen !== 'FALSE' ? 'ok' : 'warn'}">
           ${U.icon('alertCircle', 18)}
           <div>
-            สถานะเปิดรับตอบรับ: <strong>${earlyEnabled ? 'เปิดรอบตอบรับล่วงหน้าแล้ว 4 รางวัล (รางวัลอุบลคุรุคุณากรราชธานี, รางวัลอุบลเสมาคุณูปการ, รางวัลอุบลเสมาปูชนียกร และรางวัลอุบลเสมาจริยากร) • ล็อกรางวัลอุบลคุรุคุณากรเพชรเสมาไว้จนถึง 29 ธ.ค. 2569' : (settings.confirmationOpen !== 'FALSE' ? 'เปิดอัตโนมัติพร้อมประกาศผล 29 ธ.ค. 2569' : 'ปิดไว้ชั่วคราว')}</strong> •
-            อัตราค่าจัดทำที่เปิดสั่งจอง: ${certEnabled ? `เกียรติบัตร <strong>${certFeeShow.toLocaleString()} บาท</strong> | ` : '<strong>เฉพาะโล่รางวัล</strong> (ตัดเกียรติบัตรออก — ยอดเดิมยังเก็บในบัญชีครบ) | '}โล่รางวัล <strong>${plaqueFeeShow.toLocaleString()} บาท</strong> | โล่รางวัลพร้อมกล่อง <strong>${plaqueBoxFeeShow.toLocaleString()} บาท</strong> | ค่าจัดส่งไปรษณีย์ <strong>${shipFeeShow.toLocaleString()} บาท</strong>
+            สถานะเปิดรับตอบรับ: <strong>${earlyEnabled ? 'เปิดรอบตอบรับล่วงหน้าแล้ว 4 ประเภทรางวัล (รางวัลอุบลคุรุคุณากรราชธานี, รางวัลอุบลเสมาคุณูปการ, รางวัลอุบลเสมาปูชนียกร และรางวัลอุบลเสมาจริยากร) • รางวัลอุบลคุรุคุณากรเพชรเสมาเปิดตอบรับภายหลังประกาศผลภายในวันจันทร์ที่ 4 มกราคม 2570' : (settings.confirmationOpen !== 'FALSE' ? 'เปิดอัตโนมัติพร้อมประกาศผลภายใน 4 ม.ค. 2570' : 'ปิดไว้ชั่วคราว')}</strong> •
+            อัตราค่าจัดทำที่เปิดสั่งจอง: ${certEnabled ? `เกียรติบัตร <strong>${certFeeShow.toLocaleString()} บาท</strong> | ` : '<strong>เฉพาะโล่รางวัลเกียรติยศ</strong> (ยอดเกียรติบัตรเดิมยังเก็บในบัญชีครบ) | '}โล่รางวัล <strong>${plaqueFeeShow.toLocaleString()} บาท</strong> | โล่รางวัลพร้อมกล่อง <strong>${plaqueBoxFeeShow.toLocaleString()} บาท</strong> | ค่าจัดส่งไปรษณีย์ <strong>${shipFeeShow.toLocaleString()} บาท</strong>
           </div>
         </div>
 
@@ -4454,9 +4861,22 @@ window.PortalViews = (() => {
             </div>
           </div>
         ` : ''}
+        <!-- สลับมุมมอง: ตารางสรุปตอบรับ vs มุมมองเจ้าของบัญชี (ตรวจ Statement & สลิปหลายใบ) -->
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+          <div class="conf-view-switcher" role="tablist" aria-label="สลับมุมมองตารางตอบรับ">
+            <button type="button" class="conf-view-btn ${portalState.confViewMode !== 'treasurer' ? 'active' : ''}" data-conf-view="standard">
+              ${U.icon('table', 15)} ตารางสรุปการตอบรับ
+            </button>
+            <button type="button" class="conf-view-btn ${portalState.confViewMode === 'treasurer' ? 'active' : ''}" data-conf-view="treasurer">
+              ${U.icon('shield', 15)} มุมมองเจ้าของบัญชี (ตรวจ Statement &amp; สลิปหลายใบ)
+            </button>
+          </div>
+          <button type="button" class="btn btn-gold btn-sm" id="btnExportTreasurerCsv">${U.icon('download', 14)} Export CSV สำหรับเจ้าของบัญชี (แยก 1 แถวต่อ 1 สลิป)</button>
+        </div>
+
         <!-- ฟิลเตอร์ค้นหาชื่อและกรองประเภทรางวัล (ยอดตอบรับรับรางวัล) -->
         <div class="filter-bar" style="margin-bottom:10px;">
-          <input type="search" id="confSearchInput" value="${esc(portalState.confFilter.search)}" placeholder="ค้นหาชื่อ–สกุล, รหัสใบสมัคร, สถานศึกษา หรือเบอร์โทรศัพท์...">
+          <input type="search" id="confSearchInput" value="${esc(portalState.confFilter.search)}" placeholder="ค้นหาชื่อ–สกุล, ชื่อเจ้าของบัญชีที่โอน, รหัสใบสมัคร, สถานศึกษา หรือเบอร์โทรศัพท์...">
           <select id="confAwardFilter">
             <option value="ALL" ${portalState.confFilter.award === 'ALL' ? 'selected' : ''}>ทุกประเภทรางวัล (5 ประเภท)</option>
             ${D.AWARDS.map(a => `<option value="${a.code}" ${portalState.confFilter.award === a.code ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
@@ -4466,6 +4886,14 @@ window.PortalViews = (() => {
             <option value="SELF" ${portalState.confFilter.channel === 'SELF' ? 'selected' : ''}>งานวันครู ครั้งที่ 71</option>
             <option value="OFFICE" ${portalState.confFilter.channel === 'OFFICE' ? 'selected' : ''}>รับที่สำนักงานศึกษาธิการจังหวัดอุบลราชธานี</option>
             <option value="POSTAL" ${portalState.confFilter.channel === 'POSTAL' ? 'selected' : ''}>จัดส่งทางไปรษณีย์</option>
+          </select>
+          <select id="confReconcileFilter">
+            <option value="ALL" ${(portalState.confFilter.reconcile || 'ALL') === 'ALL' ? 'selected' : ''}>ทุกสถานะเทียบยอดสลิป</option>
+            <option value="match" ${portalState.confFilter.reconcile === 'match' ? 'selected' : ''}>ตรงยอดครบถ้วน (กรอกชื่อบัญชีแล้ว)</option>
+            <option value="short" ${portalState.confFilter.reconcile === 'short' ? 'selected' : ''}>โอนขาด (ต้องติดตาม)</option>
+            <option value="over" ${portalState.confFilter.reconcile === 'over' ? 'selected' : ''}>โอนเกิน</option>
+            <option value="multi" ${portalState.confFilter.reconcile === 'multi' ? 'selected' : ''}>โอนแยกหลายสลิป (2–5 ใบ)</option>
+            <option value="missing" ${portalState.confFilter.reconcile === 'missing' ? 'selected' : ''}>ยังไม่พบสลิป</option>
           </select>
           <select id="confSortOrder">
             <option value="newest" ${portalState.confFilter.sort !== 'oldest' ? 'selected' : ''}>เรียง: ใหม่ที่สุด → เก่าที่สุด</option>
@@ -4481,11 +4909,12 @@ window.PortalViews = (() => {
       const q = (host.querySelector('#confSearchInput')?.value || '').trim().toLowerCase();
       const aw = host.querySelector('#confAwardFilter')?.value || 'ALL';
       const ch = host.querySelector('#confChannelFilter')?.value || 'ALL';
+      const recF = host.querySelector('#confReconcileFilter')?.value || 'ALL';
       const sort = host.querySelector('#confSortOrder')?.value || 'newest';
-      portalState.confFilter = { search: q, award: aw, channel: ch, sort };
+      portalState.confFilter = { search: q, award: aw, channel: ch, sort, reconcile: recF };
 
-      const indexed = list.map((item, idx) => ({ item, idx }));
-      const filteredWrap = indexed.filter(({ item: c }) => {
+      const indexed = list.map((item, idx) => ({ item, idx, recon: computeConfirmationReconciliation(item) }));
+      const filteredWrap = indexed.filter(({ item: c, recon }) => {
         if (aw !== 'ALL' && String(c.awardCode || '').toUpperCase() !== aw) return false;
         const att = String(c.attendanceType || '');
         const isPost = att.includes('ไปรษณีย์');
@@ -4493,8 +4922,14 @@ window.PortalViews = (() => {
         if (ch === 'POSTAL' && !isPost) return false;
         if (ch === 'OFFICE' && !isOff) return false;
         if (ch === 'SELF' && (isPost || isOff)) return false;
+        if (recF === 'match' && recon.status !== 'match') return false;
+        if (recF === 'short' && recon.status !== 'short') return false;
+        if (recF === 'over' && recon.status !== 'over') return false;
+        if (recF === 'missing' && recon.status !== 'missing') return false;
+        if (recF === 'multi' && recon.slipCount < 2) return false;
         if (q) {
-          const hay = `${c.appCode || ''} ${c.confirmedFullName || ''} ${c.confirmedPosition || ''} ${c.confirmedOrg || ''} ${c.phone || ''} ${c.shippingPhone || ''} ${c.awardName || ''}`.toLowerCase();
+          const payerText = recon.slips.map(s => `${s.payerName || ''} ${s.bankName || ''} ${s.transferDate || ''} ${s.transferTime || ''}`).join(' ');
+          const hay = `${c.appCode || ''} ${c.confirmedFullName || ''} ${c.confirmedPosition || ''} ${c.confirmedOrg || ''} ${c.phone || ''} ${c.shippingPhone || ''} ${c.awardName || ''} ${payerText}`.toLowerCase();
           if (!hay.includes(q)) return false;
         }
         return true;
@@ -4512,58 +4947,129 @@ window.PortalViews = (() => {
         return sort === 'oldest' ? (a.idx - b.idx) : (b.idx - a.idx);
       });
 
-      const filtered = filteredWrap.map(w => w.item);
-      const filteredTotal = filtered.reduce((s, c) => s + Number(c.totalAmount || c.plaqueAmount || 0), 0);
+      const filteredTotal = filteredWrap.reduce((s, w) => s + w.recon.booked, 0);
+      const filteredSlipTotal = filteredWrap.reduce((s, w) => s + w.recon.slipSum, 0);
+      const matchCnt = filteredWrap.filter(w => w.recon.status === 'match').length;
+      const shortCnt = filteredWrap.filter(w => w.recon.status === 'short').length;
+      const overCnt = filteredWrap.filter(w => w.recon.status === 'over').length;
+      const multiCnt = filteredWrap.filter(w => w.recon.slipCount >= 2).length;
+
       const statsBar = host.querySelector('#confFilterStatsBar');
       if (statsBar) {
-        statsBar.innerHTML = `แสดง <strong>${filtered.length.toLocaleString()}</strong> จาก <strong>${list.length.toLocaleString()}</strong> รายการ • ยอดชำระตามรายการที่กรอง: <strong class="tabular" style="color:var(--purple-900);">${filteredTotal.toLocaleString()} บาท</strong>`;
+        statsBar.innerHTML = `แสดง <strong>${filteredWrap.length.toLocaleString()}</strong> จาก <strong>${list.length.toLocaleString()}</strong> รายการ • ยอดจองรวม: <strong class="tabular" style="color:var(--purple-900);">${filteredTotal.toLocaleString()} บาท</strong> • ยอดสลิปรวม: <strong class="tabular" style="color:#15803D;">${filteredSlipTotal.toLocaleString()} บาท</strong> • ตรงยอด <strong>${matchCnt}</strong> | โอนขาด <strong style="color:#B91C1C;">${shortCnt}</strong> | โอนเกิน <strong style="color:#92400E;">${overCnt}</strong> | แยกหลายสลิป <strong>${multiCnt}</strong>`;
       }
 
-      const pgConf = paginate(filtered, portalState.pages.conf, 50);
+      const pgConf = paginate(filteredWrap, portalState.pages.conf, 50);
       portalState.pages.conf = pgConf.page;
       const tblHost = host.querySelector('#confTableHost');
       if (!tblHost) return;
 
-      tblHost.innerHTML = `
-        <div class="table-wrap">
-          <table class="data-table">
-            <thead>
-              <tr><th>รหัสใบสมัคร</th><th>ประเภทรางวัล</th><th>ชื่อ–สกุล บนเกียรติบัตร/โล่</th><th>สถานศึกษา / โทรศัพท์</th><th>รูปแบบรับรางวัล / ที่อยู่จัดส่ง</th><th>รายการที่เลือก &amp; ยอดโอน</th><th>สลิป &amp; เวลาตอบรับ</th></tr>
-            </thead>
-            <tbody>
-              ${pgConf.slice.length ? pgConf.slice.map(c => {
-                const amt = Number(c.totalAmount || c.plaqueAmount || 0);
-                const isPost = String(c.attendanceType || '').includes('ไปรษณีย์');
-                const isOff = String(c.attendanceType || '').includes('สำนักงานศึกษาธิการจังหวัด');
-                return `
+      const renderReconBadge = (recon) => {
+        if (recon.status === 'missing') return '<span class="badge badge-red">ยังไม่พบสลิป</span>';
+        if (recon.status === 'legacy') return `<span class="badge badge-purple">สลิปเดิม (${recon.booked.toLocaleString()} บ.)</span>`;
+        if (recon.status === 'match') return '<span class="badge badge-green">✓ ตรงยอดครบถ้วน</span>';
+        if (recon.status === 'short') return `<span class="badge badge-red">โอนขาด -${Math.abs(recon.diff).toLocaleString()} บาท</span>`;
+        return `<span class="badge badge-amber">โอนเกิน +${recon.diff.toLocaleString()} บาท</span>`;
+      };
+
+      if (portalState.confViewMode === 'treasurer') {
+        tblHost.innerHTML = `
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>รหัส / ผู้รับรางวัล</th>
+                  <th style="text-align:right;">ยอดจอง (บาท)</th>
+                  <th>รายการสลิปทั้งหมด (ชื่อเจ้าของบัญชีผู้โอน • ธนาคาร • วันที่–เวลา • ยอดเงิน)</th>
+                  <th style="text-align:right;">รวมสลิป (บาท)</th>
+                  <th>สถานะตรวจยอด Statement</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${pgConf.slice.length ? pgConf.slice.map(({ item: c, recon }) => `
                   <tr>
-                    <td><span class="code-chip">${esc(c.appCode)}</span></td>
-                    <td><strong>${esc(c.awardName)}</strong></td>
-                    <td><strong>${esc(c.confirmedFullName)}</strong><div style="font-size:0.8rem; color:var(--ink-muted);">${esc(c.confirmedPosition)}</div></td>
-                    <td>${esc(c.confirmedOrg)}<div style="font-size:0.8rem; color:var(--ink-muted);">${esc(U.formatThaiPhone(c.phone))}</div></td>
                     <td>
-                      <span class="badge ${isPost ? 'badge-indigo' : (isOff ? 'badge-purple' : 'badge-green')}">${esc(c.attendanceType)}</span>
-                      ${c.proxyName ? `<div style="font-size:0.8rem; margin-top:3px;">ผู้เสนอชื่อมารับแทน: ${esc(c.proxyName)} (${esc(c.proxyPhone || '-')})</div>` : ''}
-                      ${c.shippingAddress ? `<div style="font-size:0.8rem; margin-top:4px; color:var(--ink-secondary);"><strong>ที่อยู่จัดส่ง:</strong> ${esc(c.shippingAddress)}${c.shippingPhone ? ` • โทร. ${esc(c.shippingPhone)}` : ''}</div>` : ''}
+                      <span class="code-chip">${esc(c.appCode)}</span>
+                      <div style="font-weight:700; color:var(--purple-950); margin-top:4px;">${esc(c.confirmedFullName)}</div>
+                      <div style="font-size:0.78rem; color:var(--ink-muted);">${esc(c.awardName)} • โทร. ${esc(U.formatThaiPhone(c.phone))}</div>
                     </td>
-                    <td style="font-size:0.83rem;">
-                      <div>${esc(c.wantCertificate)}</div>
-                      <div>${esc(c.wantPlaque)}</div>
-                      ${c.wantPlaqueBox ? `<div>${esc(c.wantPlaqueBox)}</div>` : ''}
-                      <div class="tabular" style="font-weight:700; color:var(--purple-900); margin-top:3px;">รวม ${amt.toLocaleString()} บาท <span style="font-weight:400; color:var(--ink-muted);">(${esc(c.payerType || 'ผู้ได้รับรางวัล')})</span></div>
+                    <td class="tabular" style="text-align:right; font-weight:700; color:var(--purple-900); white-space:nowrap;">${recon.booked.toLocaleString()}</td>
+                    <td style="min-width:300px;">
+                      ${recon.slips.length ? recon.slips.map((s, idx) => `
+                        <div class="treasurer-slip-chip">
+                          <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+                            <strong>ใบที่ ${s.slipNo || (idx + 1)}: ${esc(s.payerName || '-')}</strong>
+                            <strong class="tabular" style="color:var(--purple-900);">${Number(s.amount || 0).toLocaleString()} บาท</strong>
+                          </div>
+                          <div style="color:var(--ink-muted); display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap; margin-top:2px;">
+                            <span>${esc(s.bankName || '-')} ${s.transferDate || s.transferTime ? `• ${esc(s.transferDate || '')} ${s.transferTime ? esc(s.transferTime) + ' น.' : ''}` : ''}</span>
+                            ${s.url && !String(s.url).startsWith('#demo') ? `<a href="${esc(s.url)}" target="_blank" rel="noopener" style="color:var(--purple-800); font-weight:700;">ดูสลิป ↗</a>` : ''}
+                          </div>
+                        </div>
+                      `).join('') : '<span class="badge badge-red">ยังไม่พบไฟล์สลิป</span>'}
                     </td>
-                    <td class="tabular" style="font-size:0.82rem;">
-                      ${c.slipUrl ? `<div><a href="${esc(c.slipUrl)}" target="_blank" rel="noopener" class="badge badge-gold" style="text-decoration:none;">เปิดดูสลิป ↗</a></div>` : '<span class="badge badge-red">ยังไม่พบสลิป</span>'}
-                      <div style="margin-top:4px; color:var(--ink-muted);">${U.formatThaiDateTime(c.confirmedAt)}</div>
+                    <td class="tabular" style="text-align:right; font-weight:800; color:${recon.status === 'match' ? '#15803D' : (recon.status === 'short' ? '#B91C1C' : 'var(--purple-950)')}; white-space:nowrap;">
+                      ${recon.slipSum.toLocaleString()}
+                      <div style="font-size:0.76rem; font-weight:500; color:var(--ink-muted);">(${recon.slipCount}/5 ใบ)</div>
+                    </td>
+                    <td>
+                      ${renderReconBadge(recon)}
+                      <div style="font-size:0.76rem; color:var(--ink-muted); margin-top:4px;">${U.formatThaiDateTime(c.updatedAt || c.confirmedAt)}</div>
                     </td>
                   </tr>
-                `;
-              }).join('') : `<tr><td colspan="7" style="text-align:center; padding:28px; color:var(--ink-muted);">${list.length ? 'ไม่พบรายชื่อผู้ตอบรับตามเงื่อนไขที่ค้นหา/กรอง' : 'ยังไม่มีผู้ตอบรับการเข้ารับรางวัล'}</td></tr>`}
-            </tbody>
-          </table>
-        </div>
-        ${renderPaginationBar(pgConf, 'conf')}
-      `;
+                `).join('') : `<tr><td colspan="5" style="text-align:center; padding:28px; color:var(--ink-muted);">${list.length ? 'ไม่พบรายการตามเงื่อนไขที่กรอง' : 'ยังไม่มีผู้ตอบรับการเข้ารับรางวัล'}</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+          ${renderPaginationBar(pgConf, 'conf')}
+        `;
+      } else {
+        tblHost.innerHTML = `
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>รหัสใบสมัคร</th><th>ประเภทรางวัล</th><th>ชื่อ–สกุล บนเกียรติบัตร/โล่</th><th>สถานศึกษา / โทรศัพท์</th><th>รูปแบบรับรางวัล / ที่อยู่จัดส่ง</th><th>รายการที่เลือก &amp; ยอดโอน</th><th>สลิป &amp; เทียบยอด</th></tr>
+              </thead>
+              <tbody>
+                ${pgConf.slice.length ? pgConf.slice.map(({ item: c, recon }) => {
+                  const amt = recon.booked;
+                  const isPost = String(c.attendanceType || '').includes('ไปรษณีย์');
+                  const isOff = String(c.attendanceType || '').includes('สำนักงานศึกษาธิการจังหวัด');
+                  return `
+                    <tr>
+                      <td><span class="code-chip">${esc(c.appCode)}</span></td>
+                      <td><strong>${esc(c.awardName)}</strong></td>
+                      <td><strong>${esc(c.confirmedFullName)}</strong><div style="font-size:0.8rem; color:var(--ink-muted);">${esc(c.confirmedPosition)}</div></td>
+                      <td>${esc(c.confirmedOrg)}<div style="font-size:0.8rem; color:var(--ink-muted);">${esc(U.formatThaiPhone(c.phone))}</div></td>
+                      <td>
+                        <span class="badge ${isPost ? 'badge-indigo' : (isOff ? 'badge-purple' : 'badge-green')}">${esc(c.attendanceType)}</span>
+                        ${c.proxyName ? `<div style="font-size:0.8rem; margin-top:3px;">ผู้เสนอชื่อมารับแทน: ${esc(c.proxyName)} (${esc(c.proxyPhone || '-')})</div>` : ''}
+                        ${c.shippingAddress ? `<div style="font-size:0.8rem; margin-top:4px; color:var(--ink-secondary);"><strong>ที่อยู่จัดส่ง:</strong> ${esc(c.shippingAddress)}${c.shippingPhone ? ` • โทร. ${esc(c.shippingPhone)}` : ''}</div>` : ''}
+                      </td>
+                      <td style="font-size:0.83rem;">
+                        <div>${esc(c.wantCertificate)}</div>
+                        <div>${esc(c.wantPlaque)}</div>
+                        ${c.wantPlaqueBox ? `<div>${esc(c.wantPlaqueBox)}</div>` : ''}
+                        <div class="tabular" style="font-weight:700; color:var(--purple-900); margin-top:3px;">รวม ${amt.toLocaleString()} บาท <span style="font-weight:400; color:var(--ink-muted);">(${esc(c.payerType || 'ผู้ได้รับรางวัล')})</span></div>
+                      </td>
+                      <td class="tabular" style="font-size:0.82rem;">
+                        <div style="margin-bottom:4px;">${renderReconBadge(recon)}</div>
+                        ${recon.slips.length ? recon.slips.map((s, idx) => `
+                          <div style="margin-top:2px;">
+                            <a href="${esc(s.url || '#')}" target="_blank" rel="noopener" class="badge badge-gold" style="text-decoration:none;">สลิป #${s.slipNo || (idx + 1)} (${Number(s.amount || 0).toLocaleString()} บ.) ↗</a>
+                          </div>
+                        `).join('') : ''}
+                        <div style="margin-top:4px; color:var(--ink-muted);">${U.formatThaiDateTime(c.confirmedAt)}</div>
+                      </td>
+                    </tr>
+                  `;
+                }).join('') : `<tr><td colspan="7" style="text-align:center; padding:28px; color:var(--ink-muted);">${list.length ? 'ไม่พบรายชื่อผู้ตอบรับตามเงื่อนไขที่ค้นหา/กรอง' : 'ยังไม่มีผู้ตอบรับการเข้ารับรางวัล'}</td></tr>`}
+              </tbody>
+            </table>
+          </div>
+          ${renderPaginationBar(pgConf, 'conf')}
+        `;
+      }
       U.enableAllTableDragPan(tblHost);
       tblHost.querySelectorAll('[data-pg]').forEach(b => {
         b.addEventListener('click', () => {
@@ -4574,10 +5080,39 @@ window.PortalViews = (() => {
     };
 
     paintConfirmationsTable();
+    host.querySelectorAll('[data-conf-view]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        portalState.confViewMode = btn.getAttribute('data-conf-view');
+        host.querySelectorAll('[data-conf-view]').forEach(b => b.classList.toggle('active', b === btn));
+        paintConfirmationsTable();
+      });
+    });
     host.querySelector('#confSearchInput')?.addEventListener('input', () => { portalState.pages.conf = 1; paintConfirmationsTable(); });
     host.querySelector('#confAwardFilter')?.addEventListener('change', () => { portalState.pages.conf = 1; paintConfirmationsTable(); });
     host.querySelector('#confChannelFilter')?.addEventListener('change', () => { portalState.pages.conf = 1; paintConfirmationsTable(); });
+    host.querySelector('#confReconcileFilter')?.addEventListener('change', () => { portalState.pages.conf = 1; paintConfirmationsTable(); });
     host.querySelector('#confSortOrder')?.addEventListener('change', () => { portalState.pages.conf = 1; paintConfirmationsTable(); });
+
+    host.querySelector('#btnExportTreasurerCsv')?.addEventListener('click', () => {
+      const headers = ['รหัสใบสมัคร', 'ชื่อผู้รับรางวัล', 'ประเภทรางวัล', 'ยอดจองรวม (บาท)', 'จำนวนสลิป', 'ใบที่', 'ชื่อเจ้าของบัญชีผู้โอน', 'ธนาคาร', 'วันที่โอน', 'เวลาโอน', 'ยอดในสลิป (บาท)', 'รวมยอดสลิปทั้งหมด (บาท)', 'ผลต่าง (บาท)', 'สถานะเทียบยอด', 'ลิงก์สลิป'];
+      const rows = [];
+      list.forEach(c => {
+        const recon = computeConfirmationReconciliation(c);
+        const stText = recon.status === 'match' ? 'ตรงยอดครบถ้วน' : (recon.status === 'short' ? 'โอนขาด' : (recon.status === 'over' ? 'โอนเกิน' : (recon.status === 'legacy' ? 'สลิปเดิมในระบบ' : 'ยังไม่พบสลิป')));
+        if (!recon.slips.length) {
+          rows.push([c.appCode, c.confirmedFullName, c.awardName, recon.booked, 0, '-', '-', '-', '-', '-', 0, 0, -recon.booked, stText, '']);
+        } else {
+          recon.slips.forEach((s, idx) => {
+            rows.push([
+              c.appCode, c.confirmedFullName, c.awardName, recon.booked, recon.slipCount,
+              s.slipNo || (idx + 1), s.payerName || '-', s.bankName || '-', s.transferDate || '', s.transferTime || '',
+              Number(s.amount || 0), recon.slipSum, recon.diff, stText, s.url || ''
+            ]);
+          });
+        }
+      });
+      U.exportToCsv('บัญชีตรวจStatement_สลิปหลายใบ_วันครู71.csv', headers, rows);
+    });
 
     host.querySelector('#btnExportConfirmSummaryImg')?.addEventListener('click', () => {
       openConfirmationAccountingImageModal(list, settings);
@@ -4628,7 +5163,7 @@ window.PortalViews = (() => {
         `✅ วิธีเข้าใช้งานง่ายมาก: กรอกเพียง “เลขประจำตัวประชาชน 13 หลัก” ก็เข้าทำแบบตอบรับได้ทันที (ไม่ต้องจำรหัสใบสมัครครับ)\n` +
         `🏆 รายการที่เปิดสั่งจอง: โล่รางวัล (1,000 บาท) หรือ โล่รางวัลพร้อมกล่อง (1,200 บาท)\n` +
         `🛡️ กรณีไม่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการ ศธจ.อุบลราชธานีคืนค่าใช้จ่ายเต็มจำนวน 100%\n` +
-        `🔒 หมายเหตุ: รางวัลอุบลคุรุคุณากรเพชรเสมา ล็อกรอประกาศผลอย่างเป็นทางการวันที่ 29 ธ.ค. 2569\n` +
+        `🔒 หมายเหตุ: รางวัลอุบลคุรุคุณากรเพชรเสมา เปิดให้ตอบรับภายหลังประกาศผลอย่างเป็นทางการภายในวันจันทร์ที่ 4 มกราคม 2570\n` +
         `☎️ สอบถามเพิ่มเติม: กลุ่มบริหารงานบุคคล ศธจ.อุบลราชธานี โทร. 045-959-660 ต่อ 105 หรือ LINE OA @695mmoke`;
       try {
         await navigator.clipboard.writeText(directorMsg);
@@ -4661,7 +5196,7 @@ window.PortalViews = (() => {
         `👉 https://ubnpeo-award.github.io/award2569/#confirm\n\n` +
         `📌 รายการโล่รางวัล: โล่รางวัล 1,000 บาท | โล่รางวัลพร้อมกล่อง 1,200 บาท\n` +
         `(กรณีไม่ผ่านการพิจารณาจากคณะกรรมการ คืนค่าใช้จ่ายเต็มจำนวน 100%)\n` +
-        `🔒 ส่วนรางวัลอุบลคุรุคุณากรเพชรเสมา ล็อกรอประกาศผลพร้อมกันวันที่ 29 ธ.ค. 2569\n` +
+        `🔒 ส่วนรางวัลอุบลคุรุคุณากรเพชรเสมา เปิดให้ตอบรับภายหลังประกาศผลอย่างเป็นทางการภายในวันจันทร์ที่ 4 มกราคม 2570\n` +
         `☎️ กลุ่มบริหารงานบุคคล ศธจ.อุบลราชธานี โทร. 045-959-660 ต่อ 105 💜💛`;
       try {
         await navigator.clipboard.writeText(msg);
