@@ -131,12 +131,18 @@ window.PortalViews = (() => {
       const out = Object.assign({
         isQualifiedLocked: false,
         published: 'FALSE',
+        avgScore: '',
+        committeeResult: '',
+        evalCount: 0,
+        evalPassCount: 0,
+        evalFailCount: 0,
         myEvaluation: null,
         evaluations: evals,
         evaluationHistory: [],
         confirmation: null,
         activeReviewLock: null
       }, a);
+      if (out.avgScore === undefined || out.avgScore === null) out.avgScore = '';
       out.evaluations = evals;
       delete out._ev;
       return out;
@@ -749,6 +755,26 @@ window.PortalViews = (() => {
     });
   }
 
+  function formatAppScoreDisplay(a, evsList) {
+    const evs = Array.isArray(evsList) ? evsList : (a?.evaluations || []);
+    const cnt = Number(a?.evalCount || evs.length || 0);
+    if (cnt <= 0) {
+      return { main: '-', tableText: 'ยังไม่ประเมิน', sub: 'รอประเมิน', isFail: false, isPassFail: false, hasNum: false };
+    }
+    const isPassFail = String(a?.awardCode || '').toUpperCase() === 'JR' || (evs.length > 0 && evs.every(e => e.evalMode === 'passfail'));
+    const rawAvg = a?.avgScore;
+    const hasNum = !isPassFail && rawAvg !== '' && rawAvg !== null && rawAvg !== undefined && !isNaN(Number(rawAvg));
+    if (hasNum) {
+      const isFail = a?.status === 'ไม่ผ่านการคัดเลือก';
+      return { main: String(rawAvg), tableText: `${rawAvg}%`, sub: `เฉลี่ย (${cnt} ท่าน)`, isFail, isPassFail: false, hasNum: true };
+    }
+    const passEvs = evs.length ? evs.filter(e => e.decision === 'ผ่านเกณฑ์').length : Number(a?.evalPassCount || 0);
+    const failEvs = evs.length ? (evs.length - passEvs) : Number(a?.evalFailCount || 0);
+    const isFail = a?.status === 'ไม่ผ่านการคัดเลือก' || a?.committeeResult === 'ไม่ผ่านเกณฑ์' || (failEvs > passEvs);
+    const label = isFail ? 'ไม่ผ่าน' : 'ผ่าน';
+    return { main: label, tableText: label, sub: `มติ (${cnt} ท่าน)`, isFail, isPassFail: true, hasNum: false };
+  }
+
   function sortAppsBySeniority(list) {
     const awardOrder = { PS: 1, RT: 2, KN: 3, PC: 4, JR: 5 };
     return list.slice().sort((a, b) => {
@@ -988,10 +1014,15 @@ window.PortalViews = (() => {
                         <strong>ผู้ตรวจเอกสาร:</strong> ${a.staffReviewer ? esc(a.staffReviewer) : '<span style="color:var(--ink-muted); font-weight:400;">ยังไม่ได้ตรวจสอบ</span>'}
                       </div>
                     </div>
-                    <div class="sdc-score-pill">
-                      <span class="sc-num">${a.evalCount > 0 ? (a.avgScore !== '' ? a.avgScore : 'ผ่าน') : '-'}</span>
-                      <span class="sc-lbl">${a.evalCount > 0 ? `เฉลี่ย (${a.evalCount} ท่าน)` : 'รอประเมิน'}</span>
-                    </div>
+                    ${(() => {
+                      const scInfo = formatAppScoreDisplay(a, evs);
+                      return `
+                        <div class="sdc-score-pill" ${scInfo.isFail && scInfo.isPassFail ? 'style="background:#7F1D1D;"' : ''}>
+                          <span class="sc-num" ${scInfo.isFail && scInfo.isPassFail ? 'style="color:#FECACA;"' : ''}>${esc(scInfo.main)}</span>
+                          <span class="sc-lbl">${esc(scInfo.sub)}</span>
+                        </div>
+                      `;
+                    })()}
                   </div>
 
                   <details class="sdc-scores-details">
@@ -1098,8 +1129,11 @@ window.PortalViews = (() => {
                       <td><strong>${esc(D.getAwardByCode(a.awardCode).shortName)}</strong><div style="font-size:0.79rem; color:var(--ink-muted);">${esc(a.personnelType || '')}</div></td>
                       <td class="tabular">
                         ${evs.length
-                          ? `<strong>${a.avgScore !== '' ? a.avgScore + '%' : a.committeeResult}</strong> (${evs.length} ท่าน)
-                             <div style="font-size:0.78rem; color:var(--ink-muted);">${evs.map(e => esc(e.committeeName)).join(', ')}</div>`
+                          ? (() => {
+                              const scInfo = formatAppScoreDisplay(a, evs);
+                              return `<strong style="${scInfo.isFail && scInfo.isPassFail ? 'color:var(--err-ink);' : ''}">${esc(scInfo.tableText)}</strong> (${evs.length} ท่าน)
+                                <div style="font-size:0.78rem; color:var(--ink-muted);">${evs.map(e => esc(e.committeeName)).join(', ')}</div>`;
+                            })()
                           : '<span style="color:var(--ink-muted);">ยังไม่ประเมิน</span>'}
                       </td>
                       <td><span class="badge ${meta.cls}">${esc(meta.label)}</span></td>
@@ -3527,7 +3561,10 @@ window.PortalViews = (() => {
                           <div style="display:flex; gap:4px; flex-wrap:wrap; align-items:center; margin-top:3px;">
                             ${nomineeStatusBadge(a)}
                             <span class="tabular" style="font-size:0.72rem; color:var(--ink-secondary);">${esc(a.serviceText || '-')}</span>
-                            ${Number(a.evalCount || 0) > 0 ? `<span class="badge badge-green" style="font-size:0.7rem;">${portalState.data?.user?.role === 'admin' ? `กรรมการอื่นให้คะแนนแล้ว ${a.evalCount} ท่าน (เฉลี่ย ${a.avgScore || 'ผ่าน'})` : `มีกรรมการประเมินแล้ว ${a.evalCount} ท่าน`}</span>` : ''}
+                            ${Number(a.evalCount || 0) > 0 ? (() => {
+                              const scInfo = formatAppScoreDisplay(a, a.evaluations || []);
+                              return `<span class="badge ${scInfo.isFail && scInfo.isPassFail ? 'badge-red' : 'badge-green'}" style="font-size:0.7rem;">${portalState.data?.user?.role === 'admin' ? `กรรมการอื่นประเมินแล้ว ${a.evalCount} ท่าน (${scInfo.hasNum ? 'เฉลี่ย ' + scInfo.main : scInfo.main})` : `มีกรรมการประเมินแล้ว ${a.evalCount} ท่าน`}</span>`;
+                            })() : ''}
                           </div>
                         </div>
                       </div>
