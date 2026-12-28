@@ -2880,13 +2880,20 @@ window.PortalViews = (() => {
                 return `
                   <tr data-qk-row="${a.appCode}" data-annex="${annex}" data-award="${a.awardCode}">
                     <td>
-                      <span class="code-chip" style="font-size:0.76rem;">${esc(a.appCode)}</span>
-                      <div style="font-weight:700; margin-top:3px; line-height:1.3;">${esc(a.fullName)}</div>
-                      <div style="font-size:0.74rem; color:var(--ink-muted); line-height:1.35;">${esc(D.getAwardByCode(a.awardCode).shortName)} • ${esc(a.schoolOrOrg)}</div>
-                      <div style="display:flex; gap:4px; flex-wrap:wrap; align-items:center; margin-top:3px;">
-                        ${nomineeStatusBadge(a)}
-                        <span class="tabular" style="font-size:0.72rem; color:var(--ink-secondary);">${esc(a.serviceText || '-')}</span>
-                        ${Number(a.evalCount || 0) > 0 ? `<span class="badge badge-green" style="font-size:0.7rem;">${portalState.data?.user?.role === 'admin' ? `กรรมการอื่นให้คะแนนแล้ว ${a.evalCount} ท่าน (เฉลี่ย ${a.avgScore || 'ผ่าน'})` : `มีกรรมการประเมินแล้ว ${a.evalCount} ท่าน`}</span>` : ''}
+                      <div class="cm-app-cell">
+                        <button type="button" class="cm-app-avatar-btn" data-qk-card="${a.appCode}" title="คลิกดูการ์ดข้อมูลเต็มของ ${esc(a.fullName)}">
+                          <img src="${esc(getPhotoSrc(a))}" alt="รูปผู้สมัคร ${esc(a.fullName)}" class="cm-app-avatar" loading="lazy" onerror="this.src='${U.avatarPlaceholder(a.fullName)}'">
+                        </button>
+                        <div class="cm-app-info">
+                          <span class="code-chip" style="font-size:0.75rem;">${esc(a.appCode)}</span>
+                          <div style="font-weight:700; margin-top:3px; line-height:1.3;">${esc(a.fullName)}</div>
+                          <div style="font-size:0.74rem; color:var(--ink-muted); line-height:1.35;">${esc(D.getAwardByCode(a.awardCode).shortName)} • ${esc(a.schoolOrOrg)}</div>
+                          <div style="display:flex; gap:4px; flex-wrap:wrap; align-items:center; margin-top:3px;">
+                            ${nomineeStatusBadge(a)}
+                            <span class="tabular" style="font-size:0.72rem; color:var(--ink-secondary);">${esc(a.serviceText || '-')}</span>
+                            ${Number(a.evalCount || 0) > 0 ? `<span class="badge badge-green" style="font-size:0.7rem;">${portalState.data?.user?.role === 'admin' ? `กรรมการอื่นให้คะแนนแล้ว ${a.evalCount} ท่าน (เฉลี่ย ${a.avgScore || 'ผ่าน'})` : `มีกรรมการประเมินแล้ว ${a.evalCount} ท่าน`}</span>` : ''}
+                          </div>
+                        </div>
                       </div>
                     </td>
                     <td style="font-size:0.76rem; line-height:1.5;">
@@ -3098,8 +3105,15 @@ window.PortalViews = (() => {
                       <div class="tabular" style="font-size:0.74rem; color:var(--ink-muted); margin-top:4px;">${U.formatThaiDateTime(a.createdAt)}</div>
                     </td>
                     <td>
-                      <strong>${esc(a.fullName)}</strong>
-                      <div style="font-size:0.8rem; color:var(--ink-muted);">${esc(D.getAwardByCode(a.awardCode).shortName)} • ${esc(a.schoolOrOrg)}</div>
+                      <div class="cm-app-cell">
+                        <button type="button" class="cm-app-avatar-btn" data-dn-card="${a.appCode}" title="คลิกดูการ์ดสรุปของ ${esc(a.fullName)}">
+                          <img src="${esc(getPhotoSrc(a))}" alt="รูปผู้สมัคร ${esc(a.fullName)}" class="cm-app-avatar cm-app-avatar-sm" loading="lazy" onerror="this.src='${U.avatarPlaceholder(a.fullName)}'">
+                        </button>
+                        <div class="cm-app-info">
+                          <strong>${esc(a.fullName)}</strong>
+                          <div style="font-size:0.8rem; color:var(--ink-muted);">${esc(D.getAwardByCode(a.awardCode).shortName)} • ${esc(a.schoolOrOrg)}</div>
+                        </div>
+                      </div>
                     </td>
                     <td class="tabular">
                       <strong>${my.evalMode === 'passfail' ? 'ผ่าน/ไม่ผ่าน' : `${my.totalScore} / ${my.maxScore}`}</strong>

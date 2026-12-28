@@ -2632,12 +2632,54 @@ a {
   overflow-wrap: break-word;
 }
 
-.score-grid-table .col-applicant { width: 18.2%; }
-.score-grid-table .col-docs      { width: 9%; }
-.score-grid-table .col-dom       { width: 11.4%; text-align: center; }
-.score-grid-table .col-sum       { width: 9%; text-align: center; }
+.score-grid-table .col-applicant { width: 24.2%; }
+.score-grid-table .col-docs      { width: 8.6%; }
+.score-grid-table .col-dom       { width: 10.1%; text-align: center; }
+.score-grid-table .col-sum       { width: 8.6%; text-align: center; }
 .score-grid-table .col-comment   { width: 10.6%; }
 .score-grid-table .col-act       { width: 7.6%; text-align: center; }
+
+.cm-app-cell {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+.cm-app-avatar-btn {
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+  border-radius: 8px;
+  line-height: 0;
+}
+.cm-app-avatar-btn:focus-visible {
+  outline: 2px solid var(--purple-700);
+  outline-offset: 2px;
+}
+.cm-app-avatar {
+  width: 54px;
+  height: 68px;
+  object-fit: cover;
+  object-position: top center;
+  border-radius: 8px;
+  border: 1.5px solid #D9C9EC;
+  background: var(--purple-50);
+  display: block;
+  transition: transform 0.16s ease, border-color 0.16s ease;
+}
+.cm-app-avatar-sm {
+  width: 44px;
+  height: 56px;
+}
+.cm-app-avatar-btn:hover .cm-app-avatar {
+  transform: scale(1.04);
+  border-color: var(--gold-500);
+}
+.cm-app-info {
+  flex: 1;
+  min-width: 0;
+}
 
 .score-grid-table .inline-score-input {
   width: 100%;
