@@ -1151,6 +1151,7 @@
       </div>
       <div class="modal-footer" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-gold btn-sm" id="btnAgDdPng">${U.icon('image', 15)} บันทึกเป็นรูปภาพ (PNG ชัดพิเศษ)</button>
           <button type="button" class="btn btn-primary btn-sm" id="btnAgDdPrintPdf">${U.icon('printer', 15)} พิมพ์รายงานสังกัดนี้ (PDF A4)</button>
           <button type="button" class="btn btn-secondary btn-sm" id="btnAgDdCsv">${U.icon('download', 15)} Export CSV สังกัดนี้</button>
         </div>
@@ -1164,8 +1165,494 @@
     document.getElementById('agDdSelect')?.addEventListener('change', (e) => {
       if (e.target.value) openAgencyDeepDiveModal(applications, scope, e.target.value);
     });
+    document.getElementById('btnAgDdPng')?.addEventListener('click', () => {
+      openAgencyDeepDivePngModal(dd, () => openAgencyDeepDiveModal(applications, scope, dd.agency));
+    });
     document.getElementById('btnAgDdPrintPdf')?.addEventListener('click', () => printAgencyDeepDivePdf([dd], an));
     document.getElementById('btnAgDdCsv')?.addEventListener('click', () => exportAgencyDeepDiveCsv(dd));
+  }
+
+  // ==========================================================================
+  // Export ภาพเจาะลึกสถิติรายสังกัด ความละเอียดสูงพิเศษ (Retina 2x — 2,720 px กว้าง คมชัดส่ง LINE ได้ทันที)
+  // ==========================================================================
+  async function generateAgencyDeepDiveCanvas(dd, nowDate) {
+    if (document.fonts && document.fonts.ready) {
+      try { await document.fonts.ready; } catch (e) {}
+    }
+
+    const loadImg = (src) => new Promise((resolve) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+
+    const [logoKsp, logoUbn, logoProv] = await Promise.all([
+      loadImg('assets/logo-ksp.png'),
+      loadImg('assets/logo-ubnpeo.png'),
+      loadImg('assets/logo-ubon.png')
+    ]);
+
+    const p2 = (n) => String(n).padStart(2, '0');
+    const beYear = nowDate.getFullYear() + 543;
+    const thaiMonth = U.THAI_MONTHS[nowDate.getMonth()] || '';
+    const fullTimestamp = `ข้อมูล ณ วันที่ ${nowDate.getDate()} ${thaiMonth} ${beYear} เวลา ${p2(nowDate.getHours())}:${p2(nowDate.getMinutes())} น.`;
+    const fileStamp = `${beYear}-${p2(nowDate.getMonth() + 1)}-${p2(nowDate.getDate())}_${p2(nowDate.getHours())}${p2(nowDate.getMinutes())}`;
+    const pct = (v, tot) => tot > 0 ? ((v / tot) * 100).toFixed(1) : '0.0';
+
+    const W = 1360;
+    const PAD = 38;
+    const CW = W - PAD * 2;
+    const SCALE = 2; // 2,720 px กว้าง ชัดระดับ Retina
+    const FONT = '"Noto Sans Thai", "Google Sans", system-ui, sans-serif';
+
+    const rowH = 42;
+    const hdrRowH = 44;
+    const sec1H = 74 + hdrRowH + (dd.awardByPType.length + 1) * rowH + 20;
+    const hasSubj = dd.teacherTotal > 0;
+    const sec2H = hasSubj ? (74 + hdrRowH + (dd.subjectByAward.length + 1) * rowH + 20) : 0;
+    const topSch = dd.topSchools.slice(0, 10);
+    const hasSch = topSch.length > 0;
+    const sec3H = hasSch ? (74 + hdrRowH + topSch.length * rowH + 20) : 0;
+
+    const H = 160 + 24 + 124 + 22 + sec1H + (hasSubj ? 22 + sec2H : 0) + (hasSch ? 22 + sec3H : 0) + 68;
+
+    const canvas = document.createElement('canvas');
+    canvas.width = W * SCALE;
+    canvas.height = H * SCALE;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(SCALE, SCALE);
+    ctx.textBaseline = 'middle';
+
+    const rrect = (x, y, w, h, r) => {
+      const rr = Math.min(r, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + rr, y);
+      ctx.arcTo(x + w, y, x + w, y + h, rr);
+      ctx.arcTo(x + w, y + h, x, y + h, rr);
+      ctx.arcTo(x, y + h, x, y, rr);
+      ctx.arcTo(x, y, x + w, y, rr);
+      ctx.closePath();
+    };
+
+    const drawTruncText = (text, x, y, maxW, align = 'left') => {
+      let s = String(text || '');
+      if (ctx.measureText(s).width > maxW) {
+        while (s.length > 1 && ctx.measureText(s + '…').width > maxW) {
+          s = s.slice(0, -1);
+        }
+        s += '…';
+      }
+      ctx.textAlign = align;
+      ctx.fillText(s, x, y);
+    };
+
+    // พื้นหลังครีมอบอุ่นสะอาดตา
+    ctx.fillStyle = '#F7F5FB';
+    ctx.fillRect(0, 0, W, H);
+
+    // 1. แถบหัวรายงานสีม่วงหลวง + เส้นทอง
+    const hdrGrad = ctx.createLinearGradient(0, 0, W, 160);
+    hdrGrad.addColorStop(0, '#1D0745');
+    hdrGrad.addColorStop(0.55, '#331170');
+    hdrGrad.addColorStop(1, '#481C96');
+    ctx.fillStyle = hdrGrad;
+    ctx.fillRect(0, 0, W, 156);
+
+    // ประกายแสงทองมุมขวาบน
+    const glow = ctx.createRadialGradient(W - 140, 20, 10, W - 140, 20, 340);
+    glow.addColorStop(0, 'rgba(242, 204, 92, 0.24)');
+    glow.addColorStop(1, 'rgba(242, 204, 92, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, 156);
+
+    ctx.fillStyle = '#E5B940';
+    ctx.fillRect(0, 156, W, 4);
+
+    // โลโก้ 3 หน่วยงานในแถบวงรีขาว
+    rrect(PAD, 36, 196, 76, 38);
+    ctx.fillStyle = 'rgba(255,255,255,0.96)';
+    ctx.fill();
+    ctx.lineWidth = 1.5;
+    ctx.strokeStyle = '#E5B940';
+    ctx.stroke();
+
+    [logoKsp, logoUbn, logoProv].forEach((im, idx) => {
+      if (im) ctx.drawImage(im, PAD + 14 + idx * 58, 48, 52, 52);
+    });
+
+    const titleX = PAD + 216;
+    const titleMaxW = W - titleX - PAD;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.font = `800 31px ${FONT}`;
+    drawTruncText(`สรุปสถิติผู้สมัครรายสังกัด: ${dd.shortLabel}`, titleX, 54, titleMaxW, 'left');
+
+    ctx.fillStyle = '#FDE68A';
+    ctx.font = `600 17px ${FONT}`;
+    drawTruncText(`${dd.agency} • งานวันครู ครั้งที่ 71 พ.ศ. 2570`, titleX, 94, titleMaxW, 'left');
+
+    ctx.fillStyle = '#DDD0F7';
+    ctx.font = `500 14.5px ${FONT}`;
+    drawTruncText(`${fullTimestamp}  |  ขอบเขตข้อมูล: ${dd.scopeLabel}`, titleX, 124, titleMaxW, 'left');
+
+    // 2. KPI 4 การ์ด
+    let curY = 184;
+    const kpiGap = 16;
+    const kpiW = (CW - kpiGap * 3) / 4;
+    const kpiH = 124;
+
+    const kpis = [
+      {
+        royal: true,
+        lbl: 'ผู้สมัครในสังกัดนี้',
+        val: `${dd.total.toLocaleString()} ราย`,
+        sub: `คิดเป็น ${dd.sharePct}% ของทั้งจังหวัด (${dd.provinceTotal.toLocaleString()} ราย)`
+      },
+      {
+        lbl: 'ผ่านคุณสมบัติ / ผ่านคัดเลือก',
+        val: `${dd.qualified.toLocaleString()} / ${dd.passed.toLocaleString()} ราย`,
+        valColor: '#15803D',
+        sub: `ขอเอกสารเพิ่ม ${dd.supp.toLocaleString()} • รอตรวจ ${dd.pending.toLocaleString()}`
+      },
+      {
+        lbl: 'จำแนกตาม 4 ประเภทบุคลากร',
+        val: `ครู ${dd.teacherTotal.toLocaleString()} ราย (${pct(dd.teacherTotal, dd.total)}%)`,
+        valColor: '#2B0D60',
+        sub: `ผู้บริหาร ${(dd.pTypeTotals['ประเภทผู้บริหาร'] || 0).toLocaleString()} • บุคลากร ${(dd.pTypeTotals['ประเภทบุคลากร'] || 0).toLocaleString()} • ศน. ${(dd.pTypeTotals['ประเภทศึกษานิเทศก์'] || 0).toLocaleString()}`
+      },
+      {
+        lbl: 'สถานศึกษา / หน่วยงานที่ส่ง',
+        val: `${dd.topSchools.length.toLocaleString()} แห่ง`,
+        valColor: '#2B0D60',
+        sub: `ในราชการ ${dd.activeGov.toLocaleString()} ราย • เกษียณ ${dd.retired.toLocaleString()} ราย`
+      }
+    ];
+
+    kpis.forEach((k, idx) => {
+      const x = PAD + idx * (kpiW + kpiGap);
+      rrect(x, curY, kpiW, kpiH, 16);
+      if (k.royal) {
+        const g = ctx.createLinearGradient(x, curY, x + kpiW, curY + kpiH);
+        g.addColorStop(0, '#270B58');
+        g.addColorStop(1, '#43198F');
+        ctx.fillStyle = g;
+        ctx.fill();
+      } else {
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#E1D7F2';
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = k.royal ? '#DDD0F7' : '#665884';
+      ctx.font = `600 14.5px ${FONT}`;
+      drawTruncText(k.lbl, x + 20, curY + 28, kpiW - 40, 'left');
+
+      ctx.fillStyle = k.royal ? '#FDE047' : (k.valColor || '#1D0745');
+      ctx.font = `800 28px ${FONT}`;
+      drawTruncText(k.val, x + 20, curY + 66, kpiW - 40, 'left');
+
+      ctx.fillStyle = k.royal ? '#F1EAFF' : '#534570';
+      ctx.font = `500 13.5px ${FONT}`;
+      drawTruncText(k.sub, x + 20, curY + 100, kpiW - 40, 'left');
+    });
+
+    curY += kpiH + 22;
+
+    // ฟังก์ชันวาดกล่องตารางความคมชัดสูง
+    const drawTableCard = (title, badgeText, cols, rows, totalRow) => {
+      const cardH = 74 + hdrRowH + (rows.length + (totalRow ? 1 : 0)) * rowH + 20;
+      rrect(PAD, curY, CW, cardH, 16);
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#E1D7F2';
+      ctx.stroke();
+
+      // หัวการ์ด
+      ctx.fillStyle = '#1E0846';
+      ctx.font = `800 19px ${FONT}`;
+      drawTruncText(title, PAD + 22, curY + 36, CW - 230, 'left');
+
+      if (badgeText) {
+        ctx.font = `700 13.5px ${FONT}`;
+        const bw = ctx.measureText(badgeText).width + 26;
+        rrect(PAD + CW - 22 - bw, curY + 21, bw, 30, 15);
+        ctx.fillStyle = '#F2ECFC';
+        ctx.fill();
+        ctx.fillStyle = '#3B1382';
+        ctx.textAlign = 'center';
+        ctx.fillText(badgeText, PAD + CW - 22 - bw / 2, curY + 36);
+      }
+
+      // คำนวณตำแหน่งคอลัมน์
+      const tblX = PAD + 22;
+      const tblW = CW - 44;
+      let ty = curY + 66;
+      const colPositions = [];
+      let cx = tblX;
+      cols.forEach(c => {
+        const w = Math.round(tblW * c.ratio);
+        colPositions.push({ ...c, x: cx, w });
+        cx += w;
+      });
+      // เก็บเศษพิกเซลให้คอลัมน์สุดท้าย
+      colPositions[colPositions.length - 1].w = (tblX + tblW) - colPositions[colPositions.length - 1].x;
+
+      // แถวหัวตาราง
+      rrect(tblX, ty, tblW, hdrRowH, 10);
+      ctx.fillStyle = '#2B0D60';
+      ctx.fill();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.font = `700 14.5px ${FONT}`;
+      colPositions.forEach(c => {
+        if (c.align === 'right') {
+          drawTruncText(c.label, c.x + c.w - 14, ty + hdrRowH / 2, c.w - 20, 'right');
+        } else if (c.align === 'center') {
+          drawTruncText(c.label, c.x + c.w / 2, ty + hdrRowH / 2, c.w - 12, 'center');
+        } else {
+          drawTruncText(c.label, c.x + 14, ty + hdrRowH / 2, c.w - 22, 'left');
+        }
+      });
+      ty += hdrRowH;
+
+      // แถวข้อมูล
+      rows.forEach((r, rIdx) => {
+        if (rIdx % 2 === 1) {
+          ctx.fillStyle = '#FAF8FE';
+          ctx.fillRect(tblX, ty, tblW, rowH);
+        }
+        ctx.strokeStyle = '#ECE6F6';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(tblX, ty + rowH);
+        ctx.lineTo(tblX + tblW, ty + rowH);
+        ctx.stroke();
+
+        colPositions.forEach((c, cIdx) => {
+          const cell = r[cIdx];
+          const text = typeof cell === 'object' && cell !== null ? cell.text : String(cell ?? '');
+          const color = (typeof cell === 'object' && cell !== null && cell.color)
+            ? cell.color
+            : (text === '0' ? '#B9B2C9' : (c.bold ? '#1D0745' : '#2C2144'));
+          const bold = (typeof cell === 'object' && cell !== null && cell.bold !== undefined) ? cell.bold : !!c.bold;
+          const dotColor = (typeof cell === 'object' && cell !== null) ? cell.dotColor : null;
+
+          ctx.fillStyle = color;
+          ctx.font = `${bold ? '700' : '500'} 14.5px ${FONT}`;
+
+          if (c.align === 'right') {
+            drawTruncText(text, c.x + c.w - 14, ty + rowH / 2, c.w - 20, 'right');
+          } else if (c.align === 'center') {
+            drawTruncText(text, c.x + c.w / 2, ty + rowH / 2, c.w - 12, 'center');
+          } else {
+            let tx = c.x + 14;
+            let mw = c.w - 22;
+            if (dotColor) {
+              ctx.beginPath();
+              ctx.arc(tx + 5, ty + rowH / 2, 5, 0, Math.PI * 2);
+              ctx.fillStyle = dotColor;
+              ctx.fill();
+              ctx.fillStyle = color;
+              tx += 18;
+              mw -= 18;
+            }
+            drawTruncText(text, tx, ty + rowH / 2, mw, 'left');
+          }
+        });
+        ty += rowH;
+      });
+
+      // แถวรวมทั้งสิ้น
+      if (totalRow) {
+        rrect(tblX, ty + 2, tblW, rowH, 10);
+        const tg = ctx.createLinearGradient(tblX, ty, tblX + tblW, ty);
+        tg.addColorStop(0, '#260B56');
+        tg.addColorStop(1, '#3D1782');
+        ctx.fillStyle = tg;
+        ctx.fill();
+
+        colPositions.forEach((c, cIdx) => {
+          const text = String(totalRow[cIdx] ?? '');
+          ctx.fillStyle = cIdx === 0 ? '#FFFFFF' : '#FDE047';
+          ctx.font = `800 15px ${FONT}`;
+          if (c.align === 'right') {
+            drawTruncText(text, c.x + c.w - 14, ty + 2 + rowH / 2, c.w - 20, 'right');
+          } else if (c.align === 'center') {
+            drawTruncText(text, c.x + c.w / 2, ty + 2 + rowH / 2, c.w - 12, 'center');
+          } else {
+            drawTruncText(text, c.x + 14, ty + 2 + rowH / 2, c.w - 22, 'left');
+          }
+        });
+      }
+
+      curY += cardH + 22;
+    };
+
+    // ตารางที่ 1: 5 ประเภทรางวัล × 4 ประเภทบุคลากร
+    const pCols = dd.pTypes.map(pt => ({
+      label: pt.replace('ประเภท', ''),
+      ratio: dd.pTypes.length > 4 ? 0.088 : 0.105,
+      align: 'right'
+    }));
+    const pRatioTotal = pCols.reduce((s, c) => s + c.ratio, 0);
+    const cols1 = [
+      { label: 'ประเภทรางวัล (ชื่อเต็มตามประกาศฯ)', ratio: 1 - pRatioTotal - 0.27, align: 'left', bold: true },
+      ...pCols,
+      { label: 'รวมทั้งหมด', ratio: 0.09, align: 'right', bold: true },
+      { label: 'ร้อยละ', ratio: 0.085, align: 'right' },
+      { label: 'ผ่านคัดเลือก', ratio: 0.095, align: 'right', bold: true }
+    ];
+    const rows1 = dd.awardByPType.map(r => [
+      { text: r.name, dotColor: r.color, bold: true, color: '#1E0846' },
+      ...dd.pTypes.map(pt => (r.byPType[pt] || 0).toLocaleString()),
+      { text: r.total.toLocaleString(), bold: true, color: '#1E0846' },
+      `${pct(r.total, dd.total)}%`,
+      { text: r.passed.toLocaleString(), bold: true, color: '#15803D' }
+    ]);
+    const total1 = [
+      'รวมทั้งสิ้นของสังกัด',
+      ...dd.pTypes.map(pt => (dd.pTypeTotals[pt] || 0).toLocaleString()),
+      dd.total.toLocaleString(),
+      '100.0%',
+      dd.passed.toLocaleString()
+    ];
+    drawTableCard('1. จำแนกตาม 5 ประเภทรางวัล × 4 ประเภทบุคลากร', `รวม ${dd.total.toLocaleString()} ราย`, cols1, rows1, total1);
+
+    // ตารางที่ 2: ประเภทครู 10 กลุ่มสาระ × 5 รางวัล
+    if (hasSubj) {
+      const cols2 = [
+        { label: 'กลุ่มสาระการเรียนรู้ (แนบท้ายประกาศ 1 ข้อ 4.2)', ratio: 0.36, align: 'left', bold: true },
+        { label: 'เพชรเสมา', ratio: 0.09, align: 'right' },
+        { label: 'ราชธานี', ratio: 0.09, align: 'right' },
+        { label: 'คุณูปการ', ratio: 0.09, align: 'right' },
+        { label: 'ปูชนียกร', ratio: 0.09, align: 'right' },
+        { label: 'จริยากร', ratio: 0.09, align: 'right' },
+        { label: 'รวม (ครู)', ratio: 0.10, align: 'right', bold: true },
+        { label: 'ร้อยละ', ratio: 0.09, align: 'right' }
+      ];
+      const rows2 = dd.subjectByAward.map(sg => [
+        { text: sg.label, bold: true, color: '#1E0846' },
+        sg.PS.toLocaleString(),
+        sg.RT.toLocaleString(),
+        sg.KN.toLocaleString(),
+        sg.PC.toLocaleString(),
+        sg.JR.toLocaleString(),
+        { text: sg.total.toLocaleString(), bold: true, color: '#3B1382' },
+        `${pct(sg.total, dd.teacherTotal)}%`
+      ]);
+      const total2 = [
+        'รวมประเภทครูทั้งหมดในสังกัด',
+        dd.subjectAwardTotals.PS.toLocaleString(),
+        dd.subjectAwardTotals.RT.toLocaleString(),
+        dd.subjectAwardTotals.KN.toLocaleString(),
+        dd.subjectAwardTotals.PC.toLocaleString(),
+        dd.subjectAwardTotals.JR.toLocaleString(),
+        dd.teacherTotal.toLocaleString(),
+        '100.0%'
+      ];
+      drawTableCard('2. ประเภทครู จำแนกตาม 10 กลุ่มสาระการเรียนรู้ × 5 ประเภทรางวัล', `เฉพาะประเภทครู ${dd.teacherTotal.toLocaleString()} ราย`, cols2, rows2, total2);
+    }
+
+    // ตารางที่ 3: Top 10 สถานศึกษาในสังกัด
+    if (hasSch) {
+      const cols3 = [
+        { label: 'ที่', ratio: 0.055, align: 'center', bold: true },
+        { label: 'สถานศึกษา / หน่วยงานในสังกัด', ratio: 0.425, align: 'left', bold: true },
+        { label: 'เพชรเสมา', ratio: 0.085, align: 'right' },
+        { label: 'ราชธานี', ratio: 0.085, align: 'right' },
+        { label: 'คุณูปการ', ratio: 0.085, align: 'right' },
+        { label: 'ปูชนียกร', ratio: 0.085, align: 'right' },
+        { label: 'จริยากร', ratio: 0.085, align: 'right' },
+        { label: 'รวม', ratio: 0.095, align: 'right', bold: true }
+      ];
+      const rows3 = topSch.map((s, idx) => [
+        { text: String(idx + 1), bold: true, color: '#5B21B6' },
+        { text: s.school, bold: true, color: '#1E0846' },
+        s.PS.toLocaleString(),
+        s.RT.toLocaleString(),
+        s.KN.toLocaleString(),
+        s.PC.toLocaleString(),
+        s.JR.toLocaleString(),
+        { text: s.total.toLocaleString(), bold: true, color: '#1E0846' }
+      ]);
+      drawTableCard(`3. สถานศึกษา / หน่วยงานในสังกัดที่ส่งสมัครสูงสุด (Top ${topSch.length} จาก ${dd.topSchools.length.toLocaleString()} แห่ง)`, `${dd.topSchools.length.toLocaleString()} แห่ง`, cols3, rows3, null);
+    }
+
+    // แถบ Footer ด้านล่าง
+    ctx.strokeStyle = '#DDD2F2';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(PAD, H - 52);
+    ctx.lineTo(W - PAD, H - 52);
+    ctx.stroke();
+
+    ctx.fillStyle = '#534570';
+    ctx.font = `600 14px ${FONT}`;
+    ctx.textAlign = 'left';
+    ctx.fillText('กลุ่มบริหารงานบุคคล สำนักงานศึกษาธิการจังหวัดอุบลราชธานี • โทร. 045-959-660 ต่อ 105', PAD, H - 26);
+    ctx.textAlign = 'right';
+    ctx.fillText('ubnpeo-award.github.io/award2569 • LINE OA: @695mmoke', W - PAD, H - 26);
+
+    const safeAg = dd.shortLabel.replace(/[^\u0E00-\u0E7Fa-zA-Z0-9_-]/g, '_');
+    return {
+      dataUrl: canvas.toDataURL('image/png'),
+      fileName: `สถิติรายสังกัด_${safeAg}_${fileStamp}.png`,
+      fullTimestamp,
+      widthPx: canvas.width,
+      heightPx: canvas.height
+    };
+  }
+
+  async function openAgencyDeepDivePngModal(dd, onBack) {
+    window.App.openModal(`
+      <div class="modal-header">
+        <h3>${U.icon('image', 18)} กำลังสร้างภาพสถิติรายสังกัด (ชัดพิเศษ 2x)...</h3>
+        <button type="button" class="modal-close" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
+      </div>
+      <div class="modal-body" style="text-align:center; padding:34px;">
+        <div class="spinner" style="margin:0 auto 12px;"></div>
+        <p style="margin:0; color:var(--ink-secondary);">กำลังเรนเดอร์ภาพ PNG ความละเอียดสูง (2,720 px) สำหรับ <strong>${esc(dd.shortLabel)}</strong>...</p>
+      </div>
+    `);
+    try {
+      const snap = await generateAgencyDeepDiveCanvas(dd, new Date());
+      window.App.openModal(`
+        <div class="modal-header">
+          <div style="display:flex; flex-direction:column; gap:2px;">
+            <h3 style="margin:0;">${U.icon('image', 18)} ภาพสรุปสถิติรายสังกัด: ${esc(dd.shortLabel)}</h3>
+            <span style="font-size:0.8rem; color:var(--ink-muted);">ความละเอียด ${snap.widthPx.toLocaleString()} × ${snap.heightPx.toLocaleString()} px (PNG ชัดพิเศษ พร้อมส่งทาง LINE)</span>
+          </div>
+          <button type="button" class="modal-close" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
+        </div>
+        <div class="modal-body" style="background:#F2EDF9; text-align:center; max-height:74vh; overflow-y:auto;">
+          <img src="${snap.dataUrl}" alt="ภาพสรุปสถิติรายสังกัด ${esc(dd.shortLabel)}" style="max-width:100%; height:auto; border-radius:12px; box-shadow:0 12px 34px rgba(30,10,68,0.16); border:1px solid #DCD2EE;">
+          <p style="margin:10px 0 0; font-size:0.82rem; color:var(--ink-muted);">หากเปิดบนมือถือ สามารถกดปุ่มดาวน์โหลดด้านล่าง หรือแตะค้างที่รูปภาพเพื่อบันทึกลงเครื่องได้ทันที</p>
+        </div>
+        <div class="modal-footer" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            ${typeof onBack === 'function' ? `<button type="button" class="btn btn-secondary btn-sm" id="btnAgPngBack">${U.icon('chevronLeft', 15)} กลับหน้าเจาะลึกสังกัด</button>` : ''}
+            <button type="button" class="btn btn-gold" id="btnDlAgPng">${U.icon('download', 16)} ดาวน์โหลดไฟล์ PNG (ชัดพิเศษ)</button>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.App.closeModal()">ปิดหน้าต่าง</button>
+        </div>
+      `);
+      const panel = document.getElementById('modalPanel');
+      if (panel) panel.style.maxWidth = '960px';
+
+      document.getElementById('btnAgPngBack')?.addEventListener('click', () => onBack());
+      document.getElementById('btnDlAgPng')?.addEventListener('click', () => {
+        const a = document.createElement('a');
+        a.href = snap.dataUrl;
+        a.download = snap.fileName;
+        a.click();
+        window.App.toast(`บันทึกภาพ ${snap.fileName} เรียบร้อยแล้ว`, 'ok');
+      });
+    } catch (err) {
+      window.App.toast('สร้างภาพไม่สำเร็จ: ' + (err.message || err), 'err');
+      if (typeof onBack === 'function') onBack();
+    }
   }
 
   function exportAgencyDeepDiveCsv(dd) {
@@ -3192,6 +3679,8 @@
     computeApplicantAnalytics,
     computeAgencyDeepDive,
     openAgencyDeepDiveModal,
+    openAgencyDeepDivePngModal,
+    generateAgencyDeepDiveCanvas,
     printAllAgenciesDeepDivePdf,
     exportAllAgenciesDetailedExcel,
     renderApplicantAnalyticsTab,
