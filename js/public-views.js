@@ -368,187 +368,53 @@ window.PublicViews = (() => {
     const pdfPC = U.getOfficialFormPdf('PC');
 
     root.innerHTML = `
-      <section class="hero-carousel" id="homeHeroCarousel" aria-roledescription="carousel" aria-label="แบนเนอร์ประชาสัมพันธ์งานวันครู ครั้งที่ 71">
-        <div class="hero-carousel-stage">
-          <div class="hero-carousel-arrows">
-            <button type="button" class="hero-arrow-btn" data-direction="previous" aria-label="สไลด์ก่อนหน้า">
-              ${U.icon('chevronLeft', 22)}
-            </button>
-            <button type="button" class="hero-arrow-btn" data-direction="next" aria-label="สไลด์ถัดไป">
-              ${U.icon('chevronRight', 22)}
-            </button>
-          </div>
+      <section class="hero-single-showcase" aria-label="แบนเนอร์ประกาศขยายระยะเวลารับสมัคร รางวัลบุคลากรดีเด่น ประจำปี 2569">
+        <h1 class="visually-hidden">การคัดเลือกรางวัลบุคลากรดีเด่นของหน่วยงานทางการศึกษา ประจำปี 2569 สำนักงานศึกษาธิการจังหวัดอุบลราชธานี — ประกาศขยายเวลารับสมัครออนไลน์ถึง ${esc(appCloseText)}</h1>
 
-          <div class="hero-carousel-track" tabindex="0" role="group" aria-label="สไลด์แบนเนอร์หลัก">
-          <!-- สไลด์ที่ 1: แบนเนอร์หลักงานวันครู ครั้งที่ 71 -->
-          <div class="hero-slide hero-banner" role="group" aria-roledescription="slide" aria-label="สไลด์ที่ 1 จาก 2" data-slide-title="ประกาศการคัดเลือกรางวัลบุคลากรดีเด่น ประจำปี 2569">
-            <div class="container">
-              <div class="hero-inner">
-                <div class="hero-logos-bar" aria-label="ตราสัญลักษณ์หน่วยงานผู้จัดงาน">
-                  <div class="hero-logo-item">
-                    <img src="assets/logo-ksp.png" alt="โลโก้สำนักงานเลขาธิการคุรุสภา">
-                    <img src="assets/logo-ubnpeo.png" alt="โลโก้สำนักงานศึกษาธิการจังหวัดอุบลราชธานี">
-                    <img src="assets/logo-ubon.png" alt="โลโก้จังหวัดอุบลราชธานี">
-                  </div>
-                  <span class="hero-logo-divider" aria-hidden="true"></span>
-                  <div class="hero-logo-caption">
-                    สำนักงานเลขาธิการคุรุสภา ร่วมกับ<br>
-                    <span class="nowrap">สำนักงานศึกษาธิการจังหวัดอุบลราชธานี</span> และ<span class="nowrap">จังหวัดอุบลราชธานี</span>
-                  </div>
-                </div>
-
-                <h1>การคัดเลือกรางวัล<span class="nowrap">บุคลากรดีเด่น</span>ของ<span class="nowrap">หน่วยงานทางการศึกษา</span> <span class="hero-highlight nowrap">ประจำปี 2569</span></h1>
-                <p class="hero-lead">
-                  ${isExtendedOpen
-                    ? 'เนื่องด้วยมีผู้สนใจสมัครและเสนอชื่อเข้ารับการคัดเลือก<strong style="color:#FDE047;">เป็นจำนวนมาก</strong> สำนักงานศึกษาธิการจังหวัดอุบลราชธานี จึงประกาศขยายระยะเวลาเพื่อเปิดโอกาสแก่ผู้มีผลงานเป็นที่ประจักษ์อย่างทั่วถึงและสมเกียรติใน<span class="nowrap">งานวันครู ครั้งที่ 71 พ.ศ. 2570</span>'
-                    : 'เชิดชูเกียรติผู้ประกอบวิชาชีพทางการศึกษา บุคลากรทางการศึกษา และผู้ทำคุณประโยชน์ต่อการศึกษาทุกสังกัดใน<span class="nowrap">จังหวัดอุบลราชธานี</span> เพื่อเข้ารับรางวัลใน<span class="nowrap">งานวันครู ครั้งที่ 71 พ.ศ. 2570</span>'}
-                </p>
-
-                <div class="hero-event-strip">
-                  <span class="hero-event-item">${U.icon('calendar', 17)}<span>กำหนดมอบรางวัล: <strong><span class="nowrap">วันเสาร์ที่ 16 มกราคม 2570</span> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span> <span class="nowrap">จังหวัดอุบลราชธานี</span></strong></span></span>
-                  <span class="hero-event-item">${U.icon('shield', 17)}<span>${
-                    isExtendedOpen
-                      ? `<strong style="color:#FDE047;">ประกาศขยายเวลารับสมัครและส่งเอกสารเพิ่มเติม!</strong> เปิดรับออนไลน์ถึง <strong class="nowrap">${esc(appCloseText)}</strong> • ประกาศผล <strong class="nowrap">${esc(annDateText)}</strong>`
-                      : (!deadlinePassed
-                          ? `ปิดรับยื่นใบสมัครอัตโนมัติ <strong class="nowrap">${esc(appCloseText)}</strong> • ไม่ต้องส่งรูปเล่มฉบับจริง`
-                          : (suppPassed
-                              ? `ปิดรับการยื่นใบสมัคร (${esc(appCloseText)}) และปิดรับเอกสารเพิ่มเติมแล้ว (${esc(suppText)})`
-                              : `ปิดรับสมัครรายใหม่แล้ว (${esc(appCloseText)}) • <strong style="color:#FDE047;">เปิดรับเอกสารเพิ่มเติมถึง ${esc(suppText)}</strong>`))
-                  }</span></span>
-                </div>
-
-                <div class="hero-actions">
-                  <a href="#apply" class="btn btn-gold" data-route="apply">
-                    ${U.icon('filePlus', 18)} ${deadlinePassed ? 'ดูสถานะการรับสมัคร' : (isExtendedOpen ? 'ยื่นใบสมัคร (รอบขยายเวลา)' : 'คัดกรองคุณสมบัติ / ยื่นใบสมัคร')}
-                  </a>
-                  ${isEarlyConfirmActive ? `
-                    <a href="#confirm" class="btn btn-line-green" data-route="confirm">
-                      ${U.icon('checkCircle', 18)} ตอบรับล่วงหน้า (4 รางวัลที่ผ่านตรวจเอกสารแล้ว)
-                    </a>
-                  ` : ''}
-                  <a href="#status" class="btn btn-ghost-light" data-route="status">
-                    ${U.icon('search', 18)} ตรวจสถานะ / ส่งเอกสารเพิ่ม
-                  </a>
-                  ${isExtendedOpen ? `
-                    <a href="${pdfExt.url}" target="_blank" rel="noopener" class="btn btn-ghost-light">
-                      ${U.icon('fileText', 18)} ประกาศขยายเวลา (PDF)
-                    </a>
-                  ` : ''}
-                  <a href="${pdfAnn.url}" target="_blank" rel="noopener" class="btn btn-ghost-light">
-                    ${U.icon('fileText', 18)} อ่านประกาศหลักเกณฑ์ (PDF)
-                  </a>
-                  ${isResultsReady ? `
-                    <a href="#results" class="btn btn-ghost-light" data-route="results">
-                      ${U.icon('award', 18)} ดูประกาศผลรางวัล
-                    </a>
-                  ` : ''}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- สไลด์ที่ 2: แบนเนอร์ท่านศึกษาธิการจังหวัดอุบลราชธานี ขอขอบพระคุณ -->
-          <div class="hero-slide hero-banner hero-slide-director" role="group" aria-roledescription="slide" aria-label="สไลด์ที่ 2 จาก 2" data-slide-title="สารจากศึกษาธิการจังหวัดอุบลราชธานี">
-            <div class="container">
-              <div class="hero-director-grid">
-                <div class="hero-director-copy">
-                  <div class="hero-logos-bar" aria-label="ตราสัญลักษณ์หน่วยงานผู้จัดงาน">
-                    <div class="hero-logo-item">
-                      <img src="assets/logo-ksp.png" alt="โลโก้สำนักงานเลขาธิการคุรุสภา">
-                      <img src="assets/logo-ubnpeo.png" alt="โลโก้สำนักงานศึกษาธิการจังหวัดอุบลราชธานี">
-                      <img src="assets/logo-ubon.png" alt="โลโก้จังหวัดอุบลราชธานี">
-                    </div>
-                    <span class="hero-logo-divider" aria-hidden="true"></span>
-                    <div class="hero-logo-caption">
-                      สำนักงานศึกษาธิการจังหวัดอุบลราชธานี<br>
-                      <span class="nowrap">งานวันครู ครั้งที่ 71 พ.ศ. 2570</span>
-                    </div>
-                  </div>
-
-                  <h2 class="hero-dir-title">
-                    <span class="nowrap">ขอขอบพระคุณทุกท่าน</span><br>
-                    <span class="hero-dir-subline"><span class="nowrap">ที่ร่วมส่งผลงาน</span><span class="nowrap">เข้ารับการคัดเลือก</span> <strong class="hero-dir-emphasis nowrap">เป็นจำนวนมาก</strong></span>
-                  </h2>
-
-                  <p class="hero-dir-desc">
-                    ขอขอบพระคุณผู้บริหารสถานศึกษา ข้าราชการครู และบุคลากรทางการศึกษาทุกสังกัด<span class="nowrap">ในจังหวัดอุบลราชธานี</span>
-                    ทุกผลงานคือเกียรติภูมิและแบบอย่างอันงดงามในการเชิดชูคุณค่า<span class="nowrap">แห่งวิชาชีพครู</span>
-                  </p>
-
-                  <div class="hero-awards-tier" aria-label="ประเภทรางวัลทั้ง 5 ประเภท">
-                    <div class="hero-award-flagship">รางวัลอุบลคุรุคุณากรเพชรเสมา</div>
-                    <div class="hero-award-others">
-                      <span class="nowrap">รางวัลอุบลคุรุคุณากรราชธานี</span>
-                      <span class="hero-dot-sep" aria-hidden="true">•</span>
-                      <span class="nowrap">รางวัลอุบลเสมาคุณูปการ</span>
-                      <span class="hero-dot-sep" aria-hidden="true">•</span>
-                      <span class="nowrap">รางวัลอุบลเสมาปูชนียกร</span>
-                      <span class="hero-dot-sep" aria-hidden="true">•</span>
-                      <span class="nowrap">รางวัลอุบลเสมาจริยากร</span>
-                    </div>
-                  </div>
-
-                  <div class="hero-actions">
-                    ${isExtendedOpen ? `
-                      <a href="#apply" class="btn btn-gold" data-route="apply">
-                        ${U.icon('filePlus', 18)} ยื่นใบสมัคร (ถึง ${esc(appCloseText)})
-                      </a>
-                    ` : `
-                      <a href="#status" class="btn btn-gold" data-route="status">
-                        ${U.icon('search', 18)} ตรวจสอบสถานะใบสมัคร
-                      </a>
-                    `}
-                    ${isEarlyConfirmActive ? `
-                      <a href="#confirm" class="btn btn-line-green" data-route="confirm">
-                        ${U.icon('checkCircle', 18)} ตอบรับล่วงหน้า (เฉพาะโล่รางวัล)
-                      </a>
-                    ` : ''}
-                    ${isResultsReady ? `
-                      <a href="#results" class="btn btn-ghost-light" data-route="results">
-                        ${U.icon('award', 18)} ดูประกาศผลรางวัล
-                      </a>
-                    ` : `
-                      <a href="#results" class="btn btn-ghost-light" data-route="results">
-                        ${U.icon('calendar', 18)} กำหนดประกาศผล ${esc(annShortText)}
-                      </a>
-                    `}
-                  </div>
-                </div>
-
-                <div class="hero-director-visual">
-                  <div class="hero-director-halo" aria-hidden="true"></div>
-                  <img src="assets/director-sakhon.png" alt="ว่าที่ร้อยเอก ดร.สาคร กิ่งจันทร์ ศึกษาธิการจังหวัดอุบลราชธานี" class="hero-director-portrait" width="490" height="488">
-                  <div class="hero-director-blend" aria-hidden="true"></div>
-                  <div class="hero-director-plaque">
-                    <strong class="nowrap">ว่าที่ร้อยเอก ดร.สาคร กิ่งจันทร์</strong>
-                    <span>ศึกษาธิการจังหวัดอุบลราชธานี</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
+        <div class="hero-banner-stage">
+          <div class="hero-banner-frame">
+            <picture class="hero-banner-picture">
+              <source media="(max-width: 767px)" srcset="assets/hero-banner-ext-30dec69-mobile.jpg?v=25691228e" width="1080" height="1100">
+              <img
+                src="assets/hero-banner-ext-30dec69.jpg?v=25691228e"
+                alt="ประกาศสำนักงานศึกษาธิการจังหวัดอุบลราชธานี ขยายเวลารับสมัครออนไลน์ถึง 30 ธันวาคม 2569 เวลา 12.00 น. เนื่องด้วยมีผู้สนใจสมัครและเสนอชื่อเข้ารับการคัดเลือกเป็นจำนวนมาก"
+                width="1600"
+                height="620"
+                fetchpriority="high"
+                decoding="async"
+                class="hero-banner-img"
+              >
+            </picture>
           </div>
         </div>
 
-        <p class="visually-hidden hero-carousel-status" role="status" aria-live="polite"></p>
-
-        <div class="hero-carousel-bar">
-          <div class="container hero-carousel-bar-inner">
-            <nav class="hero-carousel-markers" aria-label="เลือกแบนเนอร์ที่ต้องการแสดง">
-              <button type="button" class="hero-marker-btn" aria-current="true" aria-label="ไปที่สไลด์ที่ 1: ประกาศคัดเลือกรางวัล">
-                <span class="hero-marker-dot" aria-hidden="true"></span>
-                <span class="hero-marker-label-full">ประกาศคัดเลือกรางวัลฯ 2569</span>
-                <span class="hero-marker-label-short">ประกาศฯ 2569</span>
-              </button>
-              <button type="button" class="hero-marker-btn" aria-label="ไปที่สไลด์ที่ 2: สารจากศึกษาธิการจังหวัดอุบลราชธานี">
-                <span class="hero-marker-dot" aria-hidden="true"></span>
-                <span class="hero-marker-label-full">สารจากศึกษาธิการจังหวัดอุบลราชธานี</span>
-                <span class="hero-marker-label-short">สารจากศึกษาธิการฯ</span>
-              </button>
-            </nav>
-            <button type="button" class="hero-pause-btn" data-hero-pause aria-label="พักการสลับแบนเนอร์อัตโนมัติ">
-              ${U.icon('pause', 14)}<span>พักการเลื่อน</span>
-            </button>
+        <div class="hero-action-dock">
+          <div class="container">
+            <div class="hero-actions-grid">
+              <a href="#apply" class="btn btn-gold hero-eq-btn" data-route="apply">
+                ${U.icon('filePlus', 17)}<span>${deadlinePassed ? 'ดูสถานะการรับสมัคร' : (isExtendedOpen ? 'ยื่นใบสมัคร (รอบขยายเวลา)' : 'คัดกรอง / ยื่นใบสมัคร')}</span>
+              </a>
+              ${isEarlyConfirmActive ? `
+                <a href="#confirm" class="btn btn-line-green hero-eq-btn" data-route="confirm">
+                  ${U.icon('checkCircle', 17)}<span>ตอบรับล่วงหน้า (4 รางวัล)</span>
+                </a>
+              ` : (isResultsReady ? `
+                <a href="#results" class="btn btn-line-green hero-eq-btn" data-route="results">
+                  ${U.icon('award', 17)}<span>ดูประกาศผลรางวัล</span>
+                </a>
+              ` : '')}
+              <a href="#status" class="btn btn-ghost-light hero-eq-btn" data-route="status">
+                ${U.icon('search', 17)}<span>ตรวจสถานะ / ส่งเอกสารเพิ่ม</span>
+              </a>
+              <a href="${pdfExt.url}" target="_blank" rel="noopener" class="btn btn-ghost-light hero-eq-btn">
+                ${U.icon('fileText', 17)}<span>ประกาศขยายเวลา (PDF)</span>
+              </a>
+            </div>
+            <div class="hero-sub-links">
+              <a href="${pdfAnn.url}" target="_blank" rel="noopener">${U.icon('fileText', 14)}<span>อ่านประกาศหลักเกณฑ์ฉบับเต็ม (PDF 14 หน้า)</span></a>
+              <span class="hero-sub-sep" aria-hidden="true">•</span>
+              <a href="#results" data-route="results">${U.icon('calendar', 14)}<span>กำหนดประกาศผล ${esc(annShortText)}</span></a>
+            </div>
           </div>
         </div>
       </section>
@@ -574,7 +440,7 @@ window.PublicViews = (() => {
               <span class="schedule-badge tabular">3</span>
               <div class="schedule-body">
                 <strong>ประกาศรายชื่อผู้ได้รับรางวัล</strong>
-                <span class="schedule-desc"><span class="nowrap">${esc(annDateText)}</span><br>(ล็อกหน้าประกาศผลจนถึงวันดังกล่าว)</span>
+                <span class="schedule-desc"><span class="nowrap">${esc(annDateText)}</span><br>(เปิดเผยแพร่รายชื่อตามกำหนดวันดังกล่าว)</span>
               </div>
             </div>
             <div class="schedule-step gold">
@@ -2386,7 +2252,7 @@ window.PublicViews = (() => {
       <div class="page-band">
         <div class="container">
           <h1>ตรวจสอบสถานะใบสมัคร การ์ดผลประเมิน และส่งเอกสารเพิ่มเติม</h1>
-          <p>กรอกรหัสใบสมัคร (เช่น UBN69-PS-0001), เลขประจำตัวประชาชน 13 หลัก หรือเลข Work Permit (ครูต่างชาติ) เพื่อติดตามสถานะ อัปโหลดเอกสารเพิ่มเติม และดูการ์ดรายละเอียดผลคะแนนรายหัวข้อหลังประกาศผล (${esc(statusAnnDateText)})</p>
+          <p>กรอกรหัสใบสมัคร (เช่น UBN69-PS-0001), เลขประจำตัวประชาชน 13 หลัก หรือเลข Work Permit (ครูต่างชาติ) เพื่อติดตามสถานะ อัปโหลดเอกสารเพิ่มเติม และดูการ์ดรายละเอียดผลคะแนนรายหัวข้อหลังประกาศผล (<span class="nowrap">${esc(statusAnnDateText)}</span>)</p>
         </div>
       </div>
       <section class="page-section">
@@ -2396,8 +2262,11 @@ window.PublicViews = (() => {
               <input type="text" id="statusQueryInput" value="${esc(prefillCode)}" placeholder="กรอกรหัสใบสมัคร, เลข ปชช. 13 หลัก หรือเลข Work Permit (ครูต่างชาติ)" required>
               <button type="submit" class="btn btn-primary">${U.icon('search', 17)} ตรวจสอบสถานะ / ผลคะแนน</button>
             </form>
-            <div style="margin-top:10px; font-size:0.83rem; color:var(--ink-muted);">
-              ${window.ApiClient.isDemoMode() ? 'รหัสตัวอย่างสำหรับทดลองค้นหา: <strong>UBN69-PS-0001</strong>, <strong>UBN69-RT-0001</strong>, <strong>UBN69-KN-0001</strong>, <strong>UBN69-PC-0001</strong>, <strong>UBN69-JR-0001</strong>' : `ตรวจสอบสถานะและส่งเอกสารเพิ่มเติมได้ตลอด 24 ชั่วโมง (ส่งเอกสารเพิ่มเติมได้ถึง <strong>${esc(suppHintText)}</strong> • การ์ดผลคะแนนเปิดดูหลังประกาศผล ${esc(statusAnnDateText)})`}
+            <div class="status-search-hints">
+              ${window.ApiClient.isDemoMode()
+                ? '<div>รหัสตัวอย่างสำหรับทดลองค้นหา: <strong>UBN69-PS-0001</strong>, <strong>UBN69-RT-0001</strong>, <strong>UBN69-KN-0001</strong>, <strong>UBN69-PC-0001</strong>, <strong>UBN69-JR-0001</strong></div>'
+                : `<div>ตรวจสอบสถานะและส่งเอกสารเพิ่มเติมได้ตลอด 24 ชั่วโมง (ส่งเอกสารเพิ่มเติมได้ถึง <strong class="nowrap">${esc(suppHintText)}</strong>)</div>
+                   <div>• การ์ดผลคะแนนเปิดดูหลังประกาศผล <strong class="nowrap">${esc(statusAnnDateText)}</strong></div>`}
             </div>
             <div id="statusResultArea" style="margin-top:24px;"></div>
           </div>
@@ -2969,7 +2838,12 @@ window.PublicViews = (() => {
       <div class="page-band">
         <div class="container">
           <h1>ตอบรับการเข้ารับรางวัล (งานวันครู ครั้งที่ 71 พ.ศ. 2570)</h1>
-          <p>${isEarlyOpen ? `เปิดรอบตอบรับล่วงหน้า 4 รางวัลที่ผ่านตรวจสอบเอกสารแล้ว (ยกเว้นรางวัลอุบลคุรุคุณากรเพชรเสมา ล็อกไว้จนถึงกำหนดประกาศผล ${esc(confirmAnnDateText)})` : 'สงวนสิทธิ์เฉพาะผู้ที่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการและมีรายชื่อในประกาศผลเท่านั้น'} • พิธีมอบรางวัล<span class="nowrap">วันเสาร์ที่ 16 มกราคม 2570</span> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span> <span class="nowrap">จังหวัดอุบลราชธานี</span></p>
+          <p class="confirm-band-lead">
+            ${isEarlyOpen
+              ? `เปิดรอบตอบรับล่วงหน้า 4 ประเภทรางวัลที่ผ่านการตรวจสอบเอกสารแล้ว (สำหรับ<span class="nowrap">รางวัลอุบลคุรุคุณากรเพชรเสมา</span> <span class="nowrap">จะเปิดให้ตอบรับภายหลังประกาศผลอย่างเป็นทางการ</span> <span class="nowrap">${esc(confirmAnnDateText)}</span>)`
+              : 'สงวนสิทธิ์เฉพาะผู้ที่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการและมีรายชื่อในประกาศผลเท่านั้น'}<br>
+            พิธีมอบรางวัล <span class="nowrap">วันเสาร์ที่ 16 มกราคม 2570</span> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span> <span class="nowrap">จังหวัดอุบลราชธานี</span>
+          </p>
         </div>
       </div>
 
@@ -3006,13 +2880,15 @@ window.PublicViews = (() => {
           ` : `
             <div class="panel" style="max-width:900px; margin:0 auto;">
               ${isEarlyOpen ? `
-                <div class="notice ok" style="margin-bottom:14px;">
+                <div class="notice ok confirm-formal-notice" style="margin-bottom:16px;">
                   ${U.icon('checkCircle', 20)}
-                  <div style="line-height:1.7;">
-                    <strong>เปิดตอบรับการเข้ารับรางวัลล่วงหน้าแล้ววันนี้! (4 รางวัลที่เจ้าหน้าที่ตรวจสอบเอกสารผ่านแล้ว)</strong><br>
-                    • <strong>รางวัลที่เปิดตอบรับล่วงหน้า:</strong> <span class="nowrap">รางวัลอุบลคุรุคุณากรราชธานี</span>, <span class="nowrap">รางวัลอุบลเสมาคุณูปการ</span>, <span class="nowrap">รางวัลอุบลเสมาปูชนียกร</span> และ <span class="nowrap">รางวัลอุบลเสมาจริยากร</span><br>
-                    • <strong>รายการที่เปิดสั่งจอง:</strong> ${certEnabled ? 'เกียรติบัตร (100 บาท) / โล่รางวัล (1,000 บาท) / โล่รางวัลพร้อมกล่อง (1,200 บาท)' : '<strong>โล่รางวัล (1,000 บาท)</strong> และ <strong>โล่รางวัลพร้อมกล่อง (1,200 บาท)</strong> เท่านั้น'}<br>
-                    • <em>หมายเหตุ:</em> <strong>รางวัลอุบลคุรุคุณากรเพชรเสมา</strong> ล็อกไว้จนถึงวันประกาศผลอย่างเป็นทางการ (<strong>${esc(confirmAnnDateText)}</strong> — กรณีไม่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการ สำนักงานศึกษาธิการจังหวัดอุบลราชธานีคืนค่าใช้จ่ายเต็มจำนวน 100%)
+                  <div class="confirm-formal-body">
+                    <strong class="confirm-formal-title">เปิดตอบรับการเข้ารับรางวัลล่วงหน้าแล้ววันนี้ (สำหรับ 4 ประเภทรางวัลที่ผ่านการตรวจสอบเอกสารแล้ว)</strong>
+                    <ul class="confirm-formal-list">
+                      <li><strong>ประเภทรางวัลที่เปิดตอบรับล่วงหน้า:</strong> <span class="nowrap">รางวัลอุบลคุรุคุณากรราชธานี</span>, <span class="nowrap">รางวัลอุบลเสมาคุณูปการ</span>, <span class="nowrap">รางวัลอุบลเสมาปูชนียกร</span> และ<span class="nowrap">รางวัลอุบลเสมาจริยากร</span></li>
+                      <li><strong>รายการที่เปิดสั่งจอง:</strong> ${certEnabled ? '<span class="nowrap">เกียรติบัตร (100 บาท)</span> / <span class="nowrap">โล่รางวัล (1,000 บาท)</span> / <span class="nowrap">โล่รางวัลพร้อมกล่อง (1,200 บาท)</span>' : '<strong><span class="nowrap">โล่รางวัล (1,000 บาท)</span></strong> และ <strong><span class="nowrap">โล่รางวัลพร้อมกล่อง (1,200 บาท)</span></strong> เท่านั้น'}</li>
+                      <li><strong>หมายเหตุสำคัญ:</strong> สำหรับ<strong><span class="nowrap">รางวัลอุบลคุรุคุณากรเพชรเสมา</span></strong> <span class="nowrap">จะเปิดให้ตอบรับภายหลังประกาศผลอย่างเป็นทางการ</span> (<strong><span class="nowrap">${esc(confirmAnnDateText)}</span></strong>) ทั้งนี้ หากผู้สมัครไม่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการ <span class="nowrap">สำนักงานศึกษาธิการจังหวัดอุบลราชธานี</span>จะดำเนินการคืนค่าใช้จ่ายเต็มจำนวน <span class="nowrap">100%</span></li>
+                    </ul>
                   </div>
                 </div>
               ` : ''}
@@ -3020,20 +2896,20 @@ window.PublicViews = (() => {
                 <h2>${U.icon('shield', 20)} ${isEarlyOpen ? 'ยืนยันตัวตนเพื่อทำแบบตอบรับล่วงหน้า (กรอกแค่เลข 13 หลักก็เข้าได้ทันที)' : 'ยืนยันตัวตนผู้มีรายชื่อในประกาศผล'}</h2>
                 ${isAdminLoggedIn ? `<button type="button" class="btn btn-secondary btn-sm" id="btnOpenAdminConfirmPreview">${U.icon('eye', 15)} ทดลองใช้งาน (โหมดแอดมิน)</button>` : ''}
               </div>
-              <form id="verifyWinnerForm" class="form-grid" style="align-items:end;">
+              <form id="verifyWinnerForm" class="form-grid" style="align-items:start;">
                 <div class="field">
                   <label for="cnfCitizenId">เลขประจำตัวประชาชน 13 หลัก หรือเลข Work Permit <span class="req">*</span></label>
                   <input type="text" id="cnfCitizenId" maxlength="24" placeholder="X-XXXX-XXXXX-XX-X หรือเลข Work Permit" required>
-                  <span class="field-hint">กรอกเลข ปชช. 13 หลัก หรือเลข Work Permit (ครูต่างชาติ) เพื่อดึงข้อมูลใบสมัครอัตโนมัติ</span>
+                  <span class="field-hint">กรอกเลขประจำตัวประชาชน 13 หลัก หรือเลข Work Permit เพื่อดึงข้อมูลใบสมัครโดยอัตโนมัติ</span>
                 </div>
                 <div class="field">
                   <label for="cnfAppCode">รหัสใบสมัคร <span style="font-weight:400; color:var(--ink-muted);">(ถ้าจำไม่ได้เว้นว่างได้)</span></label>
                   <input type="text" id="cnfAppCode" value="${esc(prefillCode)}" placeholder="เว้นว่างได้ หรือกรอกเช่น UBN69-RT-0001">
-                  <span class="field-hint">หากจำรหัสใบสมัครไม่ได้ ไม่ต้องกรอกช่องนี้ ระบบค้นหาจากเลข 13 หลักให้ทันที</span>
+                  <span class="field-hint">หากจำรหัสใบสมัครไม่ได้สามารถเว้นว่างไว้ ระบบจะค้นหาจากเลข 13 หลักให้ทันที</span>
                 </div>
                 <div class="field full">
                   <button type="submit" class="btn btn-primary">${U.icon('checkCircle', 17)} ตรวจสอบสิทธิ์และเปิดแบบตอบรับการเข้ารับรางวัล</button>
-                  ${window.ApiClient.isDemoMode() ? '<span class="field-hint">ข้อมูลทดสอบใน Demo: เลข ปชช. <strong>1349900234567</strong> (ราชธานี), <strong>1340100345676</strong> (คุณูปการ), <strong>3340500456781</strong> (ปูชนียกร) • เพชรเสมา <strong>1100800123457</strong> จะถูกล็อก</span>' : ''}
+                  ${window.ApiClient.isDemoMode() ? '<span class="field-hint">ข้อมูลทดสอบใน Demo: เลข ปชช. <strong>1349900234567</strong> (ราชธานี), <strong>1340100345676</strong> (คุณูปการ), <strong>3340500456781</strong> (ปูชนียกร) • เพชรเสมา <strong>1100800123457</strong> เปิดหลังประกาศผล</span>' : ''}
                 </div>
               </form>
               <div id="confirmFormHost" style="margin-top:24px;"></div>

@@ -904,7 +904,7 @@ window.ApiClient = (() => {
       const earlyList = String(db.settings.earlyConfirmAwardsV2 || 'RT,KN,PC,JR').split(',').map(x => x.trim().toUpperCase()).filter(x => x && x !== 'PS');
       const isGlobalOpen = window.Utils.isAnnouncementDateReached() && db.settings.announcementPublished === 'TRUE' && db.settings.confirmationOpen !== 'FALSE';
       if (!isGlobalOpen && (!earlyEnabled || !earlyList.length)) {
-        return { ok: false, closed: true, error: 'หน้าประกาศผลและระบบตอบรับการเข้ารับรางวัลถูกล็อกไว้จนถึงวันอังคารที่ 29 ธันวาคม 2569' };
+        return { ok: false, closed: true, error: `หน้าประกาศผลและระบบตอบรับการเข้ารับรางวัลจะเปิดเผยแพร่${db.settings.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570'}` };
       }
       const code = String(data.appCode || '').trim().toUpperCase();
       const cid = window.Utils.normalizeIdentityId(data.citizenId);
@@ -915,7 +915,7 @@ window.ApiClient = (() => {
       const isEarlyOk = earlyEnabled && earlyList.includes(found.awardCode) && (found.status === 'ผ่านคุณสมบัติ-รอคัดเลือก' || found.status === 'ผ่านการคัดเลือก');
       if (!isPubWin && !isEarlyOk) {
         if (!isGlobalOpen && !earlyList.includes(found.awardCode)) {
-          return { ok: false, error: `ขณะนี้เปิดตอบรับล่วงหน้าเฉพาะ 4 รางวัลที่ผ่านตรวจสอบเอกสารแล้ว (รางวัลอุบลคุรุคุณากรราชธานี, รางวัลอุบลเสมาคุณูปการ, รางวัลอุบลเสมาปูชนียกร และรางวัลอุบลเสมาจริยากร) ส่วน “${found.awardName}” ล็อกไว้จนถึงวันที่ 29 ธันวาคม 2569` };
+          return { ok: false, error: `ขณะนี้เปิดรอบตอบรับล่วงหน้าเฉพาะ 4 ประเภทรางวัลที่ผ่านการตรวจสอบเอกสารแล้ว (รางวัลอุบลคุรุคุณากรราชธานี, รางวัลอุบลเสมาคุณูปการ, รางวัลอุบลเสมาปูชนียกร และรางวัลอุบลเสมาจริยากร) สำหรับ “${found.awardName}” จะเปิดให้ตอบรับภายหลังประกาศผลอย่างเป็นทางการ (${db.settings.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570'})` };
         }
         return { ok: false, error: `ใบสมัครรหัส ${found.appCode} ปัจจุบันอยู่ในสถานะ “${found.status}” ต้องผ่านตรวจสอบเอกสารจากเจ้าหน้าที่ก่อนจึงจะสามารถทำแบบตอบรับล่วงหน้าได้` };
       }

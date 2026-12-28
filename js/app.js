@@ -422,18 +422,26 @@ window.App = (() => {
         if (parsed && parsed.ok && parsed.settings && parsed.stats) return parsed;
       }
     } catch (e) {}
-    const deadlinePassed = window.Utils.isApplicationDeadlinePassed();
-    const dateUnlocked = window.Utils.isAnnouncementDateReached();
+    const appCloseIso = window.Utils.normalizeApplicationCloseIso();
+    const annUnlockIso = window.Utils.normalizeAnnouncementUnlockIso();
+    const deadlinePassed = window.Utils.isApplicationDeadlinePassed(appCloseIso);
+    const dateUnlocked = window.Utils.isAnnouncementDateReached(annUnlockIso);
     return {
       ok: true,
       _isPlaceholder: true,
       settings: {
         applicationOpen: !deadlinePassed,
         deadlinePassed,
+        applicationCloseIso: appCloseIso,
+        applicationCloseText: window.Utils.formatApplicationCloseThai(appCloseIso),
+        applicationExtended: appCloseIso > '2026-12-25T23:59:59+07:00',
         applicationDeadline: window.APP_ENV.CUTOFF_DATE || '2026-12-25',
+        supplementDeadlineIso: window.Utils.normalizeSupplementIso(),
+        supplementDeadlineText: window.Utils.formatSupplementDeadlineThai(),
         announcementPublished: false,
         announcementDateUnlocked: dateUnlocked,
-        announcementDateText: 'วันอังคารที่ 29 ธันวาคม 2569',
+        announcementUnlockIso: annUnlockIso,
+        announcementDateText: 'ภายในวันจันทร์ที่ 4 มกราคม 2570',
         ceremonyDateText: window.APP_ENV.EVENT_DATE,
         confirmationOpen: false,
         plaqueOrderOpen: false,

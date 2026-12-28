@@ -14,6 +14,30 @@ window.PortalViews = (() => {
   const esc = U.escapeHtml;
 
   const PORTAL_CACHE_PREFIX = 'ubn_award2569_portal_cache_v2_';
+  const PORTAL_IDB_NAME = 'ubn_award2569_portal_idb_v1';
+  const PORTAL_IDB_STORE = 'portal_cache';
+  let _portalIdbPromise = null;
+
+  function openPortalIdb() {
+    if (_portalIdbPromise) return _portalIdbPromise;
+    if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+    _portalIdbPromise = new Promise((resolve) => {
+      try {
+        const req = indexedDB.open(PORTAL_IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(PORTAL_IDB_STORE)) {
+            db.createObjectStore(PORTAL_IDB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch (e) {
+        resolve(null);
+      }
+    });
+    return _portalIdbPromise;
+  }
 
   let portalState = {
     activeTab: 'overview',
@@ -78,28 +102,106 @@ window.PortalViews = (() => {
     { key: 'q5_overall', short: '5. ความพึงพอใจโดยรวมต่อระบบ', full: '5. ความพึงพอใจโดยรวมต่อระบบการคัดเลือกรางวัลบุคลากรดีเด่น ประจำปี 2569' }
   ];
 
-  function readPortalCache(username) {
+  function inflateCompactPortalData(res) {
+    if (!res || !Array.isArray(res.applications)) return res;
+    if (res.payloadFormat !== 'compact_v1') return res;
+    const dict = Array.isArray(res.committeeDict) ? res.committeeDict : [];
+    res.applications = res.applications.map((a) => {
+      const evTuples = Array.isArray(a._ev) ? a._ev : [];
+      const evals = evTuples.map((t) => {
+        const pair = dict[t[0]] || ['', ''];
+        const dec = t[4] === 1 ? 'ผ่านเกณฑ์' : (t[4] === 0 ? 'ไม่ผ่านเกณฑ์' : (t[4] || ''));
+        const mode = t[6] === 'pf' ? 'passfail' : (t[6] === 'dt' ? 'detailed' : 'domain');
+        return {
+          appCode: a.appCode,
+          committeeUsername: pair[0] || '',
+          committeeName: pair[1] || '',
+          totalScore: t[1],
+          maxScore: t[2] || 100,
+          percentage: t[3],
+          decision: dec,
+          domainScoresJson: t[5] || '{}',
+          evalMode: mode,
+          comment: t[7] || '',
+          evaluatedAt: t[8] || '',
+          updatedAt: t[8] || ''
+        };
+      });
+      const out = Object.assign({
+        isQualifiedLocked: false,
+        published: 'FALSE',
+        myEvaluation: null,
+        evaluations: evals,
+        evaluationHistory: [],
+        confirmation: null,
+        activeReviewLock: null
+      }, a);
+      out.evaluations = evals;
+      delete out._ev;
+      return out;
+    });
+    delete res.payloadFormat;
+    delete res.committeeDict;
+    return res;
+  }
+
+  async function readPortalCache(username) {
     if (!username) return null;
+    try {
+      const db = await openPortalIdb();
+      if (db) {
+        const val = await new Promise((resolve) => {
+          try {
+            const tx = db.transaction(PORTAL_IDB_STORE, 'readonly');
+            const req = tx.objectStore(PORTAL_IDB_STORE).get(PORTAL_CACHE_PREFIX + username);
+            req.onsuccess = () => resolve(req.result || null);
+            req.onerror = () => resolve(null);
+          } catch (e) { resolve(null); }
+        });
+        if (val && val.ok && Array.isArray(val.applications)) return inflateCompactPortalData(val);
+      }
+    } catch (e) {}
     try {
       const raw = localStorage.getItem(PORTAL_CACHE_PREFIX + username);
       if (!raw) return null;
       const parsed = JSON.parse(raw);
-      return (parsed && parsed.ok && Array.isArray(parsed.applications)) ? parsed : null;
+      return (parsed && parsed.ok && Array.isArray(parsed.applications)) ? inflateCompactPortalData(parsed) : null;
     } catch (e) {
       return null;
     }
   }
 
   function savePortalCache(username, data) {
-    if (!username || !data) return;
+    if (!username || !data) return Promise.resolve();
+    const idbTask = openPortalIdb().then((db) => {
+      if (!db) return;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(PORTAL_IDB_STORE, 'readwrite');
+          tx.objectStore(PORTAL_IDB_STORE).put(data, PORTAL_CACHE_PREFIX + username);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        } catch (e) { resolve(); }
+      });
+    }).catch(() => {});
     try {
       localStorage.setItem(PORTAL_CACHE_PREFIX + username, JSON.stringify(data));
     } catch (e) {
-      // ถ้าข้อมูลใหญ่เกินโควต้า localStorage ให้ข้ามการแคชแบบไม่ error
+      // หากใหญ่เกินโควต้า 5MB ของ localStorage ข้อมูลถูกเก็บใน IndexedDB เรียบร้อยแล้ว
     }
+    return idbTask;
   }
 
   function clearPortalCache(username) {
+    if (username) {
+      openPortalIdb().then((db) => {
+        if (!db) return;
+        try {
+          const tx = db.transaction(PORTAL_IDB_STORE, 'readwrite');
+          tx.objectStore(PORTAL_IDB_STORE).delete(PORTAL_CACHE_PREFIX + username);
+        } catch (e) {}
+      }).catch(() => {});
+    }
     try {
       if (username) localStorage.removeItem(PORTAL_CACHE_PREFIX + username);
     } catch (e) {}
@@ -312,7 +414,7 @@ window.PortalViews = (() => {
     }
 
     const forceNetwork = !!(opts && opts.forceNetwork);
-    const cached = !forceNetwork ? readPortalCache(storedUser.username) : null;
+    const cached = !forceNetwork ? await readPortalCache(storedUser.username) : null;
 
     if (cached) {
       portalState.data = cached;
@@ -329,17 +431,18 @@ window.PortalViews = (() => {
       `;
     }
 
-    const res = await window.ApiClient.call('getPortalData', {});
+    const rawRes = await window.ApiClient.call('getPortalData', {});
     portalState.syncing = false;
-    if (!res.ok) {
+    if (!rawRes.ok) {
       clearPortalCache(storedUser.username);
       window.ApiClient.setSession(null, null);
       window.App.updateNavAuth();
-      window.App.toast(res.error || 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่', 'err');
+      window.App.toast(rawRes.error || 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่', 'err');
       renderLogin(root);
       return;
     }
 
+    const res = inflateCompactPortalData(rawRes);
     portalState.data = res;
     savePortalCache(res.user.username, res);
     const tabs = getTabsForRole(res.user.role);
@@ -690,7 +793,7 @@ window.PortalViews = (() => {
         <div class="notice ${isPub ? 'ok' : 'warn'}">
           ${U.icon(isPub ? 'checkCircle' : 'alertCircle', 18)}
           <div>
-            <strong>สถานะหน้าประกาศผลสาธารณะ:</strong> ${isPub ? (U.isAnnouncementDateReached() ? 'กำลังเปิดเผยแพร่รายชื่อที่อนุมัติแล้วและการ์ดผลคะแนนบนหน้าเว็บไซต์ (เปิดระบบตอบรับรางวัลพร้อมกันแล้ว)' : 'เปิดสวิตช์เตรียมไว้แล้ว (หน้าประกาศผล การ์ดผลคะแนน และแบบตอบรับจะปลดล็อกอัตโนมัติในวันอังคารที่ 29 ธันวาคม 2569)') : 'ยังไม่เปิดเผยแพร่สาธารณะ (ล็อกหน้าประกาศผลไว้จนถึงวันอังคารที่ 29 ธันวาคม 2569)'}<br>
+            <strong>สถานะหน้าประกาศผลสาธารณะ:</strong> ${isPub ? (U.isAnnouncementDateReached(settings.announcementUnlockIso) ? 'กำลังเปิดเผยแพร่รายชื่อที่อนุมัติแล้วและการ์ดผลคะแนนบนหน้าเว็บไซต์ (เปิดระบบตอบรับรางวัลพร้อมกันแล้ว)' : `เปิดสวิตช์เตรียมไว้แล้ว (หน้าประกาศผล การ์ดผลคะแนน และแบบตอบรับจะปลดล็อกอัตโนมัติ ${esc(settings.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570')})`) : `ยังไม่เปิดเผยแพร่สาธารณะ (ล็อกหน้าประกาศผลไว้จนถึง ${esc(settings.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570')})`}<br>
             <strong>เกณฑ์ผ่าน (แนวทางที่ 1):</strong> แนบท้าย 1–2 คะแนนเฉลี่ย <strong>≥ ${passTh}%</strong> • รางวัลอุบลเสมาจริยากร <strong>ผ่าน/ไม่ผ่าน</strong> • ${fbTh < passTh ? `ผู้ยื่นรางวัลอุบลคุรุคุณากรเพชรเสมาที่ได้ <strong>${fbTh}–${(passTh - 0.01).toFixed(2)}%</strong> ได้สิทธิ์กดโอนรับรางวัลอุบลคุรุคุณากรราชธานีแทน` : `ตั้งเกณฑ์สิทธิ์โอนรับรางวัลอุบลคุรุคุณากรราชธานีไว้ที่ ≥ ${fbTh}% (กรุณาอัปเดตเกณฑ์ผ่านเป็น 95% ในหน้าตั้งค่าหรือรัน setupDatabase)`} • <strong>เรียงลำดับตามอายุราชการ/อายุงาน (มาก → น้อย)</strong>
           </div>
         </div>
@@ -4815,7 +4918,7 @@ window.PortalViews = (() => {
           </div>
 
           <div class="setting-row">
-            <div><strong>4. เปิดเผยแพร่หน้า "ประกาศผลผู้ได้รับรางวัล" และ "การ์ดผลคะแนนรายหัวข้อ"</strong><div style="font-size:0.84rem; color:var(--ink-muted);">ระบบล็อกหน้าประกาศผลและการ์ดผลคะแนนอัตโนมัติจนถึง <strong>${esc(s.announcementDateText || 'วันอังคารที่ 29 ธันวาคม 2569')}</strong></div></div>
+            <div><strong>4. เปิดเผยแพร่หน้า "ประกาศผลผู้ได้รับรางวัล" และ "การ์ดผลคะแนนรายหัวข้อ"</strong><div style="font-size:0.84rem; color:var(--ink-muted);">ระบบล็อกหน้าประกาศผลและการ์ดผลคะแนนอัตโนมัติจนถึง <strong>${esc(s.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570')}</strong></div></div>
             <label class="switch"><input type="checkbox" id="setAnnPub" ${s.announcementPublished === 'TRUE' ? 'checked' : ''}><span class="slider"></span></label>
           </div>
 
