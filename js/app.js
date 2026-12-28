@@ -106,20 +106,41 @@ window.App = (() => {
     const U = window.Utils;
     const appCloseIso = U.normalizeApplicationCloseIso(settings.applicationCloseIso);
     const appCloseText = settings.applicationCloseText || U.formatApplicationCloseThai(appCloseIso);
+    const annDateText = settings.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570';
     const deadlinePassed = U.isApplicationDeadlinePassed(appCloseIso) || !settings.applicationOpen;
     const isExtendedOpen = !deadlinePassed && !!settings.applicationExtended;
     const statusLine = dialog.querySelector('.entry-status-line span:last-child');
     const closingPara = dialog.querySelector('.entry-dialog-prose-closing');
+    const applyDateEl = dialog.querySelector('[data-entry-apply-date]');
+    const annDateEl = dialog.querySelector('[data-entry-ann-date]');
     const primaryBtn = dialog.querySelector('.entry-btn-primary');
+
+    if (annDateEl) {
+      annDateEl.innerHTML = `<span class="tw">${U.escapeHtml(annDateText)}</span> <span class="tw">ทางเว็บไซต์นี้</span>`;
+    }
 
     if (isExtendedOpen) {
       if (statusLine) {
-        statusLine.innerHTML = `<span class="tw">ประกาศขยายเวลารับสมัครออนไลน์</span> • <span class="tw">เปิดรับถึง ${U.escapeHtml(appCloseText)}</span>`;
+        statusLine.innerHTML = `<span class="tw">ประกาศขยายระยะเวลารับสมัครและส่งเอกสารเพิ่มเติม</span> • <span class="tw">ถึง ${U.escapeHtml(appCloseText)}</span>`;
       }
       if (closingPara) {
-        closingPara.innerHTML = `<span class="tw">สำนักงานศึกษาธิการจังหวัดอุบลราชธานี</span> <span class="tw">เปิดขยายระยะเวลา</span><wbr><span class="tw">การยื่นใบสมัครและเสนอชื่อ</span><wbr><span class="tw">เพิ่มเติมจนถึง</span> <strong>${U.escapeHtml(appCloseText)}</strong> <span class="tw">ท่านสามารถดำเนินการยื่นใบสมัคร</span> <span class="tw">หรือตรวจสอบสถานะและส่งเอกสารเพิ่มเติม</span><wbr><span class="tw">ผ่านเว็บไซต์นี้ได้ทันที</span>`;
+        closingPara.innerHTML = `<span class="tw">เพื่อเปิดโอกาส</span><wbr><span class="tw">แก่ผู้ที่มีผลงาน</span><wbr><span class="tw">เป็นที่ประจักษ์</span><wbr><span class="tw">อย่างทั่วถึงและสมเกียรติ</span> <span class="tw">สำนักงานศึกษาธิการจังหวัดอุบลราชธานี</span> <span class="tw">จึงประกาศขยายระยะเวลา</span><wbr><span class="tw">การรับสมัคร</span> <span class="tw">เสนอชื่อ</span> <span class="tw">และยื่นเอกสารเพิ่มเติม</span><wbr><span class="tw">จนถึง</span> <strong>${U.escapeHtml(appCloseText)}</strong>`;
+      }
+      if (applyDateEl) {
+        applyDateEl.innerHTML = `<span class="tw">ถึง ${U.escapeHtml(appCloseText)}</span>`;
       }
       if (primaryBtn) primaryBtn.textContent = 'เข้าสู่เว็บไซต์เพื่อยื่นใบสมัคร / ตรวจสถานะ';
+    } else if (deadlinePassed) {
+      if (statusLine) {
+        statusLine.innerHTML = `<span class="tw">ปิดรับสมัครอย่างเป็นทางการแล้ว</span> • <span class="tw">สิ้นสุด ${U.escapeHtml(appCloseText)}</span>`;
+      }
+      if (closingPara) {
+        closingPara.innerHTML = `<span class="tw">บัดนี้ได้สิ้นสุด</span><wbr><span class="tw">ระยะเวลาการรับสมัคร</span><wbr><span class="tw">อย่างเป็นทางการแล้ว</span> <span class="tw">จึงขอความกรุณา</span><wbr><span class="tw">ทุกท่าน</span><wbr><span class="tw">ติดตามสถานะใบสมัคร</span> <span class="tw">และประกาศรายชื่อ</span><wbr><span class="tw">ผู้ได้รับรางวัล</span><wbr><span class="tw">ผ่านทางเว็บไซต์นี้</span><wbr><span class="tw">ได้อย่างต่อเนื่อง</span>`;
+      }
+      if (applyDateEl) {
+        applyDateEl.innerHTML = `<span class="tw">ปิดรับสมัครแล้ว</span> (${U.escapeHtml(appCloseText)})`;
+      }
+      if (primaryBtn) primaryBtn.textContent = 'รับทราบและเข้าสู่เว็บไซต์';
     }
   }
 

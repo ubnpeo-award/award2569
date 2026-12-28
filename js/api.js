@@ -132,16 +132,18 @@ window.ApiClient = (() => {
     return {
       settings: {
         applicationOpen: 'TRUE',
+        applicationCloseIso: '2026-12-30T12:00:00+07:00',
         applicationDeadline: '2026-12-25',
-        supplementDeadlineIso: '2026-12-26T16:30:00+07:00',
+        supplementDeadlineIso: '2026-12-30T12:00:00+07:00',
         emailRelaySecret: 'UBN69-PEO-RELAY-2569',
         emailRelayUrl1: '',
         emailRelayUrl2: '',
         emailRelayUrl3: '',
         emailRelayUrl4: '',
-        announcementPublished: 'FALSE', // ล็อกไว้จนถึงวันที่ 29 ธันวาคม 2569 ตามประกาศฯ
-        announcementUnlockDate: '2026-12-29',
-        announcementDateText: 'วันอังคารที่ 29 ธันวาคม 2569',
+        announcementPublished: 'FALSE', // ล็อกไว้จนถึงกำหนดประกาศผลภายในวันจันทร์ที่ 4 มกราคม 2570
+        announcementUnlockIso: '2027-01-04T00:00:00+07:00',
+        announcementUnlockDate: '2027-01-04',
+        announcementDateText: 'ภายในวันจันทร์ที่ 4 มกราคม 2570',
         ceremonyDateText: 'วันเสาร์ที่ 16 มกราคม 2570 ณ โรงแรมสุนีย์แกรนด์ จังหวัดอุบลราชธานี',
         confirmationOpen: 'TRUE', // เปิดอัตโนมัติพร้อมประกาศผลวันที่ 29 ธ.ค. 2569
         earlyConfirmEnabled: 'TRUE',
@@ -157,6 +159,7 @@ window.ApiClient = (() => {
         evalPassThreshold: '95',
         psFallbackThreshold: '85',
         evalMode: 'all',
+        staffQualifiedLocked: 'TRUE',
         evaluationLocked: 'FALSE',
         resultEmailAutoQueue: 'FALSE',
         telegramEnabled: 'FALSE',
@@ -444,20 +447,26 @@ window.ApiClient = (() => {
       const avgSat = db.surveys.length
         ? Number((db.surveys.reduce((s, x) => s + Number(x.avgRating || 0), 0) / db.surveys.length).toFixed(2))
         : 0;
-      const deadlinePassed = window.Utils.isApplicationDeadlinePassed();
-      const dateUnlocked = window.Utils.isAnnouncementDateReached();
+      const appCloseIso = window.Utils.normalizeApplicationCloseIso(db.settings.applicationCloseIso);
+      const annUnlockIso = window.Utils.normalizeAnnouncementUnlockIso(db.settings.announcementUnlockIso);
+      const deadlinePassed = window.Utils.isApplicationDeadlinePassed(appCloseIso);
+      const dateUnlocked = window.Utils.isAnnouncementDateReached(annUnlockIso);
       const annActive = db.settings.announcementPublished === 'TRUE' && dateUnlocked;
       return {
         ok: true,
         settings: {
           applicationOpen: db.settings.applicationOpen === 'TRUE' && !deadlinePassed,
           deadlinePassed,
+          applicationCloseIso: appCloseIso,
+          applicationCloseText: window.Utils.formatApplicationCloseThai(appCloseIso),
+          applicationExtended: appCloseIso > '2026-12-25T23:59:59+07:00',
           applicationDeadline: db.settings.applicationDeadline,
           supplementDeadlineIso: window.Utils.normalizeSupplementIso(db.settings.supplementDeadlineIso),
           supplementDeadlineText: window.Utils.formatSupplementDeadlineThai(db.settings.supplementDeadlineIso),
           supplementDeadlinePassed: window.Utils.isSupplementDeadlinePassed(db.settings.supplementDeadlineIso),
           announcementPublished: annActive,
           announcementDateUnlocked: dateUnlocked,
+          announcementUnlockIso: annUnlockIso,
           announcementDateText: db.settings.announcementDateText,
           ceremonyDateText: db.settings.ceremonyDateText,
           confirmationOpen: annActive && db.settings.confirmationOpen !== 'FALSE',
@@ -483,7 +492,8 @@ window.ApiClient = (() => {
     }
 
     if (action === 'getAnnouncements') {
-      const dateUnlocked = window.Utils.isAnnouncementDateReached();
+      const annUnlockIso = window.Utils.normalizeAnnouncementUnlockIso(db.settings.announcementUnlockIso);
+      const dateUnlocked = window.Utils.isAnnouncementDateReached(annUnlockIso);
       const isPub = db.settings.announcementPublished === 'TRUE' && dateUnlocked;
       const confSet = new Set(db.confirmations.map(c => c.appCode));
       const awardOrder = { PS: 1, RT: 2, KN: 3, PC: 4, JR: 5 };
@@ -515,6 +525,7 @@ window.ApiClient = (() => {
         ok: true,
         announcementPublished: isPub,
         announcementDateUnlocked: dateUnlocked,
+        announcementUnlockIso: annUnlockIso,
         announcementDateText: db.settings.announcementDateText,
         ceremonyDateText: db.settings.ceremonyDateText,
         confirmationOpen: isPub && db.settings.confirmationOpen !== 'FALSE',
@@ -1051,8 +1062,26 @@ window.ApiClient = (() => {
       return { ok: true, message: 'เปลี่ยนรหัสผ่านเรียบร้อยแล้ว กรุณาใช้รหัสผ่านใหม่ในการเข้าสู่ระบบครั้งถัดไป' };
     }
 
+    const isStaffQualifiedLockedDemo = () => {
+      const raw = db.settings && db.settings.staffQualifiedLocked !== undefined && db.settings.staffQualifiedLocked !== ''
+        ? String(db.settings.staffQualifiedLocked).trim().toUpperCase()
+        : 'TRUE';
+      return raw !== 'FALSE';
+    };
+    const isQualifiedLockedAppDemo = (a) => {
+      if (!a) return false;
+      const st = String(a.status || '').trim();
+      return (
+        st === 'ผ่านคุณสมบัติ-รอคัดเลือก' ||
+        st === 'ผ่านการคัดเลือก' ||
+        st === 'ไม่ผ่านการคัดเลือก' ||
+        String(a.published || '').toUpperCase() === 'TRUE'
+      );
+    };
+
     if (action === 'getPortalData') {
       let apps = db.applications.slice();
+      const staffLockActive = isStaffQualifiedLockedDemo();
       if (user.role === 'committee') {
         const aw = splitScope(user.assignedAwards);
         const pt = splitScope(user.assignedPersonnelTypes);
@@ -1068,13 +1097,45 @@ window.ApiClient = (() => {
       }
       const locks = db.staffLocks || {};
       const nowMs = Date.now();
+      let lockedStubSeq = 0;
       const enriched = apps.map(a => {
+        if (user.role === 'staff' && staffLockActive && isQualifiedLockedAppDemo(a)) {
+          lockedStubSeq++;
+          return {
+            appCode: 'LOCKED-' + lockedStubSeq,
+            isQualifiedLocked: true,
+            status: a.status,
+            published: a.published || 'FALSE',
+            awardCode: a.awardCode,
+            awardName: a.awardName,
+            agency: a.agency,
+            schoolOrOrg: a.schoolOrOrg,
+            personnelType: a.personnelType,
+            subCategory: a.subCategory,
+            nomineeStatus: a.nomineeStatus,
+            serviceYears: a.serviceYears,
+            serviceMonths: a.serviceMonths,
+            serviceDays: a.serviceDays,
+            evalCount: a.evalCount || 0,
+            psFallbackEligible: a.psFallbackEligible || 'FALSE',
+            staffReviewer: a.staffReviewer || '',
+            staffReviewedAt: a.staffReviewedAt || '',
+            createdAt: a.createdAt || '',
+            updatedAt: a.updatedAt || '',
+            myEvaluation: null,
+            evaluations: [],
+            evaluationHistory: [],
+            confirmation: null,
+            activeReviewLock: null
+          };
+        }
         const evs = db.evaluations.filter(e => e.appCode === a.appCode);
         const myEv = evs.find(e => e.committeeUsername === user.username) || null;
         const hists = (db.evaluationHistory || []).filter(h => h.appCode === a.appCode);
         const lk = locks[a.appCode];
         const activeReviewLock = (lk && lk.expiresAt > nowMs) ? { username: lk.username, fullName: lk.fullName, lockedAt: lk.lockedAt } : null;
         return Object.assign({}, a, {
+          isQualifiedLocked: isQualifiedLockedAppDemo(a),
           myEvaluation: myEv,
           evaluations: ['admin', 'staff', 'staff_committee'].includes(user.role) ? evs : (myEv ? [myEv] : []),
           evaluationHistory: ['admin', 'staff', 'staff_committee'].includes(user.role) ? hists : hists.filter(h => h.committeeUsername === user.username),
@@ -1125,6 +1186,12 @@ window.ApiClient = (() => {
     if (action === 'claimStaffReviewLock') {
       if (!['admin', 'staff', 'staff_committee'].includes(user.role)) return { ok: false, error: 'ไม่มีสิทธิ์' };
       const code = String(data.appCode || '').trim().toUpperCase();
+      if (user.role !== 'admin' && isStaffQualifiedLockedDemo()) {
+        const targetApp = db.applications.find(a => a.appCode === code);
+        if (targetApp && isQualifiedLockedAppDemo(targetApp)) {
+          return { ok: false, qualifiedLocked: true, error: `ใบสมัครรหัส ${code} ผ่านการตรวจสอบคุณสมบัติเบื้องต้นและถูกล็อกแล้ว เจ้าหน้าที่ไม่สามารถเข้าตรวจสอบหรือแก้ไขย้อนหลังได้` };
+        }
+      }
       if (!db.staffLocks) db.staffLocks = {};
       const cur = db.staffLocks[code];
       const nowMs = Date.now();
@@ -1154,6 +1221,9 @@ window.ApiClient = (() => {
       if (!reason) return { ok: false, error: 'กรุณาระบุเหตุผลการแก้ไขข้อมูล' };
       const app = db.applications.find(a => a.appCode === code);
       if (!app) return { ok: false, error: 'ไม่พบใบสมัคร ' + code };
+      if (user.role !== 'admin' && isStaffQualifiedLockedDemo() && isQualifiedLockedAppDemo(app)) {
+        return { ok: false, qualifiedLocked: true, error: `ใบสมัครรหัส ${code} ผ่านการตรวจสอบคุณสมบัติเบื้องต้นและถูกล็อกแล้ว เจ้าหน้าที่ไม่สามารถแก้ไขข้อมูลได้ (ติดต่อผู้ดูแลระบบหากจำเป็นต้องปลดล็อก)` };
+      }
 
       const prefix = String(data.prefix || '').trim();
       const firstName = String(data.firstName || '').trim();
@@ -1214,6 +1284,9 @@ window.ApiClient = (() => {
       if (!['admin', 'staff', 'staff_committee'].includes(user.role)) return { ok: false, error: 'ไม่มีสิทธิ์' };
       const app = db.applications.find(a => a.appCode === data.appCode);
       if (!app) return { ok: false, error: 'ไม่พบใบสมัคร' };
+      if (user.role !== 'admin' && isStaffQualifiedLockedDemo() && isQualifiedLockedAppDemo(app)) {
+        return { ok: false, qualifiedLocked: true, error: `ใบสมัครรหัส ${app.appCode} ผ่านการตรวจสอบคุณสมบัติเบื้องต้นและถูกล็อกแล้ว เจ้าหน้าที่ไม่สามารถเปลี่ยนแปลงผลตรวจได้ (ติดต่อผู้ดูแลระบบหากจำเป็นต้องปลดล็อก)` };
+      }
       const expectedUpdatedAt = String(data.expectedUpdatedAt || '').trim();
       const currentUpdatedAt = String(app.updatedAt || '').trim();
       if (expectedUpdatedAt && !data.forceOverwrite && currentUpdatedAt && currentUpdatedAt !== expectedUpdatedAt) {
@@ -1266,7 +1339,12 @@ window.ApiClient = (() => {
 
     if (action === 'pollNotifications') {
       if (!['admin', 'staff', 'staff_committee'].includes(user.role)) return { ok: false, error: 'ไม่มีสิทธิ์' };
-      const apps = db.applications.filter(a => a.status !== 'ยกเลิก' && a.status !== 'กำลังอัปโหลดเอกสาร');
+      const hideLocked = user.role !== 'admin' && isStaffQualifiedLockedDemo();
+      const apps = db.applications.filter(a => {
+        if (a.status === 'ยกเลิก' || a.status === 'กำลังอัปโหลดเอกสาร') return false;
+        if (hideLocked && isQualifiedLockedAppDemo(a)) return false;
+        return true;
+      });
       const parseSupp = (note) => {
         const re = /\[ผู้สมัครส่งเพิ่มเติมเมื่อ\s+(\d{4}-\d{2}-\d{2}\s+\d{2}:\d{2}:\d{2}):\s*([^\]]+)\]/g;
         let m, last = null;

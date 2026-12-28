@@ -38,10 +38,15 @@ window.Utils = {
       'งานวันครู ครั้งที่ 71',
       '25 ธันวาคม 2569',
       '25 ธ.ค. 2569',
+      '30 ธันวาคม 2569',
+      '30 ธ.ค. 2569',
       '29 ธันวาคม 2569',
       '29 ธ.ค. 2569',
+      '4 มกราคม 2570',
+      '4 ม.ค. 2570',
       '16 มกราคม 2570',
       '16 ม.ค. 2570',
+      '12.00 น.',
       '23.59 น.'
     ];
     const pattern = new RegExp('(' + terms.map(t => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'g');
@@ -81,10 +86,10 @@ window.Utils = {
   },
 
   normalizeApplicationCloseIso(customIso) {
-    const raw = String(customIso || (window.APP_ENV && window.APP_ENV.APPLICATION_CLOSE_ISO) || '2026-12-25T23:59:59+07:00').trim();
+    const raw = String(customIso || (window.APP_ENV && window.APP_ENV.APPLICATION_CLOSE_ISO) || '2026-12-30T12:00:00+07:00').trim();
     const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::(\d{2}))?/.exec(raw);
-    if (m) return `${m[1]}T${m[2]}:${m[3] || '59'}+07:00`;
-    return '2026-12-25T23:59:59+07:00';
+    if (m) return `${m[1]}T${m[2]}:${m[3] || '00'}+07:00`;
+    return '2026-12-30T12:00:00+07:00';
   },
 
   isApplicationDeadlinePassed(customIso) {
@@ -95,17 +100,17 @@ window.Utils = {
   formatApplicationCloseThai(customIso) {
     const iso = this.normalizeApplicationCloseIso(customIso);
     const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso);
-    if (!m) return '25 ธันวาคม 2569 เวลา 23.59 น.';
+    if (!m) return '30 ธันวาคม 2569 เวลา 12.00 น.';
     const beYear = Number(m[1]) + 543;
     const monthName = this.THAI_MONTHS[Number(m[2]) - 1] || '';
     return `${Number(m[3])} ${monthName} ${beYear} เวลา ${m[4]}.${m[5]} น.`;
   },
 
   normalizeSupplementIso(customIso) {
-    const raw = String(customIso || (window.APP_ENV && window.APP_ENV.SUPPLEMENT_CLOSE_ISO) || '2026-12-26T16:30:00+07:00').trim();
+    const raw = String(customIso || (window.APP_ENV && window.APP_ENV.SUPPLEMENT_CLOSE_ISO) || '2026-12-30T12:00:00+07:00').trim();
     const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::(\d{2}))?/.exec(raw);
     if (m) return `${m[1]}T${m[2]}:${m[3] || '00'}+07:00`;
-    return '2026-12-26T16:30:00+07:00';
+    return '2026-12-30T12:00:00+07:00';
   },
 
   isSupplementDeadlinePassed(customIso) {
@@ -116,17 +121,17 @@ window.Utils = {
   formatSupplementDeadlineThai(customIso) {
     const iso = this.normalizeSupplementIso(customIso);
     const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso);
-    if (!m) return '26 ธันวาคม 2569 เวลา 16.30 น.';
+    if (!m) return '30 ธันวาคม 2569 เวลา 12.00 น.';
     const beYear = Number(m[1]) + 543;
     const monthName = this.THAI_MONTHS[Number(m[2]) - 1] || '';
     return `${Number(m[3])} ${monthName} ${beYear} เวลา ${m[4]}.${m[5]} น.`;
   },
 
   normalizeAnnouncementUnlockIso(customIso) {
-    const raw = String(customIso || (window.APP_ENV && window.APP_ENV.ANNOUNCEMENT_UNLOCK_ISO) || '2026-12-29T00:00:00+07:00').trim();
+    const raw = String(customIso || (window.APP_ENV && window.APP_ENV.ANNOUNCEMENT_UNLOCK_ISO) || '2027-01-04T00:00:00+07:00').trim();
     const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::(\d{2}))?/.exec(raw);
     if (m) return `${m[1]}T${m[2]}:${m[3] || '00'}+07:00`;
-    return '2026-12-29T00:00:00+07:00';
+    return '2027-01-04T00:00:00+07:00';
   },
 
   isAnnouncementDateReached(customIso) {
@@ -150,6 +155,13 @@ window.Utils = {
   },
 
   getOfficialFormPdf(type) {
+    if (type === 'EXTENSION') {
+      return {
+        url: 'forms/announcement-extension-30dec2569.pdf',
+        downloadName: 'ประกาศขยายระยะเวลาการรับสมัคร_รางวัลบุคลากรดีเด่น_2569_ถึง30ธค69.pdf',
+        title: 'ประกาศสำนักงานศึกษาธิการจังหวัดอุบลราชธานี เรื่อง ขยายระยะเวลาการรับสมัครและยื่นเอกสารเพิ่มเติม (ถึง 30 ธ.ค. 2569 เวลา 12.00 น.)'
+      };
+    }
     if (type === 'ANNOUNCEMENT') {
       return {
         url: 'forms/announcement-2569.pdf',

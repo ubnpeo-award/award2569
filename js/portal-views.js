@@ -19,6 +19,7 @@ window.PortalViews = (() => {
     activeTab: 'overview',
     overviewViewMode: 'cards', // 'cards' | 'table'
     staffSubMode: 'list', // 'list' | 'stats'
+    staffShowLockedAdmin: false, // เฉพาะ admin: เปิดดูรายชื่อที่ผ่านคุณสมบัติและถูกล็อกแล้วในตารางตรวจเอกสาร
     committeeSubMode: 'excel', // 'excel' | 'quick' | 'done'
     data: null,
     syncing: false,
@@ -34,6 +35,25 @@ window.PortalViews = (() => {
     const raw = Number(settings?.evalPassThreshold);
     if (settings && settings.psFallbackThreshold === undefined && raw === 80) return 95;
     return raw > 0 ? raw : 95;
+  }
+
+  function isStaffQualifiedLocked(settings) {
+    const raw = settings && settings.staffQualifiedLocked !== undefined && settings.staffQualifiedLocked !== ''
+      ? String(settings.staffQualifiedLocked).trim().toUpperCase()
+      : 'TRUE';
+    return raw !== 'FALSE';
+  }
+
+  function isQualifiedLockedApp(a) {
+    if (!a) return false;
+    if (a.isQualifiedLocked === true) return true;
+    const st = String(a.status || '').trim();
+    return (
+      st === 'ผ่านคุณสมบัติ-รอคัดเลือก' ||
+      st === 'ผ่านการคัดเลือก' ||
+      st === 'ไม่ผ่านการคัดเลือก' ||
+      String(a.published || '').toUpperCase() === 'TRUE'
+    );
   }
 
   function getEffectiveFee(val, fallback) {
@@ -446,6 +466,8 @@ window.PortalViews = (() => {
     root.querySelector('#btnRefreshPortal')?.addEventListener('click', () => renderPortal(root, { forceNetwork: true }));
     root.querySelector('#btnLogoutPortal')?.addEventListener('click', () => {
       clearPortalCache(user.username);
+      portalState.staffSubMode = 'list';
+      portalState.staffShowLockedAdmin = false;
       window.ApiClient.setSession(null, null);
       window.App.updateNavAuth();
       window.App.toast('ออกจากระบบแล้ว', 'info');
@@ -1153,7 +1175,7 @@ window.PortalViews = (() => {
         </div>
       </div>
       <div class="modal-footer">
-        ${['admin', 'staff', 'staff_committee'].includes(portalState.data?.user?.role) ? `<button type="button" class="btn btn-secondary" id="btnEditApplicantFromCard">${U.icon('edit', 16)} แก้ไขข้อมูลผู้สมัคร</button>` : ''}
+        ${(['admin', 'staff', 'staff_committee'].includes(portalState.data?.user?.role) && (portalState.data?.user?.role === 'admin' || !isStaffQualifiedLocked(portalState.data?.settings) || !isQualifiedLockedApp(app))) ? `<button type="button" class="btn btn-secondary" id="btnEditApplicantFromCard">${U.icon('edit', 16)} แก้ไขข้อมูลผู้สมัคร</button>` : ''}
         <button type="button" class="btn btn-gold" id="btnPrintScoreCard">${U.icon('printer', 16)} พิมพ์การ์ดฉบับแอดมิน (แสดงชื่อกรรมการ)</button>
         <button type="button" class="btn btn-primary" id="btnPrintScoreCardAnon">${U.icon('printer', 16)} พิมพ์การ์ดฉบับผู้สมัคร (กรรมการคนที่ 1, 2...)</button>
         <button type="button" class="btn btn-secondary" onclick="window.App.closeModal()">ปิด</button>
@@ -1270,23 +1292,49 @@ window.PortalViews = (() => {
   }
 
   function renderStaffReviewTab(host, root) {
-    const { applications } = portalState.data;
+    const { applications, settings, user } = portalState.data;
     const stats = computeStaffStats(applications);
-    const reviewers = stats.rows.map(r => r.reviewer);
-    const suppResubmitCount = stats.activeApps.filter(a => !!getLatestSupplementInfo(a)).length;
+    const lockActive = isStaffQualifiedLocked(settings);
+    const isAdmin = user?.role === 'admin';
+    const showLockedNow = isAdmin && !!portalState.staffShowLockedAdmin;
+    const lockedQualifiedApps = stats.activeApps.filter(a => isQualifiedLockedApp(a));
+    const queueApps = stats.activeApps.filter(a => !isQualifiedLockedApp(a));
+    const visibleApps = (lockActive && !showLockedNow) ? queueApps : stats.activeApps;
+
+    const suppResubmitCount = visibleApps.filter(a => !!getLatestSupplementInfo(a)).length;
+    const newOnlyCount = queueApps.filter(a => (a.status === 'รอเจ้าหน้าที่ตรวจสอบ' || a.status === 'กำลังอัปโหลดเอกสาร') && !getLatestSupplementInfo(a)).length;
+    const pendingAllCount = queueApps.filter(a => a.status === 'รอเจ้าหน้าที่ตรวจสอบ' || a.status === 'กำลังอัปโหลดเอกสาร').length;
+    const awaitingSuppCount = queueApps.filter(a => a.status === 'ขอเอกสารเพิ่มเติม').length;
+    const disqCount = queueApps.filter(a => a.status === 'ไม่ผ่านคุณสมบัติ').length;
+
+    const visibleReviewerSet = new Set();
+    visibleApps.forEach(a => {
+      const rv = String(a.staffReviewer || '').trim();
+      if (rv) visibleReviewerSet.add(rv);
+    });
+    const reviewers = Array.from(visibleReviewerSet).sort((a, b) => a.localeCompare(b, 'th'));
+    const unreviewedVisibleCount = visibleApps.filter(a => !String(a.staffReviewer || '').trim()).length;
+
+    const sf = portalState.staffFilters;
+    if (lockActive && !showLockedNow && sf.status === 'ผ่านคุณสมบัติ-รอคัดเลือก') {
+      sf.status = 'ALL';
+    }
+    if (sf.reviewer !== 'ALL' && sf.reviewer !== '__UNREVIEWED__' && !visibleReviewerSet.has(sf.reviewer)) {
+      sf.reviewer = 'ALL';
+    }
 
     host.innerHTML = `
       <div class="panel">
         <div class="panel-head">
           <h2>${U.icon('clipboard', 20)} ตรวจสอบคุณสมบัติและเอกสารเบื้องต้น (เจ้าหน้าที่)</h2>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <button type="button" class="btn btn-secondary btn-sm" id="btnExportStaffCsv">${U.icon('download', 15)} Export CSV ใบสมัครทั้งหมด</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnExportStaffCsv">${U.icon('download', 15)} ${lockActive && !showLockedNow ? `Export CSV คิวตรวจเอกสาร (${visibleApps.length.toLocaleString()} ราย)` : `Export CSV ใบสมัครทั้งหมด (${visibleApps.length.toLocaleString()} ราย)`}</button>
           </div>
         </div>
 
         <div class="staff-submode-bar" role="tablist">
           <button type="button" class="staff-submode-btn ${portalState.staffSubMode === 'list' ? 'active' : ''}" data-staff-sub="list">
-            ${U.icon('clipboard', 15)} รายการตรวจเอกสาร (${stats.activeApps.length.toLocaleString()})
+            ${U.icon('clipboard', 15)} ${lockActive && !showLockedNow ? `คิวตรวจเอกสาร — รายใหม่ & เอกสารเพิ่มเติม (${visibleApps.length.toLocaleString()})` : `รายการตรวจเอกสาร (${visibleApps.length.toLocaleString()})`}
           </button>
           <button type="button" class="staff-submode-btn ${portalState.staffSubMode === 'stats' ? 'active' : ''}" data-staff-sub="stats">
             ${U.icon('users', 15)} สถิติการตรวจรายเจ้าหน้าที่ (${stats.rows.length} คน)
@@ -1306,18 +1354,44 @@ window.PortalViews = (() => {
 
     host.querySelector('#btnExportStaffCsv')?.addEventListener('click', () => {
       const headers = ['รหัสใบสมัคร', 'รางวัล', 'ชื่อ-สกุล', 'เบอร์โทร', 'สถานศึกษา', 'สังกัด', 'อายุงาน', 'สถานะ', 'เจ้าหน้าที่ผู้ตรวจ', 'เวลาตรวจ', 'หมายเหตุ'];
-      const rows = stats.activeApps.map(a => [a.appCode, a.awardName, a.fullName, U.normalizeThaiPhoneDigits(a.phone), a.schoolOrOrg, a.agency, a.serviceText, a.status, a.staffReviewer || '', a.staffReviewedAt || '', a.staffNote || '']);
-      U.exportToCsv('รายงานตรวจคุณสมบัติเจ้าหน้าที่_2569.csv', headers, rows);
+      const rows = visibleApps.map(a => [a.appCode, a.awardName, a.fullName, U.normalizeThaiPhoneDigits(a.phone), a.schoolOrOrg, a.agency, a.serviceText, a.status, a.staffReviewer || '', a.staffReviewedAt || '', a.staffNote || '']);
+      const fname = (lockActive && !showLockedNow)
+        ? 'คิวตรวจเอกสาร_รายใหม่และเอกสารเพิ่มเติม_2569.csv'
+        : 'รายงานตรวจคุณสมบัติเจ้าหน้าที่_2569.csv';
+      U.exportToCsv(fname, headers, rows);
     });
 
     const subBody = host.querySelector('#staffSubBody');
     if (portalState.staffSubMode === 'stats') {
-      renderStaffStatsPanel(subBody, host, root, stats);
+      renderStaffStatsPanel(subBody, host, root, stats, { lockActive, isAdmin });
       return;
     }
 
-    const sf = portalState.staffFilters;
+    const lockBannerHtml = lockActive ? `
+      <div class="notice info" style="margin-bottom:14px; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px; background:var(--purple-50); border:1.5px solid var(--purple-200); color:var(--purple-950);">
+        <div style="display:flex; gap:10px; align-items:flex-start; flex:1; min-width:260px;">
+          <span style="display:inline-flex; align-items:center; justify-content:center; width:34px; height:34px; border-radius:9px; background:var(--purple-900); color:#FDE047; flex-shrink:0; margin-top:2px;">${U.icon('lock', 17)}</span>
+          <div>
+            <strong style="color:var(--purple-950);">ล็อกรายชื่อผู้ผ่านตรวจสอบคุณสมบัติเบื้องต้นแล้ว (${lockedQualifiedApps.length.toLocaleString()} ราย)</strong>
+            <div style="font-size:0.84rem; color:var(--ink-secondary); margin-top:2px;">
+              ระบบซ่อนและล็อกรายชื่อที่ผ่านตรวจสอบคุณสมบัติเบื้องต้นแล้วไม่ให้เจ้าหน้าที่มองเห็นหรือแก้ไขย้อนหลัง — ตารางด้านล่างแสดงเฉพาะ
+              <strong>ผู้สมัครยื่นรายใหม่ (${newOnlyCount.toLocaleString()} ราย)</strong>,
+              <strong>ส่งเอกสารเพิ่มเติมรอตรวจซ้ำ (${suppResubmitCount.toLocaleString()} ราย)</strong>
+              และ<strong>รอส่งเอกสารเพิ่มเติม (${awaitingSuppCount.toLocaleString()} ราย)</strong>${disqCount > 0 ? ` • ไม่ผ่านคุณสมบัติ (${disqCount.toLocaleString()} ราย)` : ''} รวม <strong>${queueApps.length.toLocaleString()} ราย</strong>
+            </div>
+          </div>
+        </div>
+        ${isAdmin ? `
+          <label style="display:inline-flex; align-items:center; gap:7px; font-size:0.83rem; font-weight:600; color:var(--purple-950); cursor:pointer; background:#FFFFFF; border:1px solid var(--purple-200); padding:7px 12px; border-radius:8px; white-space:nowrap;">
+            <input type="checkbox" id="chkAdminShowLockedStaff" ${showLockedNow ? 'checked' : ''} style="width:15px; height:15px; accent-color:var(--purple-800);">
+            <span>แสดงรายชื่อที่ผ่านคุณสมบัติแล้ว (${lockedQualifiedApps.length.toLocaleString()} ราย) — เฉพาะแอดมิน</span>
+          </label>
+        ` : ''}
+      </div>
+    ` : '';
+
     subBody.innerHTML = `
+      ${lockBannerHtml}
       <div class="filter-bar">
         <input type="search" id="stSearch" value="${esc(sf.search)}" placeholder="ค้นหารหัสใบสมัคร, ชื่อ-สกุล, สถานศึกษา, ชื่อผู้ตรวจ...">
         <select id="stAward">
@@ -1325,16 +1399,16 @@ window.PortalViews = (() => {
           ${D.AWARDS.map(a => `<option value="${a.code}" ${sf.award === a.code ? 'selected' : ''}>${esc(a.shortName)}</option>`).join('')}
         </select>
         <select id="stStatus">
-          <option value="ALL" ${sf.status === 'ALL' ? 'selected' : ''}>ทุกสถานะ</option>
-          <option value="__SUPP_RESUBMIT__" ${sf.status === '__SUPP_RESUBMIT__' ? 'selected' : ''}>ส่งเอกสารเพิ่มเติมแล้ว — รอตรวจซ้ำ (${suppResubmitCount})</option>
-          <option value="รอเจ้าหน้าที่ตรวจสอบ" ${sf.status === 'รอเจ้าหน้าที่ตรวจสอบ' ? 'selected' : ''}>รอเจ้าหน้าที่ตรวจสอบ</option>
-          <option value="ขอเอกสารเพิ่มเติม" ${sf.status === 'ขอเอกสารเพิ่มเติม' ? 'selected' : ''}>ขอเอกสารเพิ่มเติม</option>
-          <option value="ผ่านคุณสมบัติ-รอคัดเลือก" ${sf.status === 'ผ่านคุณสมบัติ-รอคัดเลือก' ? 'selected' : ''}>ผ่านคุณสมบัติ-รอคัดเลือก</option>
-          <option value="ไม่ผ่านคุณสมบัติ" ${sf.status === 'ไม่ผ่านคุณสมบัติ' ? 'selected' : ''}>ไม่ผ่านคุณสมบัติ</option>
+          <option value="ALL" ${sf.status === 'ALL' ? 'selected' : ''}>${lockActive && !showLockedNow ? `ทุกสถานะในคิวตรวจ (${visibleApps.length.toLocaleString()})` : 'ทุกสถานะ'}</option>
+          <option value="__SUPP_RESUBMIT__" ${sf.status === '__SUPP_RESUBMIT__' ? 'selected' : ''}>ส่งเอกสารเพิ่มเติมแล้ว — รอตรวจซ้ำ (${suppResubmitCount.toLocaleString()})</option>
+          <option value="รอเจ้าหน้าที่ตรวจสอบ" ${sf.status === 'รอเจ้าหน้าที่ตรวจสอบ' ? 'selected' : ''}>รอเจ้าหน้าที่ตรวจสอบ / ยื่นรายใหม่ (${pendingAllCount.toLocaleString()})</option>
+          <option value="ขอเอกสารเพิ่มเติม" ${sf.status === 'ขอเอกสารเพิ่มเติม' ? 'selected' : ''}>ขอเอกสารเพิ่มเติม (${awaitingSuppCount.toLocaleString()})</option>
+          ${(!lockActive || showLockedNow) ? `<option value="ผ่านคุณสมบัติ-รอคัดเลือก" ${sf.status === 'ผ่านคุณสมบัติ-รอคัดเลือก' ? 'selected' : ''}>ผ่านคุณสมบัติ-รอคัดเลือก (${lockedQualifiedApps.length.toLocaleString()})</option>` : ''}
+          ${(disqCount > 0 || !lockActive || showLockedNow) ? `<option value="ไม่ผ่านคุณสมบัติ" ${sf.status === 'ไม่ผ่านคุณสมบัติ' ? 'selected' : ''}>ไม่ผ่านคุณสมบัติ${disqCount > 0 ? ` (${disqCount.toLocaleString()})` : ''}</option>` : ''}
         </select>
         <select id="stReviewer">
           <option value="ALL" ${sf.reviewer === 'ALL' ? 'selected' : ''}>เจ้าหน้าที่ผู้ตรวจ: ทั้งหมด</option>
-          <option value="__UNREVIEWED__" ${sf.reviewer === '__UNREVIEWED__' ? 'selected' : ''}>ยังไม่มีเจ้าหน้าที่ตรวจ (${stats.unreviewedApps.length})</option>
+          <option value="__UNREVIEWED__" ${sf.reviewer === '__UNREVIEWED__' ? 'selected' : ''}>ยังไม่มีเจ้าหน้าที่ตรวจ (${unreviewedVisibleCount.toLocaleString()})</option>
           ${reviewers.map(rev => `<option value="${esc(rev)}" ${sf.reviewer === rev ? 'selected' : ''}>ผู้ตรวจ: ${esc(rev)}</option>`).join('')}
         </select>
         <select id="stSort" aria-label="เรียงลำดับใบสมัคร">
@@ -1346,6 +1420,12 @@ window.PortalViews = (() => {
       <div id="staffTableHost"></div>
     `;
 
+    subBody.querySelector('#chkAdminShowLockedStaff')?.addEventListener('change', (ev) => {
+      portalState.staffShowLockedAdmin = !!ev.target.checked;
+      portalState.pages.staff = 1;
+      renderStaffReviewTab(host, root);
+    });
+
     const paint = () => {
       const q = subBody.querySelector('#stSearch').value.trim().toLowerCase();
       const aw = subBody.querySelector('#stAward').value;
@@ -1354,10 +1434,12 @@ window.PortalViews = (() => {
       const so = subBody.querySelector('#stSort').value || 'newest';
       portalState.staffFilters = { search: q, award: aw, status: st, reviewer: rv, sort: so };
 
-      const list = stats.activeApps.filter(a => {
+      const list = visibleApps.filter(a => {
         if (aw !== 'ALL' && a.awardCode !== aw) return false;
         if (st === '__SUPP_RESUBMIT__' && !getLatestSupplementInfo(a)) return false;
-        if (st !== 'ALL' && st !== '__SUPP_RESUBMIT__' && a.status !== st) return false;
+        if (st === 'รอเจ้าหน้าที่ตรวจสอบ' && a.status !== 'รอเจ้าหน้าที่ตรวจสอบ' && a.status !== 'กำลังอัปโหลดเอกสาร') return false;
+        if (st === 'ผ่านคุณสมบัติ-รอคัดเลือก' && !isQualifiedLockedApp(a)) return false;
+        if (st !== 'ALL' && st !== '__SUPP_RESUBMIT__' && st !== 'รอเจ้าหน้าที่ตรวจสอบ' && st !== 'ผ่านคุณสมบัติ-รอคัดเลือก' && a.status !== st) return false;
         const revName = String(a.staffReviewer || '').trim();
         if (rv === '__UNREVIEWED__' && revName !== '') return false;
         if (rv !== 'ALL' && rv !== '__UNREVIEWED__' && revName !== rv) return false;
@@ -1380,7 +1462,7 @@ window.PortalViews = (() => {
       const wrap = subBody.querySelector('#staffTableHost');
 
       if (!pg.slice.length) {
-        wrap.innerHTML = '<div style="text-align:center; padding:28px; color:var(--ink-muted);">ไม่พบใบสมัครตามเงื่อนไข</div>';
+        wrap.innerHTML = `<div style="text-align:center; padding:28px; color:var(--ink-muted);">${lockActive && !showLockedNow && !q && aw === 'ALL' && st === 'ALL' && rv === 'ALL' ? 'ไม่มีรายการผู้สมัครใหม่หรือผู้ขอเอกสารเพิ่มเติมค้างตรวจในขณะนี้ (รายชื่อที่ผ่านคุณสมบัติแล้วถูกล็อกและซ่อนจากหน้านี้)' : 'ไม่พบใบสมัครตามเงื่อนไข'}</div>`;
         return;
       }
 
@@ -1404,6 +1486,7 @@ window.PortalViews = (() => {
                 const awardFullName = a.awardName || D.getAwardByCode(a.awardCode).name;
                 const annex = D.getAwardByCode(a.awardCode).annex;
                 const suppInfo = getLatestSupplementInfo(a);
+                const rowLocked = lockActive && isQualifiedLockedApp(a);
                 const otherLock = (a.activeReviewLock && a.activeReviewLock.username && a.activeReviewLock.username !== portalState.data.user.username)
                   ? a.activeReviewLock
                   : null;
@@ -1439,6 +1522,7 @@ window.PortalViews = (() => {
                     </td>
                     <td class="stf-col-status">
                       <span class="badge ${meta.cls}">${esc(meta.label)}</span>
+                      ${rowLocked ? `<div style="margin-top:4px;"><span class="badge badge-purple">${U.icon('lock', 11)} ล็อกแล้ว (เจ้าหน้าที่ไม่เห็น)</span></div>` : ''}
                       ${otherLock ? `<div style="margin-top:4px;"><span class="badge badge-purple">กำลังตรวจโดย: ${esc(otherLock.fullName)}</span></div>` : ''}
                       ${suppInfo ? `<div style="margin-top:4px;"><span class="badge badge-indigo">ส่งเอกสารเพิ่มเติมแล้ว • รอตรวจซ้ำ</span></div>` : ''}
                       ${a.staffReviewer ? `<div style="font-size:0.76rem; color:var(--purple-900); margin-top:4px; font-weight:600;">ผู้ตรวจ: ${esc(a.staffReviewer)}</div>` : ''}
@@ -1469,20 +1553,20 @@ window.PortalViews = (() => {
       });
       wrap.querySelectorAll('[data-staff-open]').forEach(btn => {
         btn.addEventListener('click', () => {
-          const app = applications.find(x => x.appCode === btn.getAttribute('data-staff-open'));
+          const app = visibleApps.find(x => x.appCode === btn.getAttribute('data-staff-open'));
           if (app) openStaffReviewModal(app, root);
         });
       });
       wrap.querySelectorAll('[data-staff-edit]').forEach(btn => {
         btn.addEventListener('click', () => {
-          const app = applications.find(x => x.appCode === btn.getAttribute('data-staff-edit'));
+          const app = visibleApps.find(x => x.appCode === btn.getAttribute('data-staff-edit'));
           if (app) openEditApplicantModal(app, root);
         });
       });
       wrap.querySelectorAll('[data-staff-card]').forEach(btn => {
         btn.addEventListener('click', () => {
-          const app = applications.find(x => x.appCode === btn.getAttribute('data-staff-card'));
-          if (app) openScoreDetailCardModal(app, root, false);
+          const app = visibleApps.find(x => x.appCode === btn.getAttribute('data-staff-card'));
+          if (app) openScoreDetailCardModal(app, root, isAdmin);
         });
       });
     };
@@ -1496,6 +1580,10 @@ window.PortalViews = (() => {
   }
 
   function openEditApplicantModal(app, root) {
+    if (portalState.data?.user?.role !== 'admin' && isStaffQualifiedLocked(portalState.data?.settings) && isQualifiedLockedApp(app)) {
+      window.App.toast(`ใบสมัคร ${app.appCode} ผ่านการตรวจสอบคุณสมบัติเบื้องต้นและถูกล็อกแล้ว เจ้าหน้าที่ไม่สามารถแก้ไขข้อมูลได้`, 'warn');
+      return;
+    }
     const award = D.getAwardByCode(app.awardCode);
     const agencyOptions = D.AGENCIES.slice();
     if (app.agency && !agencyOptions.includes(app.agency)) agencyOptions.unshift(app.agency);
@@ -1832,8 +1920,12 @@ window.PortalViews = (() => {
     });
   }
 
-  function renderStaffStatsPanel(subBody, tabHost, root, stats) {
+  function renderStaffStatsPanel(subBody, tabHost, root, stats, opts = {}) {
     const pctReviewed = stats.activeApps.length ? Math.round((stats.reviewedCount / stats.activeApps.length) * 100) : 0;
+    const hideLockedNames = !!(opts.lockActive && !opts.isAdmin);
+    const unreviewedForAction = hideLockedNames
+      ? stats.unreviewedApps.filter(a => !isQualifiedLockedApp(a))
+      : stats.unreviewedApps;
 
     subBody.innerHTML = `
       <div class="summary-strip" style="margin-bottom:18px; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr));">
@@ -1850,7 +1942,7 @@ window.PortalViews = (() => {
         <div class="summary-cell">
           <span class="s-label">รอตรวจคงเหลือ</span>
           <span class="s-val tabular" style="color:var(--warn-ink);">${stats.pendingCount.toLocaleString()}</span>
-          <span class="s-sub">ยังไม่มีผู้ตรวจ ${stats.unreviewedApps.length.toLocaleString()} ราย</span>
+          <span class="s-sub">ยังไม่มีผู้ตรวจ ${unreviewedForAction.length.toLocaleString()} ราย</span>
         </div>
         <div class="summary-cell">
           <span class="s-label">ขอเอกสารเพิ่มเติม</span>
@@ -1859,13 +1951,22 @@ window.PortalViews = (() => {
         </div>
       </div>
 
+      ${hideLockedNames ? `
+        <div class="notice info" style="margin-bottom:14px; background:var(--purple-50); border:1px solid var(--purple-200); color:var(--purple-950); font-size:0.85rem;">
+          ${U.icon('lock', 16)}
+          <div><strong>ระบบล็อกรายชื่อผู้ผ่านตรวจสอบคุณสมบัติเบื้องต้นแล้ว (${stats.passedCount.toLocaleString()} ราย)</strong> — หน้านี้แสดงยอดสถิติรวมของเจ้าหน้าที่แต่ละท่าน แต่ซ่อนรายชื่อผู้ผ่านคุณสมบัติแล้วไม่ให้เปิดดูหรือส่งออก CSV (เปิดดูได้เฉพาะรายการขอเอกสารเพิ่มเติม/ค้างตรวจ)</div>
+        </div>
+      ` : ''}
+
       <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
         <div style="font-size:0.9rem; color:var(--ink-secondary);">
-          สรุปจำนวนใบสมัครที่เจ้าหน้าที่แต่ละท่านตรวจสอบ พร้อมปุ่ม <strong>ดูรายชื่อผู้สมัครที่ตรวจ</strong> และส่งออก CSV แยกรายคนได้ทันที
+          ${hideLockedNames
+            ? 'สรุปยอดการตรวจรายเจ้าหน้าที่ (เปิดดูรายชื่อได้เฉพาะผู้ที่อยู่ระหว่างขอเอกสารเพิ่มเติม/ยังไม่ล็อก)'
+            : 'สรุปจำนวนใบสมัครที่เจ้าหน้าที่แต่ละท่านตรวจสอบ พร้อมปุ่ม <strong>ดูรายชื่อผู้สมัครที่ตรวจ</strong> และส่งออก CSV แยกรายคนได้ทันที'}
         </div>
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <button type="button" class="btn btn-gold btn-sm" id="btnExportStaffSummaryCsv">${U.icon('download', 15)} Export CSV สรุปสถิติรายเจ้าหน้าที่</button>
-          <button type="button" class="btn btn-secondary btn-sm" id="btnExportStaffDetailAllCsv">${U.icon('download', 15)} Export CSV รายชื่อผู้สมัครแยกรายเจ้าหน้าที่</button>
+          <button type="button" class="btn btn-secondary btn-sm" id="btnExportStaffDetailAllCsv">${U.icon('download', 15)} ${hideLockedNames ? 'Export CSV รายชื่อค้างตรวจแยกรายเจ้าหน้าที่' : 'Export CSV รายชื่อผู้สมัครแยกรายเจ้าหน้าที่'}</button>
         </div>
       </div>
 
@@ -1886,6 +1987,7 @@ window.PortalViews = (() => {
           <tbody>
             ${stats.rows.length ? stats.rows.map((r, idx) => {
               const share = stats.reviewedCount ? Math.round((r.total / stats.reviewedCount) * 100) : 0;
+              const unlockedApps = hideLockedNames ? r.apps.filter(a => !isQualifiedLockedApp(a)) : r.apps;
               return `
                 <tr>
                   <td class="tabular"><strong>${idx + 1}</strong></td>
@@ -1903,10 +2005,14 @@ window.PortalViews = (() => {
                   <td class="tabular"><span class="badge badge-red">${r.failed.toLocaleString()} คน</span></td>
                   <td class="tabular" style="font-size:0.82rem; color:var(--ink-secondary);">${r.lastReviewedAt ? U.formatThaiDateTime(r.lastReviewedAt) : '-'}</td>
                   <td>
-                    <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                      <button type="button" class="btn btn-primary btn-sm" data-view-staff-idx="${idx}">${U.icon('eye', 14)} ดูรายชื่อ (${r.total} คน)</button>
-                      <button type="button" class="btn btn-secondary btn-sm" data-csv-staff-idx="${idx}">${U.icon('download', 14)} CSV</button>
-                    </div>
+                    ${unlockedApps.length > 0 ? `
+                      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                        <button type="button" class="btn btn-primary btn-sm" data-view-staff-idx="${idx}">${U.icon('eye', 14)} ${hideLockedNames ? `ดูค้างตรวจ (${unlockedApps.length})` : `ดูรายชื่อ (${r.total} คน)`}</button>
+                        <button type="button" class="btn btn-secondary btn-sm" data-csv-staff-idx="${idx}">${U.icon('download', 14)} CSV</button>
+                      </div>
+                    ` : `
+                      <span class="badge badge-purple">${U.icon('lock', 12)} ผ่านคุณสมบัติ/ล็อกครบแล้ว</span>
+                    `}
                   </td>
                 </tr>
               `;
@@ -1921,11 +2027,11 @@ window.PortalViews = (() => {
         </table>
       </div>
 
-      ${stats.unreviewedApps.length > 0 ? `
+      ${unreviewedForAction.length > 0 ? `
         <div class="notice warn" style="margin-bottom:0; justify-content:space-between; align-items:center; flex-wrap:wrap;">
           <div style="display:flex; gap:10px; align-items:center;">
             ${U.icon('alertCircle', 18)}
-            <div>ยังมีใบสมัครที่ยังไม่มีเจ้าหน้าที่ตรวจสอบอีก <strong>${stats.unreviewedApps.length.toLocaleString()} คน</strong></div>
+            <div>ยังมีใบสมัครที่ยังไม่มีเจ้าหน้าที่ตรวจสอบอีก <strong>${unreviewedForAction.length.toLocaleString()} คน</strong></div>
           </div>
           <button type="button" class="btn btn-primary btn-sm" id="btnJumpUnreviewed">ไปตรวจรายการที่ยังรออยู่</button>
         </div>
@@ -1940,7 +2046,7 @@ window.PortalViews = (() => {
     subBody.querySelectorAll('[data-view-staff-idx]').forEach(btn => {
       btn.addEventListener('click', () => {
         const row = stats.rows[Number(btn.getAttribute('data-view-staff-idx'))];
-        if (row) openStaffReviewerDetailModal(row, root);
+        if (row) openStaffReviewerDetailModal(row, root, { hideLockedNames });
       });
     });
 
@@ -1948,7 +2054,7 @@ window.PortalViews = (() => {
       btn.addEventListener('click', () => {
         const row = stats.rows[Number(btn.getAttribute('data-csv-staff-idx'))];
         if (!row) return;
-        exportSingleStaffCsv(row);
+        exportSingleStaffCsv(row, hideLockedNames);
       });
     });
 
@@ -1962,40 +2068,53 @@ window.PortalViews = (() => {
       const headers = ['เจ้าหน้าที่ผู้ตรวจสอบ', 'ลำดับที่', 'รหัสใบสมัคร', 'ชื่อ-สกุล ผู้สมัคร', 'ประเภทรางวัล', 'ตำแหน่ง', 'สถานศึกษา/หน่วยงาน', 'สังกัด', 'ผลการตรวจสอบ', 'หมายเหตุ', 'เวลาตรวจ'];
       const rows = [];
       stats.rows.forEach(r => {
-        r.apps.forEach((a, idx) => {
+        const listForCsv = hideLockedNames ? r.apps.filter(a => !isQualifiedLockedApp(a)) : r.apps;
+        listForCsv.forEach((a, idx) => {
           rows.push([r.reviewer, idx + 1, a.appCode, a.fullName, a.awardName, a.position, a.schoolOrOrg, a.agency, a.status, a.staffNote || '', a.staffReviewedAt || '']);
         });
       });
-      U.exportToCsv('รายชื่อผู้สมัครที่ตรวจแยกรายเจ้าหน้าที่_2569.csv', headers, rows);
+      U.exportToCsv(hideLockedNames ? 'รายชื่อค้างตรวจแยกรายเจ้าหน้าที่_2569.csv' : 'รายชื่อผู้สมัครที่ตรวจแยกรายเจ้าหน้าที่_2569.csv', headers, rows);
     });
 
     subBody.querySelector('#btnJumpUnreviewed')?.addEventListener('click', () => {
       portalState.staffSubMode = 'list';
-      portalState.staffFilters = { search: '', award: 'ALL', status: 'ALL', reviewer: '__UNREVIEWED__' };
+      portalState.staffFilters = { search: '', award: 'ALL', status: 'ALL', reviewer: '__UNREVIEWED__', sort: 'newest' };
       portalState.pages.staff = 1;
       renderStaffReviewTab(tabHost, root);
     });
   }
 
-  function exportSingleStaffCsv(row) {
+  function exportSingleStaffCsv(row, hideLockedNames = false) {
     const safeName = row.reviewer.replace(/[^a-zA-Z0-9\u0E00-\u0E4F_-]+/g, '_').slice(0, 40);
+    const sourceApps = hideLockedNames ? row.apps.filter(a => !isQualifiedLockedApp(a)) : row.apps;
     const headers = ['ลำดับ', 'เจ้าหน้าที่ผู้ตรวจสอบ', 'รหัสใบสมัคร', 'ชื่อ-สกุล ผู้สมัคร', 'ประเภทรางวัล', 'ตำแหน่ง', 'สถานศึกษา/หน่วยงาน', 'สังกัด', 'ผลการตรวจสอบ', 'หมายเหตุ', 'เวลาตรวจ'];
-    const rows = row.apps.map((a, i) => [
+    const rows = sourceApps.map((a, i) => [
       i + 1, row.reviewer, a.appCode, a.fullName, a.awardName, a.position, a.schoolOrOrg, a.agency, a.status, a.staffNote || '', a.staffReviewedAt || ''
     ]);
     U.exportToCsv(`รายชื่อที่ตรวจ_${safeName}_2569.csv`, headers, rows);
   }
 
-  function openStaffReviewerDetailModal(row, root) {
+  function openStaffReviewerDetailModal(row, root, opts = {}) {
+    const hideLockedNames = opts.hideLockedNames !== undefined
+      ? !!opts.hideLockedNames
+      : (portalState.data?.user?.role !== 'admin' && isStaffQualifiedLocked(portalState.data?.settings));
+    const visibleRowApps = hideLockedNames ? row.apps.filter(a => !isQualifiedLockedApp(a)) : row.apps;
+
     const html = `
       <div class="modal-header">
-        <h3>รายชื่อผู้สมัครที่ตรวจโดย: ${esc(row.reviewer)} (${row.total} คน)</h3>
+        <h3>${hideLockedNames ? `รายการค้างตรวจโดย: ${esc(row.reviewer)} (${visibleRowApps.length} คน)` : `รายชื่อผู้สมัครที่ตรวจโดย: ${esc(row.reviewer)} (${row.total} คน)`}</h3>
         <button type="button" class="modal-close" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
       </div>
       <div class="modal-body">
+        ${hideLockedNames ? `
+          <div class="notice info" style="margin-bottom:12px; background:var(--purple-50); border:1px solid var(--purple-200); color:var(--purple-950); font-size:0.84rem;">
+            ${U.icon('lock', 16)}
+            <div>รายชื่อที่ผ่านตรวจสอบคุณสมบัติเบื้องต้นแล้วจำนวน <strong>${row.passed.toLocaleString()} ราย</strong> ถูกล็อกและซ่อนจากหน้านี้ตามสิทธิ์เจ้าหน้าที่</div>
+          </div>
+        ` : ''}
         <div class="summary-strip" style="margin-bottom:14px; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr));">
           <div class="summary-cell"><span class="s-label">ตรวจแล้วทั้งหมด</span><span class="s-val tabular">${row.total.toLocaleString()}</span><span class="s-sub">คน</span></div>
-          <div class="summary-cell"><span class="s-label">ผ่านคุณสมบัติ</span><span class="s-val tabular" style="color:var(--ok-ink);">${row.passed.toLocaleString()}</span><span class="s-sub">คน</span></div>
+          <div class="summary-cell"><span class="s-label">ผ่านคุณสมบัติ (ล็อกแล้ว)</span><span class="s-val tabular" style="color:var(--ok-ink);">${row.passed.toLocaleString()}</span><span class="s-sub">คน</span></div>
           <div class="summary-cell"><span class="s-label">ขอเอกสารเพิ่มเติม</span><span class="s-val tabular" style="color:var(--warn-ink);">${row.needMore.toLocaleString()}</span><span class="s-sub">คน</span></div>
           <div class="summary-cell"><span class="s-label">ไม่ผ่านคุณสมบัติ</span><span class="s-val tabular" style="color:var(--err-ink);">${row.failed.toLocaleString()}</span><span class="s-sub">คน</span></div>
         </div>
@@ -2003,8 +2122,8 @@ window.PortalViews = (() => {
         <div class="filter-bar" style="margin-bottom:12px;">
           <input type="search" id="stRevModalSearch" placeholder="ค้นหารหัสใบสมัคร, ชื่อ-สกุล, สถานศึกษา...">
           <select id="stRevModalStatus">
-            <option value="ALL">ทุกผลการตรวจ</option>
-            <option value="PASSED">ผ่านคุณสมบัติแล้ว (${row.passed})</option>
+            <option value="ALL">${hideLockedNames ? `ทุกรายการค้างตรวจ (${visibleRowApps.length})` : 'ทุกผลการตรวจ'}</option>
+            ${!hideLockedNames ? `<option value="PASSED">ผ่านคุณสมบัติแล้ว (${row.passed})</option>` : ''}
             <option value="ขอเอกสารเพิ่มเติม">ขอเอกสารเพิ่มเติม (${row.needMore})</option>
             <option value="ไม่ผ่านคุณสมบัติ">ไม่ผ่านคุณสมบัติ (${row.failed})</option>
           </select>
@@ -2013,7 +2132,7 @@ window.PortalViews = (() => {
         <div id="stRevModalTable"></div>
       </div>
       <div class="modal-footer">
-        <button type="button" class="btn btn-gold" id="btnExportThisStaffCsv">${U.icon('download', 15)} Export CSV รายชื่อนี้ (${row.total} คน)</button>
+        <button type="button" class="btn btn-gold" id="btnExportThisStaffCsv">${U.icon('download', 15)} Export CSV รายชื่อนี้ (${visibleRowApps.length} คน)</button>
         <button type="button" class="btn btn-secondary" onclick="window.App.closeModal()">ปิด</button>
       </div>
     `;
@@ -2023,7 +2142,7 @@ window.PortalViews = (() => {
     const paintModal = () => {
       const q = (document.querySelector('#stRevModalSearch')?.value || '').trim().toLowerCase();
       const st = document.querySelector('#stRevModalStatus')?.value || 'ALL';
-      const filtered = row.apps.filter(a => {
+      const filtered = visibleRowApps.filter(a => {
         if (st === 'PASSED' && !['ผ่านคุณสมบัติ-รอคัดเลือก', 'ผ่านการคัดเลือก', 'ไม่ผ่านการคัดเลือก'].includes(a.status)) return false;
         if (st !== 'ALL' && st !== 'PASSED' && a.status !== st) return false;
         if (q && !`${a.appCode} ${a.fullName} ${a.schoolOrOrg} ${a.agency} ${a.awardName}`.toLowerCase().includes(q)) return false;
@@ -2081,13 +2200,13 @@ window.PortalViews = (() => {
 
       box.querySelectorAll('[data-modal-review]').forEach(b => {
         b.addEventListener('click', () => {
-          const target = portalState.data.applications.find(x => x.appCode === b.getAttribute('data-modal-review'));
+          const target = visibleRowApps.find(x => x.appCode === b.getAttribute('data-modal-review'));
           if (target) openStaffReviewModal(target, root);
         });
       });
       box.querySelectorAll('[data-modal-card]').forEach(b => {
         b.addEventListener('click', () => {
-          const target = portalState.data.applications.find(x => x.appCode === b.getAttribute('data-modal-card'));
+          const target = visibleRowApps.find(x => x.appCode === b.getAttribute('data-modal-card'));
           if (target) openScoreDetailCardModal(target, root, portalState.data.user.role === 'admin');
         });
       });
@@ -2096,10 +2215,14 @@ window.PortalViews = (() => {
     paintModal();
     document.querySelector('#stRevModalSearch')?.addEventListener('input', paintModal);
     document.querySelector('#stRevModalStatus')?.addEventListener('change', paintModal);
-    document.querySelector('#btnExportThisStaffCsv')?.addEventListener('click', () => exportSingleStaffCsv(row));
+    document.querySelector('#btnExportThisStaffCsv')?.addEventListener('click', () => exportSingleStaffCsv(row, hideLockedNames));
   }
 
   function openStaffReviewModal(app, root) {
+    if (portalState.data?.user?.role !== 'admin' && isStaffQualifiedLocked(portalState.data?.settings) && isQualifiedLockedApp(app)) {
+      window.App.toast(`ใบสมัคร ${app.appCode} ผ่านการตรวจสอบคุณสมบัติเบื้องต้นและถูกล็อกแล้ว เจ้าหน้าที่ไม่สามารถเข้าตรวจสอบหรือแก้ไขได้`, 'warn');
+      return;
+    }
     const award = D.getAwardByCode(app.awardCode);
     const checklistDef = D.getStaffChecklistByAwardCode(app.awardCode);
     const quota = portalState.data.emailQuotaRemaining;
@@ -2546,7 +2669,10 @@ window.PortalViews = (() => {
         window.App.toast(em.sent ? `บันทึกผลและส่งอีเมลแจ้ง ${app.fullName} เรียบร้อยแล้ว` : `บันทึกผลตรวจ ${app.appCode} แล้ว`, 'ok');
       } else {
         window.App.closeModal();
-        window.App.toast(`บันทึกผลตรวจ ${app.appCode} เรียบร้อยแล้ว`, 'ok');
+        const lockNote = (dec === 'ผ่านคุณสมบัติ-รอคัดเลือก' && isStaffQualifiedLocked(portalState.data?.settings))
+          ? `บันทึกผลตรวจ ${app.appCode} ผ่านคุณสมบัติและล็อกรายชื่อส่งต่อคณะกรรมการคัดเลือกเรียบร้อยแล้ว`
+          : `บันทึกผลตรวจ ${app.appCode} เรียบร้อยแล้ว`;
+        window.App.toast(lockNote, 'ok');
         renderPortalWorkspace(root, getTabsForRole(currentUser.role));
       }
     };
@@ -4679,17 +4805,22 @@ window.PortalViews = (() => {
           </div>
 
           <div class="setting-row">
-            <div><strong>2. ล็อกรอบการให้คะแนนของคณะกรรมการ (ห้ามเพิ่ม/แก้ไขคะแนนย้อนหลัง)</strong><div style="font-size:0.84rem; color:var(--ink-muted);">เปิดสวิตช์นี้เมื่อสิ้นสุดรอบคัดเลือกหรือก่อนประกาศผล เพื่อความโปร่งใสและป้องกันการแก้ไขคะแนนย้อนหลัง</div></div>
+            <div><strong>2. ล็อกรายชื่อผู้ผ่านตรวจสอบคุณสมบัติเบื้องต้นแล้ว (ซ่อนและห้ามเจ้าหน้าที่ตรวจเอกสารเห็น/แก้ไข)</strong><div style="font-size:0.84rem; color:var(--ink-muted);">เมื่อเปิดใช้งาน (ค่าเริ่มต้น: เปิด) เจ้าหน้าที่ตรวจสอบเอกสารจะไม่สามารถมองเห็นหรือแก้ไขรายชื่อที่ผ่านตรวจสอบคุณสมบัติเบื้องต้นแล้วได้ ตารางตรวจเอกสารจะแสดงเฉพาะผู้สมัครยื่นรายใหม่และผู้ส่งเอกสารเพิ่มเติมเท่านั้น (คณะกรรมการยังคงประเมินคะแนนและแอดมินยังคงดูข้อมูลได้ตามปกติ)</div></div>
+            <label class="switch"><input type="checkbox" id="setStaffQualifiedLocked" ${isStaffQualifiedLocked(s) ? 'checked' : ''}><span class="slider"></span></label>
+          </div>
+
+          <div class="setting-row">
+            <div><strong>3. ล็อกรอบการให้คะแนนของคณะกรรมการ (ห้ามเพิ่ม/แก้ไขคะแนนย้อนหลัง)</strong><div style="font-size:0.84rem; color:var(--ink-muted);">เปิดสวิตช์นี้เมื่อสิ้นสุดรอบคัดเลือกหรือก่อนประกาศผล เพื่อความโปร่งใสและป้องกันการแก้ไขคะแนนย้อนหลัง</div></div>
             <label class="switch"><input type="checkbox" id="setEvalLocked" ${s.evaluationLocked === 'TRUE' ? 'checked' : ''}><span class="slider"></span></label>
           </div>
 
           <div class="setting-row">
-            <div><strong>3. เปิดเผยแพร่หน้า "ประกาศผลผู้ได้รับรางวัล" และ "การ์ดผลคะแนนรายหัวข้อ"</strong><div style="font-size:0.84rem; color:var(--ink-muted);">ระบบล็อกหน้าประกาศผลและการ์ดผลคะแนนอัตโนมัติจนถึง <strong>วันอังคารที่ 29 ธันวาคม 2569</strong></div></div>
+            <div><strong>4. เปิดเผยแพร่หน้า "ประกาศผลผู้ได้รับรางวัล" และ "การ์ดผลคะแนนรายหัวข้อ"</strong><div style="font-size:0.84rem; color:var(--ink-muted);">ระบบล็อกหน้าประกาศผลและการ์ดผลคะแนนอัตโนมัติจนถึง <strong>${esc(s.announcementDateText || 'วันอังคารที่ 29 ธันวาคม 2569')}</strong></div></div>
             <label class="switch"><input type="checkbox" id="setAnnPub" ${s.announcementPublished === 'TRUE' ? 'checked' : ''}><span class="slider"></span></label>
           </div>
 
           <div class="setting-row">
-            <div><strong>4. เปิดระบบ "ตอบรับการเข้ารับรางวัล &amp; ชำระเงิน/แนบสลิป" พร้อมประกาศผล (29 ธ.ค. 2569)</strong><div style="font-size:0.84rem; color:var(--ink-muted);">เปิดใช้งานอัตโนมัติพร้อมหน้าประกาศผลในวันที่ 29 ธ.ค. 2569 (แอดมินสามารถสั่งปิดชั่วคราวได้ที่สวิตช์นี้)</div></div>
+            <div><strong>5. เปิดระบบ "ตอบรับการเข้ารับรางวัล &amp; ชำระเงิน/แนบสลิป" พร้อมประกาศผล</strong><div style="font-size:0.84rem; color:var(--ink-muted);">เปิดใช้งานอัตโนมัติพร้อมหน้าประกาศผล (แอดมินสามารถสั่งปิดชั่วคราวได้ที่สวิตช์นี้)</div></div>
             <label class="switch"><input type="checkbox" id="setConfOpen" ${s.confirmationOpen !== 'FALSE' ? 'checked' : ''}><span class="slider"></span></label>
           </div>
 
@@ -4727,31 +4858,34 @@ window.PortalViews = (() => {
               <input type="number" id="setShipFee" min="0" value="${esc(getEffectiveFee(s.shippingFeeAmount, 100))}">
             </div>
             <div class="field full" style="background:var(--gold-50); border:1px solid var(--gold-400); border-radius:var(--radius-md); padding:16px 18px;">
-              <strong style="color:var(--purple-950); display:block; margin-bottom:10px;">กำหนดวัน–เวลาเปิด/ปิดระบบ (รองรับมติขยายเวลาทันทีโดยไม่ต้องแก้โค้ด — แบนเนอร์และปุ่มหน้าเว็บเปลี่ยนอัตโนมัติ)</strong>
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
+                <strong style="color:var(--purple-950);">กำหนดวัน–เวลาเปิด/ปิดระบบ (รองรับมติขยายเวลาทันทีโดยไม่ต้องแก้โค้ด — แบนเนอร์และปุ่มหน้าเว็บเปลี่ยนอัตโนมัติ)</strong>
+                <button type="button" class="btn btn-gold btn-sm" id="btnPresetOfficialExtension">${U.icon('calendar', 14)} กรอกค่าตามประกาศขยายเวลา (30 ธ.ค. 69 เวลา 12.00 น. / ประกาศผล 4 ม.ค. 70)</button>
+              </div>
               <div class="form-grid">
                 <div class="field">
                   <label for="setAppCloseIso">วัน–เวลาปิดรับสมัครรายใหม่ (ใช้คู่กับสวิตช์ข้อ 1)</label>
                   <input type="datetime-local" id="setAppCloseIso" value="${esc(U.normalizeApplicationCloseIso(s.applicationCloseIso).slice(0, 16))}">
-                  <div style="font-size:0.79rem; color:var(--ink-muted); margin-top:3px;">ค่าเดิมตามประกาศ: 25 ธ.ค. 2569 เวลา 23.59 น.</div>
+                  <div style="font-size:0.79rem; color:var(--ink-muted); margin-top:3px;">ประกาศขยายเวลา: 30 ธ.ค. 2569 เวลา 12.00 น. (เดิม 25 ธ.ค. 2569 เวลา 23.59 น.)</div>
                 </div>
                 <div class="field">
                   <label for="setSupplementDeadline">วัน–เวลาปิดรับ “เอกสารเพิ่มเติม” (ผู้ที่มีรหัสใบสมัครแล้ว)</label>
                   <input type="datetime-local" id="setSupplementDeadline" value="${esc(U.normalizeSupplementIso(s.supplementDeadlineIso).slice(0, 16))}">
-                  <div style="font-size:0.79rem; color:var(--ink-muted); margin-top:3px;">ขยับได้ทันทีเพื่อให้ผู้สมัครสถานะ “ขอเอกสารเพิ่มเติม” แนบไฟล์ผ่านหน้าเว็บ</div>
+                  <div style="font-size:0.79rem; color:var(--ink-muted); margin-top:3px;">ประกาศขยายเวลา: 30 ธ.ค. 2569 เวลา 12.00 น.</div>
                 </div>
                 <div class="field">
                   <label for="setServiceCutoffDate">วันตัดยอดนับอายุราชการ / อายุงาน</label>
                   <input type="date" id="setServiceCutoffDate" value="${esc(String(s.applicationDeadline || '2026-12-25').slice(0, 10))}">
-                  <div style="font-size:0.79rem; color:var(--ink-muted); margin-top:3px;">ปกติยึด 25 ธ.ค. 2569 (ปรับได้หากที่ประชุมมีมติขยับตามวันปิดรับใหม่)</div>
+                  <div style="font-size:0.79rem; color:var(--ink-muted); margin-top:3px;">คงยึด 25 ธ.ค. 2569 ตามประกาศเดิมทุกประการ</div>
                 </div>
                 <div class="field">
                   <label for="setAnnUnlockIso">วัน–เวลาปลดล็อกหน้าประกาศผลรางวัล</label>
                   <input type="datetime-local" id="setAnnUnlockIso" value="${esc(U.normalizeAnnouncementUnlockIso(s.announcementUnlockIso).slice(0, 16))}">
-                  <div style="font-size:0.79rem; color:var(--ink-muted); margin-top:3px;">ค่าเดิม: 29 ธ.ค. 2569 เวลา 00.00 น.</div>
+                  <div style="font-size:0.79rem; color:var(--ink-muted); margin-top:3px;">ประกาศขยายเวลา: 4 ม.ค. 2570 เวลา 00.00 น.</div>
                 </div>
                 <div class="field full">
                   <label for="setAnnDateText">ข้อความกำหนดวันประกาศผล (แสดงบนหน้าแรก / ป็อปอัพ / หน้าประกาศผล)</label>
-                  <input type="text" id="setAnnDateText" value="${esc(s.announcementDateText || 'วันอังคารที่ 29 ธันวาคม 2569')}" placeholder="เช่น วันอังคารที่ 29 ธันวาคม 2569">
+                  <input type="text" id="setAnnDateText" value="${esc(s.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570')}" placeholder="เช่น ภายในวันจันทร์ที่ 4 มกราคม 2570">
                 </div>
               </div>
             </div>
@@ -4920,6 +5054,24 @@ window.PortalViews = (() => {
       window.App.toast(r.ok ? `เชื่อมต่อสำเร็จ! โหมด: ${r.mode || 'Google Apps Script จริง'} • Drive เชื่อมต่อแล้ว` : (r.error || 'เชื่อมต่อไม่สำเร็จ'), r.ok ? 'ok' : 'err');
     });
 
+    host.querySelector('#btnPresetOfficialExtension')?.addEventListener('click', () => {
+      const swOpen = host.querySelector('#setAppOpen');
+      const swLock = host.querySelector('#setStaffQualifiedLocked');
+      const elApp = host.querySelector('#setAppCloseIso');
+      const elSupp = host.querySelector('#setSupplementDeadline');
+      const elCut = host.querySelector('#setServiceCutoffDate');
+      const elAnn = host.querySelector('#setAnnUnlockIso');
+      const elAnnTxt = host.querySelector('#setAnnDateText');
+      if (swOpen) swOpen.checked = true;
+      if (swLock) swLock.checked = true;
+      if (elApp) elApp.value = '2026-12-30T12:00';
+      if (elSupp) elSupp.value = '2026-12-30T12:00';
+      if (elCut) elCut.value = '2026-12-25';
+      if (elAnn) elAnn.value = '2027-01-04T00:00';
+      if (elAnnTxt) elAnnTxt.value = 'ภายในวันจันทร์ที่ 4 มกราคม 2570';
+      window.App.toast('กรอกกำหนดการตามประกาศขยายเวลา (30 ธ.ค. 69 เวลา 12.00 น. / ประกาศผล 4 ม.ค. 70) แล้ว — กดปุ่ม “บันทึกการตั้งค่าระบบทั้งหมด” ด้านล่างเพื่อเปิดใช้งานทันที', 'ok');
+    });
+
     host.querySelector('#btnTestTelegram')?.addEventListener('click', async () => {
       const r = await window.ApiClient.call('adminTestTelegram', {
         telegramBotToken: host.querySelector('#setTgToken').value.trim(),
@@ -5025,6 +5177,7 @@ window.PortalViews = (() => {
       const r = await window.ApiClient.call('adminUpdateSettings', {
         settings: {
           applicationOpen: host.querySelector('#setAppOpen').checked ? 'TRUE' : 'FALSE',
+          staffQualifiedLocked: host.querySelector('#setStaffQualifiedLocked')?.checked ? 'TRUE' : 'FALSE',
           evaluationLocked: host.querySelector('#setEvalLocked').checked ? 'TRUE' : 'FALSE',
           announcementPublished: host.querySelector('#setAnnPub').checked ? 'TRUE' : 'FALSE',
           confirmationOpen: host.querySelector('#setConfOpen').checked ? 'TRUE' : 'FALSE',
@@ -5051,11 +5204,11 @@ window.PortalViews = (() => {
           brevoApiKey: host.querySelector('#setBrevoApiKey').value.trim(),
           brevoSenderEmail: host.querySelector('#setBrevoSenderEmail').value.trim(),
           brevoSenderName: host.querySelector('#setBrevoSenderName').value.trim(),
-          applicationCloseIso: (host.querySelector('#setAppCloseIso')?.value || '2026-12-25T23:59') + ':59+07:00',
+          applicationCloseIso: (host.querySelector('#setAppCloseIso')?.value || '2026-12-30T12:00') + ':00+07:00',
           applicationDeadline: host.querySelector('#setServiceCutoffDate')?.value || '2026-12-25',
-          announcementUnlockIso: (host.querySelector('#setAnnUnlockIso')?.value || '2026-12-29T00:00') + ':00+07:00',
-          announcementDateText: host.querySelector('#setAnnDateText')?.value.trim() || 'วันอังคารที่ 29 ธันวาคม 2569',
-          supplementDeadlineIso: (host.querySelector('#setSupplementDeadline')?.value || '2026-12-26T16:30') + ':00+07:00',
+          announcementUnlockIso: (host.querySelector('#setAnnUnlockIso')?.value || '2027-01-04T00:00') + ':00+07:00',
+          announcementDateText: host.querySelector('#setAnnDateText')?.value.trim() || 'ภายในวันจันทร์ที่ 4 มกราคม 2570',
+          supplementDeadlineIso: (host.querySelector('#setSupplementDeadline')?.value || '2026-12-30T12:00') + ':00+07:00',
           emailRelayUrl1: host.querySelector('#setEmailRelay1')?.value.trim() || '',
           emailRelayUrl2: host.querySelector('#setEmailRelay2')?.value.trim() || '',
           emailRelayUrl3: host.querySelector('#setEmailRelay3')?.value.trim() || '',
