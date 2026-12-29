@@ -38,7 +38,7 @@ window.App = (() => {
     }
   }
 
-  const BOOT_CACHE_KEY = 'ubn_award2569_boot_cache_v1';
+  const BOOT_CACHE_KEY = 'ubn_award2569_boot_cache_v2';
   const VISIT_SESSION_KEY = 'ubn_award2569_visit_recorded_v1';
   const ENTRY_POPUP_SESSION_KEY = 'ubn_award2569_entry_closed_shown_v1';
   const ENTRY_POPUP_HIDE_DATE_KEY = 'ubn_award2569_entry_closed_hide_date_v1';
@@ -463,6 +463,8 @@ window.App = (() => {
         params = { countVisit: '1' };
       }
     }
+    const prevSettings = state.bootstrap?.settings || {};
+    const prevSig = `${prevSettings.applicationOpen}|${prevSettings.applicationCloseIso}|${prevSettings.announcementDateText}|${prevSettings.announcementPublished}|${prevSettings.earlyConfirmEnabled}`;
     const res = await window.ApiClient.call('getPublicBootstrap', params, 'GET');
     if (res && res.ok) {
       state.bootstrap = res;
@@ -474,10 +476,14 @@ window.App = (() => {
       if (res.visits) {
         updateVisitDisplays(res.visits);
       }
-      // อัปเดตตัวเลขสถิติหน้าหลักแบบนุ่มนวลโดยไม่ทำให้หน้ากระตุกหรือล้างข้อมูลที่กำลังกรอก
+      // หากการตั้งค่ากำหนดวันปิดรับสมัคร/ประกาศผลเปลี่ยนไปจากแคชเดิม ให้วาดหน้าแรกใหม่ทันทีเพื่อให้ตัวนับเวลาตรง 100%
       if (updateLiveHome && state.route === 'home') {
         const root = document.getElementById('appRoot');
-        if (root && window.PublicViews.patchHomeStats) {
+        const nextSettings = res.settings || {};
+        const nextSig = `${nextSettings.applicationOpen}|${nextSettings.applicationCloseIso}|${nextSettings.announcementDateText}|${nextSettings.announcementPublished}|${nextSettings.earlyConfirmEnabled}`;
+        if (root && prevSig !== nextSig && window.PublicViews.renderHome) {
+          window.PublicViews.renderHome(root, state);
+        } else if (root && window.PublicViews.patchHomeStats) {
           window.PublicViews.patchHomeStats(root, state);
         }
       }

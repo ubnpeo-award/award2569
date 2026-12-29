@@ -72,7 +72,11 @@ window.ApiClient = (() => {
       'adminUpdateSettings', 'adminTestBrevoEmail', 'adminTestEmailRelays', 'adminSendEarlyConfirmBatch',
       'adminSendResultEmailBatch', 'adminTestLineOaBot', 'adminTestTelegram', 'adminRecalculateAllEvaluations'
     ];
-    const noRetryActions = ['adminTestBrevoEmail', 'adminTestEmailRelays', 'adminSendEarlyConfirmBatch', 'adminSendResultEmailBatch'];
+    const noRetryActions = [
+      'adminTestBrevoEmail', 'adminTestEmailRelays', 'adminSendEarlyConfirmBatch',
+      'adminSendResultEmailBatch', 'adminUpdateConfirmation', 'adminRemoveConfirmationSlip',
+      'adminDeleteConfirmation'
+    ];
     const maxRetries = noRetryActions.includes(action) ? 0 : (action === 'createApplication' ? 1 : retries);
     let lastErr = null;
     for (let attempt = 0; attempt <= maxRetries; attempt++) {
@@ -1075,6 +1079,16 @@ window.ApiClient = (() => {
         slips.push({ slipNo: 1, url: c.slipUrl, fileName: 'สลิปเดิมในระบบ', payerName: 'สลิปเดิมในระบบ', bankName: '-', transferDate: '', transferTime: '', amount: Number(c.totalAmount || 0), uploadedAt: c.confirmedAt || '', legacy: true });
       }
       if (slips.length >= 5) return { ok: false, error: 'แนบสลิปครบสูงสุด 5 ใบแล้ว' };
+      const b64 = String(data.base64Data || '');
+      const slipHash = b64 ? `demo_${b64.length}_${b64.slice(0, 24)}_${b64.slice(-24)}` : '';
+      const norm = v => String(v || '').trim().toLowerCase().replace(/\s+/g, '');
+      const dupSlip = slips.find((s) => {
+        if (slipHash && s.hash && s.hash === slipHash) return true;
+        return !s.legacy && norm(s.bankName) === norm(bankName) && norm(s.transferDate) === norm(transferDate) && norm(s.transferTime) === norm(transferTime) && Math.abs(Number(s.amount || 0) - slipAmount) < 0.01;
+      });
+      if (dupSlip) {
+        return { ok: false, duplicateSlip: true, error: `สลิปนี้ซ้ำกับสลิปใบที่ ${dupSlip.slipNo || 1} ที่บันทึกไว้ในระบบแล้ว ไม่ต้องส่งสลิปเดิมซ้ำ` };
+      }
       const newSlip = {
         slipNo: slips.length + 1,
         url: '#demo-slip-' + (slips.length + 1),
@@ -1083,6 +1097,7 @@ window.ApiClient = (() => {
         amount: Math.round(slipAmount * 100) / 100,
         note: String(data.slipNote || '').trim(),
         uploadedAt: nowStr(),
+        hash: slipHash,
         legacy: false
       };
       slips.push(newSlip);
@@ -1778,6 +1793,112 @@ window.ApiClient = (() => {
       if (app.status !== 'ผ่านการคัดเลือก') { app.published = 'FALSE'; app.publishedAt = ''; }
       saveDb(db);
       return { ok: true };
+    }
+
+    if (action === 'adminUpdateConfirmation') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      const oldCode = String(data.appCode || '').trim().toUpperCase();
+      const newCode = String(data.newAppCode || oldCode).trim().toUpperCase();
+      const idx = db.confirmations.findIndex(c => String(c.appCode || '').toUpperCase() === oldCode);
+      if (idx === -1) return { ok: false, error: `ไม่พบรายการจองรหัส ${oldCode}` };
+      const oldRec = db.confirmations[idx];
+      const isTransfer = newCode && newCode !== oldCode;
+      let targetApp = null;
+      if (isTransfer) {
+        targetApp = db.applications.find(a => String(a.appCode || '').toUpperCase() === newCode);
+        if (!targetApp) return { ok: false, error: `ไม่พบรหัสใบสมัครปลายทาง ${newCode}` };
+        if (targetApp.status === 'ยกเลิก') return { ok: false, error: `ใบสมัครปลายทาง ${newCode} ถูกยกเลิกแล้ว` };
+        if (db.confirmations.some(c => String(c.appCode || '').toUpperCase() === newCode)) {
+          return { ok: false, error: `รหัสใบสมัครปลายทาง ${newCode} มีรายการจองอยู่แล้ว` };
+        }
+      }
+      const awardCode = targetApp ? targetApp.awardCode : oldRec.awardCode;
+      const awardName = targetApp ? targetApp.awardName : oldRec.awardName;
+      let att = String(data.attendanceType !== undefined ? data.attendanceType : (oldRec.attendanceType || '')).trim();
+      if (isTransfer && (awardCode === 'PS' || awardCode === 'JR') && !att.includes('ด้วยตนเอง')) {
+        att = 'ประสงค์เข้ารับรางวัลด้วยตนเอง (งานวันครู ครั้งที่ 71)';
+      }
+      const isPostal = att.includes('ไปรษณีย์') && (awardCode === 'RT' || awardCode === 'KN');
+      const isNom = att.includes('ผู้ที่เสนอชื่อ');
+      const wantCert = data.wantCert !== undefined ? !!data.wantCert : String(oldRec.wantCertificate || '').includes('ประสงค์รับ');
+      const wantPlaque = data.wantPlaque !== undefined ? !!data.wantPlaque : String(oldRec.wantPlaque || '').includes('ประสงค์รับ');
+      const wantPlaqueBox = data.wantPlaqueBox !== undefined ? !!data.wantPlaqueBox : String(oldRec.wantPlaqueBox || '').includes('ประสงค์รับ');
+      if (!wantCert && !wantPlaque && !wantPlaqueBox) return { ok: false, error: 'กรุณาเลือกอย่างน้อย 1 รายการ' };
+      const cFee = wantCert ? (Number(db.settings.certFeeAmount) || 100) : 0;
+      const pFee = wantPlaque ? (Number(db.settings.plaqueFeeAmount) || 1000) : 0;
+      const pbFee = wantPlaqueBox ? (Number(db.settings.plaqueBoxFeeAmount) || 1200) : 0;
+      const sFee = isPostal ? (Number(db.settings.shippingFeeAmount) || 100) : 0;
+      const totalAmount = cFee + pFee + pbFee + sFee;
+      const now = nowStr();
+      let note = String(data.note !== undefined ? data.note : (oldRec.note || '')).trim();
+      if (isTransfer && !note.includes(`โอนย้ายจาก ${oldCode}`)) {
+        note = `${note ? note + ' ' : ''}[โอนย้ายจาก ${oldCode} → ${newCode} โดย ${user.username}]`;
+      }
+      const updated = Object.assign({}, oldRec, {
+        confirmId: isTransfer ? `CNF-${newCode}` : oldRec.confirmId,
+        appCode: isTransfer ? newCode : oldCode,
+        citizenId: targetApp ? window.Utils.normalizeIdentityId(targetApp.citizenId) : oldRec.citizenId,
+        awardCode, awardName,
+        confirmedFullName: String(data.confirmedFullName ?? oldRec.confirmedFullName).trim(),
+        confirmedPosition: String(data.confirmedPosition ?? oldRec.confirmedPosition).trim(),
+        confirmedOrg: String(data.confirmedOrg ?? oldRec.confirmedOrg).trim(),
+        phone: String(data.phone ?? oldRec.phone).trim(),
+        attendanceType: att,
+        proxyName: isNom ? String(data.proxyName ?? oldRec.proxyName ?? '').trim() : '',
+        proxyPhone: isNom ? String(data.proxyPhone ?? oldRec.proxyPhone ?? '').trim() : '',
+        shippingAddress: isPostal ? String(data.shippingAddress ?? oldRec.shippingAddress ?? '').trim() : '',
+        shippingPhone: isPostal ? String(data.shippingPhone ?? oldRec.shippingPhone ?? '').trim() : '',
+        wantCertificate: wantCert ? `ประสงค์รับเกียรติบัตร (${cFee} บาท)` : 'ไม่รับเกียรติบัตร',
+        wantPlaque: wantPlaque ? `ประสงค์รับโล่รางวัล (${pFee.toLocaleString()} บาท)` : 'ไม่รับโล่รางวัล',
+        wantPlaqueBox: wantPlaqueBox ? `ประสงค์รับโล่รางวัลพร้อมกล่อง (${pbFee.toLocaleString()} บาท)` : 'ไม่รับโล่รางวัลพร้อมกล่อง',
+        payerType: String(data.payerType ?? oldRec.payerType ?? 'ผู้ได้รับรางวัล').trim(),
+        certFee: cFee, plaqueFee: pFee, plaqueBoxFee: pbFee, shippingFee: sFee, totalAmount, plaqueAmount: totalAmount,
+        note, updatedAt: now
+      });
+      db.confirmations[idx] = updated;
+      addLog(db, user.username, user.role, isTransfer ? 'ADMIN_TRANSFER_CONFIRMATION' : 'ADMIN_EDIT_CONFIRMATION', updated.appCode, `${isTransfer ? `โอนย้ายจาก ${oldCode} -> ${newCode} | ` : ''}${updated.confirmedFullName} รวม ${totalAmount} บาท`);
+      saveDb(db);
+      return { ok: true, confirmation: updated, transferredFrom: isTransfer ? oldCode : '' };
+    }
+
+    if (action === 'adminRemoveConfirmationSlip') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      const code = String(data.appCode || '').trim().toUpperCase();
+      const slipIdx = Number(data.slipIndex);
+      const c = db.confirmations.find(x => String(x.appCode || '').toUpperCase() === code);
+      if (!c) return { ok: false, error: `ไม่พบรายการจองรหัส ${code}` };
+      let slips = [];
+      try { slips = c.slipsJson ? JSON.parse(c.slipsJson) : []; } catch (e) { slips = []; }
+      if (!slips.length && c.slipUrl) {
+        slips = [{ slipNo: 1, url: c.slipUrl, fileName: 'สลิปเดิมในระบบ', payerName: 'สลิปเดิมในระบบ', bankName: '-', transferDate: '', transferTime: '', amount: Number(c.totalAmount || 0), legacy: true }];
+      }
+      if (isNaN(slipIdx) || slipIdx < 0 || slipIdx >= slips.length) return { ok: false, error: 'ลำดับสลิปไม่ถูกต้อง' };
+      const removed = slips.splice(slipIdx, 1)[0];
+      slips = slips.map((s, i) => Object.assign({}, s, { slipNo: i + 1 }));
+      const slipTotalAmount = slips.reduce((s, x) => s + Number(x.amount || 0), 0);
+      const latest = slips.length ? slips[slips.length - 1] : null;
+      c.slipUrl = latest ? (latest.url || '') : '';
+      c.slipsJson = slips.length ? JSON.stringify(slips) : '';
+      c.slipTotalAmount = slipTotalAmount;
+      c.slipCount = slips.length;
+      c.payerAccountSummary = slips.map(s => `#${s.slipNo} ${s.payerName} (${s.bankName} = ${Number(s.amount || 0).toLocaleString()} บ.)`).join(' | ');
+      c.updatedAt = nowStr();
+      addLog(db, user.username, user.role, 'ADMIN_REMOVE_SLIP', code, `ลบสลิป #${removed.slipNo || (slipIdx + 1)} (${removed.amount} บ.) | ${data.reason || ''}`);
+      saveDb(db);
+      return { ok: true, appCode: code, removedSlip: removed, slips, slipTotalAmount, slipCount: slips.length };
+    }
+
+    if (action === 'adminDeleteConfirmation') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      const code = String(data.appCode || '').trim().toUpperCase();
+      const reason = String(data.reason || '').trim();
+      if (!reason) return { ok: false, error: 'กรุณาระบุเหตุผลในการลบรายการจอง' };
+      const idx = db.confirmations.findIndex(x => String(x.appCode || '').toUpperCase() === code);
+      if (idx === -1) return { ok: false, error: `ไม่พบรายการจองรหัส ${code}` };
+      const removed = db.confirmations.splice(idx, 1)[0];
+      addLog(db, user.username, user.role, 'ADMIN_DELETE_CONFIRMATION', code, `ลบรายการจองของ ${removed.confirmedFullName} (${reason})`);
+      saveDb(db);
+      return { ok: true, deletedAppCode: code };
     }
 
     if (action === 'adminGetEmailQueueStatus') {

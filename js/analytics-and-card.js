@@ -3164,7 +3164,8 @@
         priority,
         bucketLabel,
         actionAdvice,
-        app
+        app,
+        conf: c
       };
     });
 
@@ -3185,7 +3186,7 @@
     return { rows, failed, fallback, pending, passed, totalCount: rows.length, totalAmount };
   }
 
-  function renderAdminConfirmAuditTab(host, portalData, onOpenCard) {
+  function renderAdminConfirmAuditTab(host, portalData, onOpenCard, onEditConfirm) {
     if (portalData?.user?.role !== 'admin') {
       host.innerHTML = `<div class="notice err">${U.icon('lock', 18)}<div><strong>สงวนสิทธิ์เฉพาะผู้ดูแลระบบ (Admin) เท่านั้น</strong> — บัญชีอื่นไม่สามารถเข้าดูข้อมูลการตรวจสอบยอดตอบรับเทียบผลประเมินได้</div></div>`;
       return;
@@ -3305,7 +3306,7 @@
                     <th>รายการจองตอบรับ</th>
                     <th style="text-align:right;">ยอดชำระ (บาท)</th>
                     <th>การดำเนินการสำหรับแอดมิน</th>
-                    <th>การ์ด</th>
+                    <th style="text-align:center; white-space:nowrap; width:1%;">ดำเนินการ</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -3343,8 +3344,11 @@
                         <td style="font-size:0.81rem; font-weight:600; color:${r.bucket === 'failed' ? '#991B1B' : (r.bucket === 'passed' ? '#166534' : '#92400E')};">
                           ${esc(r.actionAdvice)}
                         </td>
-                        <td>
-                          ${r.app ? `<button type="button" class="btn btn-secondary btn-sm" data-audit-card="${esc(r.appCode)}">${U.icon('eye', 14)} การ์ด</button>` : '-'}
+                        <td style="white-space:nowrap;">
+                          <div class="table-action-row">
+                            ${r.app ? `<button type="button" class="btn btn-secondary btn-sm btn-table-action" data-audit-card="${esc(r.appCode)}">${U.icon('eye', 14)}<span>การ์ด</span></button>` : ''}
+                            ${typeof onEditConfirm === 'function' && r.conf ? `<button type="button" class="btn btn-gold btn-sm btn-table-action" data-audit-edit-conf="${esc(r.appCode)}">${U.icon('edit', 14)}<span>จัดการ</span></button>` : ''}
+                          </div>
                         </td>
                       </tr>
                     `;
@@ -3359,21 +3363,28 @@
 
     host.querySelector('#auditSearch')?.addEventListener('input', (e) => {
       auditSearchQuery = e.target.value.trim();
-      renderAdminConfirmAuditTab(host, portalData, onOpenCard);
+      renderAdminConfirmAuditTab(host, portalData, onOpenCard, onEditConfirm);
     });
     host.querySelector('#auditBucketSel')?.addEventListener('change', (e) => {
       auditFilterBucket = e.target.value;
-      renderAdminConfirmAuditTab(host, portalData, onOpenCard);
+      renderAdminConfirmAuditTab(host, portalData, onOpenCard, onEditConfirm);
     });
     host.querySelector('#auditAwardSel')?.addEventListener('change', (e) => {
       auditFilterAward = e.target.value;
-      renderAdminConfirmAuditTab(host, portalData, onOpenCard);
+      renderAdminConfirmAuditTab(host, portalData, onOpenCard, onEditConfirm);
     });
     host.querySelectorAll('[data-audit-card]').forEach(btn => {
       btn.addEventListener('click', () => {
         const code = btn.getAttribute('data-audit-card');
         const found = audit.rows.find(x => x.appCode === code);
         if (found && found.app && typeof onOpenCard === 'function') onOpenCard(found.app);
+      });
+    });
+    host.querySelectorAll('[data-audit-edit-conf]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const code = btn.getAttribute('data-audit-edit-conf');
+        const found = audit.rows.find(x => x.appCode === code);
+        if (found && found.conf && typeof onEditConfirm === 'function') onEditConfirm(found.conf);
       });
     });
     host.querySelector('#btnAuditExportPng')?.addEventListener('click', () => openConfirmAuditPngModal(audit));

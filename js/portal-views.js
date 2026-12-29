@@ -598,14 +598,19 @@ window.PortalViews = (() => {
     else if (portalState.activeTab === 'committee') renderCommitteeTab(host, root);
     else if (portalState.activeTab === 'confirmations') {
       if (user.role === 'admin') {
-        renderConfirmationsTab(host);
+        renderConfirmationsTab(host, root);
       } else {
         host.innerHTML = `<div class="notice err">${U.icon('lock', 18)}<div>สงวนสิทธิ์เฉพาะผู้ดูแลระบบ (Admin) เท่านั้น</div></div>`;
       }
     }
     else if (portalState.activeTab === 'confirmAudit') {
       if (user.role === 'admin') {
-        window.ExecutiveModules.renderAdminConfirmAuditTab(host, portalState.data, (appObj) => openScoreDetailCardModal(appObj, root, true));
+        window.ExecutiveModules.renderAdminConfirmAuditTab(
+          host,
+          portalState.data,
+          (appObj) => openScoreDetailCardModal(appObj, root, true),
+          (confObj) => openAdminEditConfirmationModal(confObj, root)
+        );
       } else {
         host.innerHTML = `<div class="notice err">${U.icon('lock', 18)}<div>สงวนสิทธิ์เฉพาะผู้ดูแลระบบ (Admin) เท่านั้น</div></div>`;
       }
@@ -4790,7 +4795,7 @@ window.PortalViews = (() => {
     });
   }
 
-  function renderConfirmationsTab(host) {
+  function renderConfirmationsTab(host, root) {
     if (portalState.data?.user?.role !== 'admin') {
       host.innerHTML = `<div class="notice err">${U.icon('lock', 18)}<div>สงวนสิทธิ์เฉพาะผู้ดูแลระบบ (Admin) เท่านั้น</div></div>`;
       return;
@@ -5020,6 +5025,7 @@ window.PortalViews = (() => {
                   <th>รายการสลิปทั้งหมด (ชื่อเจ้าของบัญชีผู้โอน • ธนาคาร • วันที่–เวลา • ยอดเงิน)</th>
                   <th style="text-align:right;">รวมสลิป (บาท)</th>
                   <th>สถานะตรวจยอด Statement</th>
+                  ${isAdminUser ? '<th style="text-align:center; white-space:nowrap; width:1%;">จัดการ</th>' : ''}
                 </tr>
               </thead>
               <tbody>
@@ -5053,8 +5059,13 @@ window.PortalViews = (() => {
                       ${renderReconBadge(recon)}
                       <div style="font-size:0.76rem; color:var(--ink-muted); margin-top:4px;">${U.formatThaiDateTime(c.updatedAt || c.confirmedAt)}</div>
                     </td>
+                    ${isAdminUser ? `
+                      <td style="text-align:center; white-space:nowrap;">
+                        <button type="button" class="btn btn-secondary btn-sm btn-table-action" data-adm-edit-conf="${esc(c.appCode)}">${U.icon('edit', 14)}<span>จัดการ</span></button>
+                      </td>
+                    ` : ''}
                   </tr>
-                `).join('') : `<tr><td colspan="5" style="text-align:center; padding:28px; color:var(--ink-muted);">${list.length ? 'ไม่พบรายการตามเงื่อนไขที่กรอง' : 'ยังไม่มีผู้ตอบรับการเข้ารับรางวัล'}</td></tr>`}
+                `).join('') : `<tr><td colspan="${isAdminUser ? 6 : 5}" style="text-align:center; padding:28px; color:var(--ink-muted);">${list.length ? 'ไม่พบรายการตามเงื่อนไขที่กรอง' : 'ยังไม่มีผู้ตอบรับการเข้ารับรางวัล'}</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -5065,7 +5076,7 @@ window.PortalViews = (() => {
           <div class="table-wrap">
             <table class="data-table">
               <thead>
-                <tr><th>รหัสใบสมัคร</th><th>ประเภทรางวัล</th><th>ชื่อ–สกุล บนเกียรติบัตร/โล่</th><th>สถานศึกษา / โทรศัพท์</th><th>รูปแบบรับรางวัล / ที่อยู่จัดส่ง</th><th>รายการที่เลือก &amp; ยอดโอน</th><th>สลิป &amp; เทียบยอด</th></tr>
+                <tr><th>รหัสใบสมัคร</th><th>ประเภทรางวัล</th><th>ชื่อ–สกุล บนเกียรติบัตร/โล่</th><th>สถานศึกษา / โทรศัพท์</th><th>รูปแบบรับรางวัล / ที่อยู่จัดส่ง</th><th>รายการที่เลือก &amp; ยอดโอน</th><th>สลิป &amp; เทียบยอด</th>${isAdminUser ? '<th style="text-align:center; white-space:nowrap; width:1%;">จัดการ</th>' : ''}</tr>
               </thead>
               <tbody>
                 ${pgConf.slice.length ? pgConf.slice.map(({ item: c, recon }) => {
@@ -5098,9 +5109,14 @@ window.PortalViews = (() => {
                         `).join('') : ''}
                         <div style="margin-top:4px; color:var(--ink-muted);">${U.formatThaiDateTime(c.confirmedAt)}</div>
                       </td>
+                      ${isAdminUser ? `
+                        <td style="text-align:center; white-space:nowrap;">
+                          <button type="button" class="btn btn-secondary btn-sm btn-table-action" data-adm-edit-conf="${esc(c.appCode)}">${U.icon('edit', 14)}<span>จัดการ</span></button>
+                        </td>
+                      ` : ''}
                     </tr>
                   `;
-                }).join('') : `<tr><td colspan="7" style="text-align:center; padding:28px; color:var(--ink-muted);">${list.length ? 'ไม่พบรายชื่อผู้ตอบรับตามเงื่อนไขที่ค้นหา/กรอง' : 'ยังไม่มีผู้ตอบรับการเข้ารับรางวัล'}</td></tr>`}
+                }).join('') : `<tr><td colspan="${isAdminUser ? 8 : 7}" style="text-align:center; padding:28px; color:var(--ink-muted);">${list.length ? 'ไม่พบรายชื่อผู้ตอบรับตามเงื่อนไขที่ค้นหา/กรอง' : 'ยังไม่มีผู้ตอบรับการเข้ารับรางวัล'}</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -5108,6 +5124,13 @@ window.PortalViews = (() => {
         `;
       }
       U.enableAllTableDragPan(tblHost);
+      tblHost.querySelectorAll('[data-adm-edit-conf]').forEach(b => {
+        b.addEventListener('click', () => {
+          const code = b.getAttribute('data-adm-edit-conf');
+          const found = list.find(x => String(x.appCode || '').toUpperCase() === String(code || '').toUpperCase());
+          if (found) openAdminEditConfirmationModal(found, root || host.closest('main') || document.getElementById('appRoot'));
+        });
+      });
       tblHost.querySelectorAll('[data-pg]').forEach(b => {
         b.addEventListener('click', () => {
           portalState.pages.conf = Number(b.getAttribute('data-pg').split('|')[1]);
@@ -5261,6 +5284,335 @@ window.PortalViews = (() => {
         c.payerType || '', c.slipUrl || '', c.note || '', c.confirmedAt || ''
       ]);
       U.exportToCsv('รายชื่อตอบรับและยอดชำระรางวัลวันครู71.csv', headers, rows);
+    });
+  }
+
+  // ==========================================================================
+  // 6.45 ADMIN MODAL: จัดการรายการจองตอบรับ (แก้ไข / โอนย้ายรหัสใบสมัคร / ลบสลิปซ้ำ / ลบรายการจอง)
+  // ==========================================================================
+  function openAdminEditConfirmationModal(confObj, root) {
+    if (portalState.data?.user?.role !== 'admin') {
+      window.App.toast('สงวนสิทธิ์เฉพาะผู้ดูแลระบบ (Admin) เท่านั้น', 'err');
+      return;
+    }
+    if (!confObj) return;
+    const settings = portalState.data.settings || {};
+    const allApps = portalState.data.applications || [];
+    const allConfs = portalState.data.confirmations || [];
+    const curCode = String(confObj.appCode || '').trim().toUpperCase();
+    const curApp = allApps.find(a => String(a.appCode || '').trim().toUpperCase() === curCode) || null;
+    const curCid = U.normalizeIdentityId(confObj.citizenId || curApp?.citizenId || '');
+    const normName = s => String(s || '').replace(/^(นาย|นางสาว|นาง|ว่าที่ร้อยตรี|ดร\.|ผศ\.|รศ\.|ศ\.|ว่าที่\s*ร\.ต\.)/g, '').replace(/\s+/g, '').trim().toLowerCase();
+    const baseName = normName(confObj.confirmedFullName || curApp?.fullName || '');
+
+    // ค้นหาใบสมัครอื่นของบุคคลเดียวกันที่ยังใช้งานอยู่ (เช่น ยกเลิก RT แล้วสมัคร PS ใหม่!)
+    const confirmedCodeSet = new Set(allConfs.map(c => String(c.appCode || '').trim().toUpperCase()));
+    const relatedApps = allApps.filter((a) => {
+      const code = String(a.appCode || '').trim().toUpperCase();
+      if (!code || code === curCode) return false;
+      if (String(a.status || '').trim() === 'ยกเลิก') return false;
+      const sameCid = curCid && U.normalizeIdentityId(a.citizenId) === curCid;
+      const sameName = baseName && baseName.length >= 5 && normName(a.fullName) === baseName;
+      return sameCid || sameName;
+    });
+
+    const certUnit = Number(settings.certFeeAmount) > 0 ? Number(settings.certFeeAmount) : 100;
+    const plaqueUnit = Number(settings.plaqueFeeAmount) > 0 ? Number(settings.plaqueFeeAmount) : 1000;
+    const plaqueBoxUnit = Number(settings.plaqueBoxFeeAmount) > 0 ? Number(settings.plaqueBoxFeeAmount) : 1200;
+    const shipUnit = Number(settings.shippingFeeAmount) > 0 ? Number(settings.shippingFeeAmount) : 100;
+
+    const wantCertInit = String(confObj.wantCertificate || '').includes('ประสงค์รับ');
+    const wantPlaqueInit = String(confObj.wantPlaque || '').includes('ประสงค์รับ');
+    const wantPlaqueBoxInit = String(confObj.wantPlaqueBox || '').includes('ประสงค์รับ');
+    let currentSlips = parsePortalSlips(confObj);
+
+    const attOptions = [
+      'ประสงค์เข้ารับรางวัลด้วยตนเอง (งานวันครู ครั้งที่ 71)',
+      'ผู้ที่เสนอชื่อเข้ารับรางวัลแทนด้วยตนเอง (งานวันครู ครั้งที่ 71)',
+      'ประสงค์รับรางวัลที่สำนักงานศึกษาธิการจังหวัดอุบลราชธานี',
+      'ประสงค์ให้จัดส่งรางวัลทางไปรษณีย์'
+    ];
+    const curAtt = String(confObj.attendanceType || attOptions[0]).trim();
+    const attHasCur = attOptions.includes(curAtt);
+
+    const renderSlipsListHtml = (slipsArr) => {
+      const sum = slipsArr.reduce((s, x) => s + Number(x.amount || 0), 0);
+      if (!slipsArr.length) {
+        return '<div class="notice warn" style="margin:0;"><div>ไม่พบไฟล์สลิปในรายการจองนี้ (0 ใบ • 0 บาท)</div></div>';
+      }
+      return `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px; font-size:0.84rem;">
+          <span>พบสลิปทั้งหมด <strong>${slipsArr.length} ใบ</strong></span>
+          <span class="badge badge-purple tabular">รวมยอดสลิป ${sum.toLocaleString()} บาท</span>
+        </div>
+        ${slipsArr.map((sl, idx) => `
+          <div class="slip-ledger-item" style="background:#FFFFFF; border:1px solid var(--border-subtle); border-radius:var(--radius-sm); padding:10px 12px; margin-bottom:8px;">
+            <div style="font-size:0.84rem; line-height:1.5;">
+              <strong>สลิปใบที่ ${sl.slipNo || (idx + 1)}</strong> ${sl.legacy ? '<span class="badge badge-muted" style="font-size:0.7rem;">สลิปเดิม</span>' : ''}<br>
+              บัญชี: <strong>${esc(sl.payerName || '-')}</strong> • ${esc(sl.bankName || '-')}<br>
+              ${sl.transferDate || sl.transferTime ? `เวลาโอน: <span class="tabular">${esc(sl.transferDate || '')} ${sl.transferTime ? esc(sl.transferTime) + ' น.' : ''}</span> • ` : ''}ยอด: <strong class="tabular" style="color:var(--purple-900);">${Number(sl.amount || 0).toLocaleString()} บาท</strong>
+            </div>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              ${sl.url && !String(sl.url).startsWith('#demo') ? `<a href="${esc(sl.url)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">ดูสลิป ↗</a>` : ''}
+              <button type="button" class="btn btn-danger btn-sm" data-adm-del-slip="${idx}">${U.icon('x', 13)} ลบสลิปใบนี้</button>
+            </div>
+          </div>
+        `).join('')}
+      `;
+    };
+
+    const html = `
+      <div class="modal-header">
+        <h3>${U.icon('edit', 19)} จัดการรายการจองตอบรับ (แอดมิน): ${esc(curCode)} — ${esc(confObj.confirmedFullName)}</h3>
+        <button type="button" class="modal-close" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
+      </div>
+      <div class="modal-body" style="display:flex; flex-direction:column; gap:16px;">
+        <div class="notice ${curApp && curApp.status === 'ยกเลิก' ? 'err' : 'info'}" style="margin:0;">
+          ${U.icon('shield', 18)}
+          <div style="font-size:0.86rem; line-height:1.6;">
+            <strong>รหัสปัจจุบัน:</strong> <span class="code-chip">${esc(curCode)}</span> • <strong>${esc(confObj.awardName)}</strong> • สถานะใบสมัคร: <strong>${esc(curApp ? curApp.status : 'ไม่พบใน Applications')}</strong>
+            ${curApp && curApp.status === 'ยกเลิก' ? '<br><strong style="color:#991B1B;">ใบสมัครรหัสนี้ถูกยกเลิกแล้ว — หากผู้สมัครยื่นสมัครรหัสใหม่ (เช่น เพชรเสมา) สามารถใช้ส่วน "โอนย้ายรหัสใบสมัคร" ด้านล่างเพื่อย้ายรายการจองและสลิปทั้งหมดได้ทันที</strong>' : ''}
+          </div>
+        </div>
+
+        <form id="admEditConfForm" style="display:flex; flex-direction:column; gap:16px;">
+          <!-- ส่วนที่ 1: โอนย้ายรหัสใบสมัคร (กรณีเปลี่ยนประเภทรางวัล / ยกเลิกรหัสเก่าแล้วสมัครใหม่) -->
+          <div style="background:#FAF7FF; border:1.5px solid #D8C4F8; border-radius:var(--radius-md); padding:14px 16px;">
+            <strong style="color:var(--purple-950); display:block; margin-bottom:6px;">1. โอนย้ายรายการจองและสลิปไปรหัสใบสมัครใหม่ (กรณีเปลี่ยนรางวัล / สมัครใหม่)</strong>
+            <div style="font-size:0.82rem; color:var(--ink-secondary); margin-bottom:10px;">
+              หากไม่ต้องการโอนย้าย ให้ปล่อยรหัสเดิมไว้ (${esc(curCode)}) • เมื่อโอนย้าย ระบบจะย้ายยอดจองและสลิปทั้งหมด (${currentSlips.length} ใบ) ไปยังรหัสใหม่พร้อมอัปเดตประเภทรางวัลให้อัตโนมัติ
+            </div>
+            ${relatedApps.length ? `
+              <div style="margin-bottom:10px; display:flex; flex-direction:column; gap:6px;">
+                <span style="font-size:0.8rem; font-weight:700; color:var(--purple-900);">พบใบสมัครอื่นของบุคคลเดียวกันที่ยังใช้งานอยู่ (คลิกเพื่อเลือกโอนย้าย):</span>
+                ${relatedApps.map((ra) => {
+                  const alreadyBooked = confirmedCodeSet.has(String(ra.appCode || '').trim().toUpperCase());
+                  return `
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; background:#FFF; border:1px solid var(--border-subtle); border-radius:8px; padding:8px 12px; font-size:0.83rem;">
+                      <div>
+                        <span class="code-chip">${esc(ra.appCode)}</span>
+                        <strong style="margin-left:6px; color:var(--purple-950);">${esc(ra.awardName)}</strong>
+                        <span class="badge badge-green" style="margin-left:4px;">${esc(ra.status)}</span>
+                        ${alreadyBooked ? '<span class="badge badge-amber" style="margin-left:4px;">มีรายการจองอยู่แล้ว</span>' : ''}
+                      </div>
+                      <button type="button" class="btn btn-gold btn-sm" data-pick-transfer="${esc(ra.appCode)}" ${alreadyBooked ? 'disabled' : ''}>เลือกโอนย้ายไปรหัสนี้</button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : ''}
+            <div class="field" style="margin:0;">
+              <label for="admConfNewAppCode">รหัสใบสมัครปลายทาง (แก้ไขเป็นรหัสใหม่เพื่อโอนย้าย หรือคงรหัสเดิมไว้)</label>
+              <input type="text" id="admConfNewAppCode" value="${esc(curCode)}" placeholder="เช่น UBN69-PS-0123" style="font-weight:700; text-transform:uppercase;">
+            </div>
+          </div>
+
+          <!-- ส่วนที่ 2: แก้ไขข้อมูลผู้จอง ช่องทาง และรายการรางวัล -->
+          <div style="background:#FFFFFF; border:1px solid var(--border-subtle); border-radius:var(--radius-md); padding:14px 16px;">
+            <strong style="color:var(--purple-950); display:block; margin-bottom:10px;">2. แก้ไขข้อมูลผู้จอง ช่องทางรับรางวัล และรายการที่เลือก</strong>
+            <div class="form-grid">
+              <div class="field"><label for="admConfName">ชื่อ–สกุล บนโล่/เกียรติบัตร</label><input type="text" id="admConfName" value="${esc(confObj.confirmedFullName || '')}" required></div>
+              <div class="field"><label for="admConfPos">ตำแหน่ง</label><input type="text" id="admConfPos" value="${esc(confObj.confirmedPosition || '')}" required></div>
+              <div class="field"><label for="admConfOrg">สถานศึกษา / หน่วยงาน</label><input type="text" id="admConfOrg" value="${esc(confObj.confirmedOrg || '')}" required></div>
+              <div class="field"><label for="admConfPhone">เบอร์โทรศัพท์</label><input type="text" id="admConfPhone" value="${esc(U.formatThaiPhone(confObj.phone || ''))}" required></div>
+              <div class="field full">
+                <label for="admConfAtt">รูปแบบการเข้ารับรางวัล</label>
+                <select id="admConfAtt">
+                  ${!attHasCur ? `<option value="${esc(curAtt)}" selected>${esc(curAtt)}</option>` : ''}
+                  ${attOptions.map(op => `<option value="${esc(op)}" ${curAtt === op ? 'selected' : ''}>${esc(op)}</option>`).join('')}
+                </select>
+              </div>
+              <div class="field"><label for="admConfProxyName">ผู้เสนอชื่อรับแทน (ถ้ามี)</label><input type="text" id="admConfProxyName" value="${esc(confObj.proxyName || '')}"></div>
+              <div class="field"><label for="admConfProxyPhone">เบอร์โทรผู้รับแทน</label><input type="text" id="admConfProxyPhone" value="${esc(U.formatThaiPhone(confObj.proxyPhone || ''))}"></div>
+              <div class="field full"><label for="admConfShipAddr">ที่อยู่จัดส่งไปรษณีย์ (กรณีเลือกจัดส่งไปรษณีย์)</label><input type="text" id="admConfShipAddr" value="${esc(confObj.shippingAddress || '')}"></div>
+              <div class="field"><label for="admConfShipPhone">เบอร์โทรจัดส่งไปรษณีย์</label><input type="text" id="admConfShipPhone" value="${esc(U.formatThaiPhone(confObj.shippingPhone || ''))}"></div>
+              <div class="field">
+                <label for="admConfPayerType">ผู้รับผิดชอบค่าใช้จ่าย</label>
+                <select id="admConfPayerType">
+                  <option value="ผู้ได้รับรางวัล" ${(confObj.payerType || 'ผู้ได้รับรางวัล') === 'ผู้ได้รับรางวัล' ? 'selected' : ''}>ผู้ได้รับรางวัล</option>
+                  <option value="หน่วยงานต้นสังกัด" ${confObj.payerType === 'หน่วยงานต้นสังกัด' ? 'selected' : ''}>หน่วยงานต้นสังกัด / สถานศึกษา</option>
+                </select>
+              </div>
+              <div class="field full">
+                <label>รายการที่สั่งจอง (ระบบคำนวณยอดรวมใหม่ให้อัตโนมัติ)</label>
+                <div style="display:flex; gap:12px; flex-wrap:wrap; padding:10px 12px; background:var(--surface-muted); border-radius:var(--radius-sm);">
+                  <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-weight:600;">
+                    <input type="checkbox" id="admConfWantCert" ${wantCertInit ? 'checked' : ''}> เกียรติบัตร (${certUnit.toLocaleString()} บ.)
+                  </label>
+                  <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-weight:600;">
+                    <input type="checkbox" id="admConfWantPlaque" ${wantPlaqueInit ? 'checked' : ''}> โล่รางวัล (${plaqueUnit.toLocaleString()} บ.)
+                  </label>
+                  <label style="display:inline-flex; align-items:center; gap:6px; cursor:pointer; font-weight:600;">
+                    <input type="checkbox" id="admConfWantPlaqueBox" ${wantPlaqueBoxInit ? 'checked' : ''}> โล่รางวัลพร้อมกล่อง (${plaqueBoxUnit.toLocaleString()} บ.)
+                  </label>
+                </div>
+                <div id="admConfFeePreview" class="tabular" style="margin-top:8px; font-size:0.9rem; font-weight:700; color:var(--purple-900);"></div>
+              </div>
+              <div class="field full"><label for="admConfNote">หมายเหตุแอดมิน / ผู้จอง</label><input type="text" id="admConfNote" value="${esc(confObj.note || '')}"></div>
+            </div>
+            <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
+              <button type="submit" class="btn btn-gold" id="btnAdmSaveConf">${U.icon('checkCircle', 16)} บันทึกการแก้ไข / โอนย้ายรายการจอง</button>
+            </div>
+          </div>
+        </form>
+
+        <!-- ส่วนที่ 3: จัดการสลิปทีละใบ (ลบสลิปซ้ำ) -->
+        <div style="background:#FFFBEB; border:1.5px solid #FDE68A; border-radius:var(--radius-md); padding:14px 16px;">
+          <strong style="color:#92400E; display:block; margin-bottom:8px;">3. จัดการหลักฐานสลิปทีละใบ (สำหรับลบสลิปที่ผู้สมัครแนบซ้ำ 2–3 ครั้ง)</strong>
+          <div id="admConfSlipsHost">${renderSlipsListHtml(currentSlips)}</div>
+        </div>
+
+        <!-- ส่วนที่ 4: ลบรายการจองทั้งหมด -->
+        <div style="background:#FEF2F2; border:1.5px solid #FCA5A5; border-radius:var(--radius-md); padding:14px 16px;">
+          <strong style="color:#991B1B; display:block; margin-bottom:6px;">4. ลบรายการจองตอบรับนี้ทั้งหมด (บันทึกสำรองข้อมูลเดิมใน AuditLog อัตโนมัติ)</strong>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+            <input type="text" id="admConfDeleteReason" placeholder="ระบุเหตุผล เช่น คืนเงินเรียบร้อยแล้ว / ผู้สมัครยกเลิกใบสมัคร" style="flex:1; min-width:220px;">
+            <button type="button" class="btn btn-danger btn-sm" id="btnAdmDeleteConf">${U.icon('x', 15)} ลบรายการจองนี้ถาวร</button>
+          </div>
+        </div>
+      </div>
+    `;
+
+    window.App.openModal(html);
+    const modal = document.getElementById('modalPanel');
+    if (!modal) return;
+    modal.style.maxWidth = '860px';
+
+    const recalcPreview = () => {
+      const att = modal.querySelector('#admConfAtt')?.value || '';
+      const isPost = att.includes('ไปรษณีย์');
+      const total =
+        (modal.querySelector('#admConfWantCert')?.checked ? certUnit : 0) +
+        (modal.querySelector('#admConfWantPlaque')?.checked ? plaqueUnit : 0) +
+        (modal.querySelector('#admConfWantPlaqueBox')?.checked ? plaqueBoxUnit : 0) +
+        (isPost ? shipUnit : 0);
+      const pv = modal.querySelector('#admConfFeePreview');
+      if (pv) pv.textContent = `ยอดจองรวมที่คำนวณได้: ${total.toLocaleString()} บาท${isPost ? ` (รวมค่าส่งไปรษณีย์ ${shipUnit} บ.)` : ''}`;
+    };
+    recalcPreview();
+    ['#admConfAtt', '#admConfWantCert', '#admConfWantPlaque', '#admConfWantPlaqueBox'].forEach((sel) => {
+      modal.querySelector(sel)?.addEventListener('change', recalcPreview);
+    });
+
+    modal.querySelectorAll('[data-pick-transfer]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetCode = btn.getAttribute('data-pick-transfer');
+        const inp = modal.querySelector('#admConfNewAppCode');
+        if (inp) inp.value = targetCode;
+        const targetObj = relatedApps.find(a => String(a.appCode || '').toUpperCase() === String(targetCode || '').toUpperCase());
+        if (targetObj) {
+          if (targetObj.awardCode === 'PS' || targetObj.awardCode === 'JR') {
+            const attSel = modal.querySelector('#admConfAtt');
+            if (attSel) attSel.value = 'ประสงค์เข้ารับรางวัลด้วยตนเอง (งานวันครู ครั้งที่ 71)';
+            recalcPreview();
+          }
+          window.App.toast(`เลือกรหัสปลายทาง ${targetCode} (${targetObj.awardName}) แล้ว — กด "บันทึกการแก้ไข / โอนย้ายรายการจอง" เพื่อยืนยัน`, 'info');
+        }
+      });
+    });
+
+    modal.querySelector('#admEditConfForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const targetCode = String(modal.querySelector('#admConfNewAppCode')?.value || curCode).trim().toUpperCase();
+      const isTransfer = targetCode !== curCode;
+      if (isTransfer && !confirm(`ยืนยันโอนย้ายรายการจองและสลิปทั้งหมด (${currentSlips.length} ใบ) จากรหัส ${curCode} ไปยังรหัสใหม่ ${targetCode} ใช่หรือไม่?`)) {
+        return;
+      }
+      const btn = modal.querySelector('#btnAdmSaveConf');
+      btn.disabled = true;
+      btn.textContent = 'กำลังบันทึกข้อมูล...';
+      const r = await window.ApiClient.call('adminUpdateConfirmation', {
+        appCode: curCode,
+        newAppCode: targetCode,
+        confirmedFullName: modal.querySelector('#admConfName').value.trim(),
+        confirmedPosition: modal.querySelector('#admConfPos').value.trim(),
+        confirmedOrg: modal.querySelector('#admConfOrg').value.trim(),
+        phone: modal.querySelector('#admConfPhone').value.trim(),
+        attendanceType: modal.querySelector('#admConfAtt').value,
+        proxyName: modal.querySelector('#admConfProxyName').value.trim(),
+        proxyPhone: modal.querySelector('#admConfProxyPhone').value.trim(),
+        shippingAddress: modal.querySelector('#admConfShipAddr').value.trim(),
+        shippingPhone: modal.querySelector('#admConfShipPhone').value.trim(),
+        wantCert: modal.querySelector('#admConfWantCert').checked,
+        wantPlaque: modal.querySelector('#admConfWantPlaque').checked,
+        wantPlaqueBox: modal.querySelector('#admConfWantPlaqueBox').checked,
+        payerType: modal.querySelector('#admConfPayerType').value,
+        note: modal.querySelector('#admConfNote').value.trim()
+      });
+      if (!r || !r.ok) {
+        window.App.toast(r?.error || 'บันทึกการแก้ไขไม่สำเร็จ', 'err');
+        btn.disabled = false;
+        btn.innerHTML = `${U.icon('checkCircle', 16)} บันทึกการแก้ไข / โอนย้ายรายการจอง`;
+        return;
+      }
+      window.App.toast(isTransfer ? `โอนย้ายการจองและสลิปจาก ${curCode} → ${targetCode} เรียบร้อยแล้ว!` : `อัปเดตรายการจอง ${curCode} เรียบร้อยแล้ว!`, 'ok');
+      window.App.closeModal();
+      renderPortal(root || document.getElementById('appRoot'), { forceNetwork: true });
+    });
+
+    const bindSlipDeleteButtons = () => {
+      modal.querySelectorAll('[data-adm-del-slip]').forEach((delBtn) => {
+        delBtn.addEventListener('click', async () => {
+          const sIdx = Number(delBtn.getAttribute('data-adm-del-slip'));
+          const sl = currentSlips[sIdx];
+          if (!sl) return;
+          if (!confirm(`ยืนยันลบสลิปใบที่ ${sl.slipNo || (sIdx + 1)} (${sl.payerName || '-'} ยอด ${Number(sl.amount || 0).toLocaleString()} บาท) ออกจากการจองรหัส ${curCode} ใช่หรือไม่?`)) return;
+          delBtn.disabled = true;
+          delBtn.textContent = 'กำลังลบ...';
+          const r = await window.ApiClient.call('adminRemoveConfirmationSlip', {
+            appCode: curCode,
+            slipIndex: sIdx,
+            reason: 'แอดมินลบสลิปซ้ำออกจากระบบ'
+          });
+          if (!r || !r.ok) {
+            window.App.toast(r?.error || 'ลบสลิปไม่สำเร็จ', 'err');
+            delBtn.disabled = false;
+            delBtn.innerHTML = `${U.icon('x', 13)} ลบสลิปใบนี้`;
+            return;
+          }
+          currentSlips = Array.isArray(r.slips) ? r.slips : [];
+          const slipsHost = modal.querySelector('#admConfSlipsHost');
+          if (slipsHost) {
+            slipsHost.innerHTML = renderSlipsListHtml(currentSlips);
+            bindSlipDeleteButtons();
+          }
+          window.App.toast(`ลบสลิปซ้ำเรียบร้อยแล้ว (คงเหลือ ${currentSlips.length} ใบ • รวม ${Number(r.slipTotalAmount || 0).toLocaleString()} บาท)`, 'ok');
+          // อัปเดตข้อมูลใน portalState ทันที
+          const targetInState = (portalState.data.confirmations || []).find(x => String(x.appCode || '').toUpperCase() === curCode);
+          if (targetInState) {
+            targetInState.slipsJson = currentSlips.length ? JSON.stringify(currentSlips) : '';
+            targetInState.slipCount = currentSlips.length;
+            targetInState.slipTotalAmount = Number(r.slipTotalAmount || 0);
+            targetInState.slipUrl = currentSlips.length ? (currentSlips[currentSlips.length - 1].url || '') : '';
+            targetInState.payerAccountSummary = r.payerAccountSummary || '';
+          }
+          renderPortal(root || document.getElementById('appRoot'), { forceNetwork: true });
+        });
+      });
+    };
+    bindSlipDeleteButtons();
+
+    modal.querySelector('#btnAdmDeleteConf')?.addEventListener('click', async () => {
+      const reason = modal.querySelector('#admConfDeleteReason')?.value.trim() || '';
+      if (!reason) {
+        window.App.toast('กรุณาระบุเหตุผลในการลบรายการจองก่อนดำเนินการ', 'err');
+        modal.querySelector('#admConfDeleteReason')?.focus();
+        return;
+      }
+      if (!confirm(`ยืนยันลบรายการจองตอบรับของ ${curCode} (${confObj.confirmedFullName}) ออกจากฐานข้อมูลอย่างถาวรใช่หรือไม่? (ระบบจะสำรองประวัติเดิมไว้ใน AuditLog)`)) return;
+      const btn = modal.querySelector('#btnAdmDeleteConf');
+      btn.disabled = true;
+      btn.textContent = 'กำลังลบ...';
+      const r = await window.ApiClient.call('adminDeleteConfirmation', { appCode: curCode, reason });
+      if (!r || !r.ok) {
+        window.App.toast(r?.error || 'ลบรายการจองไม่สำเร็จ', 'err');
+        btn.disabled = false;
+        btn.innerHTML = `${U.icon('x', 15)} ลบรายการจองนี้ถาวร`;
+        return;
+      }
+      window.App.toast(`ลบรายการจอง ${curCode} เรียบร้อยแล้ว`, 'ok');
+      window.App.closeModal();
+      renderPortal(root || document.getElementById('appRoot'), { forceNetwork: true });
     });
   }
 

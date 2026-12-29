@@ -160,7 +160,7 @@ window.PublicViews = (() => {
     let autoTimer = null;
     let rafId = null;
     let fallbackSettleTimer = null;
-    const AUTO_MS = 5000;
+    const AUTO_MS = 6500;
 
     const updateMarkers = (idx) => {
       markers.forEach((btn, i) => {
@@ -313,6 +313,9 @@ window.PublicViews = (() => {
     };
   }
 
+  // เส้นขอบทรงเสมาของโล่รางวัลจริง (viewBox 0 0 693 919) สำหรับเอฟเฟกต์แสงสีทองวิ่งตามขอบโล่
+  const PLAQUE_CONTOUR_SVG_D = 'M341.3,28.3 L350.5,44.3 L360.4,60.3 L373.5,74.1 L388.6,85.4 L405.0,94.7 L422.4,102.2 L439.6,109.7 L456.5,118.4 L472.5,128.4 L487.0,140.5 L498.8,155.2 L506.7,172.3 L516.6,186.6 L534.3,192.9 L550.4,202.7 L564.0,215.9 L575.1,231.1 L582.7,248.4 L586.5,266.9 L601.3,278.1 L616.1,289.8 L628.7,303.8 L638.7,319.9 L646.2,337.3 L651.7,355.3 L655.4,373.8 L657.0,392.7 L657.0,411.6 L656.1,430.5 L653.5,449.2 L649.5,467.6 L644.4,485.9 L638.0,503.6 L637.9,519.1 L655.3,525.9 L643.0,538.7 L630.8,553.1 L623.0,570.2 L617.0,588.1 L614.8,606.9 L614.0,625.7 L614.0,644.7 L613.2,663.5 L610.9,682.3 L606.9,700.7 L601.3,718.8 L594.5,736.5 L587.0,753.8 L578.8,770.9 L570.5,787.8 L563.3,805.2 L558.0,823.4 L554.4,841.9 L553.1,860.7 L569.1,866.0 L588.0,866.0 L585.6,866.0 L566.7,866.0 L547.7,866.0 L528.8,866.0 L510.0,866.0 L491.1,866.0 L472.1,866.0 L453.2,866.0 L434.3,866.0 L415.4,866.0 L396.5,866.0 L377.5,866.0 L358.6,866.0 L339.7,866.0 L320.8,866.0 L301.9,866.0 L283.0,866.0 L264.1,866.0 L245.2,866.0 L226.3,866.0 L207.3,866.0 L188.4,866.0 L169.5,866.0 L150.6,866.0 L131.7,866.0 L112.8,866.0 L93.8,866.0 L94.5,866.0 L113.4,866.0 L129.9,861.2 L128.6,842.4 L125.0,823.8 L119.5,805.8 L112.6,788.1 L104.4,771.1 L96.0,754.2 L88.5,736.9 L81.7,719.2 L76.2,701.1 L72.1,682.7 L69.6,664.0 L69.0,645.0 L69.0,626.2 L68.1,607.3 L65.9,588.5 L60.0,570.6 L52.3,553.4 L40.3,539.0 L27.5,526.1 L44.8,519.1 L45.0,503.9 L38.6,486.2 L33.4,468.0 L29.5,449.4 L26.8,430.7 L25.9,411.9 L26.0,393.0 L27.5,374.1 L31.1,355.6 L36.7,337.5 L44.1,320.2 L54.0,304.1 L66.5,289.9 L81.4,278.4 L96.3,267.2 L100.1,248.7 L107.6,231.4 L118.6,216.1 L132.2,202.9 L148.3,193.1 L166.0,186.6 L176.1,172.6 L183.9,155.4 L195.6,140.6 L210.0,128.5 L226.1,118.5 L242.9,109.8 L260.2,102.2 L277.5,94.6 L294.0,85.5 L309.3,74.3 L322.2,60.7 L332.4,44.7 Z';
+
   function startCountdownLoop(targetIso, containerId, mode = 'boxes') {
     clearCountdown();
     const tick = () => {
@@ -322,11 +325,27 @@ window.PublicViews = (() => {
       const p = n => String(n).padStart(2, '0');
       if (cd.expired) {
         clearCountdown();
-        el.innerHTML = mode === 'inline' ? 'ครบกำหนดเวลาแล้ว' : '<span class="badge badge-green">ถึงกำหนดเวลาแล้ว</span>';
+        if (mode === 'hero-boxes') {
+          el.innerHTML = `
+            <div class="hero-cd-box"><strong>00</strong><span>วัน</span></div>
+            <div class="hero-cd-box"><strong>00</strong><span>ชั่วโมง</span></div>
+            <div class="hero-cd-box"><strong>00</strong><span>นาที</span></div>
+            <div class="hero-cd-box"><strong>00</strong><span>วินาที</span></div>
+          `;
+        } else {
+          el.innerHTML = mode === 'inline' ? 'ครบกำหนดเวลาแล้ว' : '<span class="badge badge-green">ถึงกำหนดเวลาแล้ว</span>';
+        }
         return;
       }
       if (mode === 'inline') {
         el.textContent = `เหลือเวลาอีก ${cd.days} วัน ${p(cd.hours)}:${p(cd.minutes)}:${p(cd.seconds)} ชม.`;
+      } else if (mode === 'hero-boxes') {
+        el.innerHTML = `
+          <div class="hero-cd-box"><strong class="tabular">${p(cd.days)}</strong><span>วัน</span></div>
+          <div class="hero-cd-box"><strong class="tabular">${p(cd.hours)}</strong><span>ชั่วโมง</span></div>
+          <div class="hero-cd-box"><strong class="tabular">${p(cd.minutes)}</strong><span>นาที</span></div>
+          <div class="hero-cd-box"><strong class="tabular">${p(cd.seconds)}</strong><span>วินาที</span></div>
+        `;
       } else {
         el.innerHTML = `
           <div class="cd-unit"><strong>${cd.days}</strong><span>วัน</span></div>
@@ -368,23 +387,230 @@ window.PublicViews = (() => {
     const pdfPC = U.getOfficialFormPdf('PC');
 
     root.innerHTML = `
-      <section class="hero-single-showcase" aria-label="แบนเนอร์ประกาศขยายระยะเวลารับสมัคร รางวัลบุคลากรดีเด่น ประจำปี 2569">
-        <h1 class="visually-hidden">การคัดเลือกรางวัลบุคลากรดีเด่นของหน่วยงานทางการศึกษา ประจำปี 2569 สำนักงานศึกษาธิการจังหวัดอุบลราชธานี — ประกาศขยายเวลารับสมัครออนไลน์ถึง ${esc(appCloseText)}</h1>
+      <section class="hero-carousel hero-royal-showcase" id="homeHeroCarousel" role="region" aria-roledescription="carousel" aria-label="แบนเนอร์ประกาศขยายระยะเวลารับสมัครและตัวอย่างโล่รางวัลเกียรติยศ ประจำปี 2569">
+        <div class="hero-carousel-stage">
+          <div class="hero-carousel-arrows">
+            <button type="button" class="hero-arrow-btn" data-direction="previous" aria-label="ดูสไลด์ก่อนหน้า">${U.icon('chevronLeft', 20)}</button>
+            <button type="button" class="hero-arrow-btn" data-direction="next" aria-label="ดูสไลด์ถัดไป">${U.icon('chevronRight', 20)}</button>
+          </div>
 
-        <div class="hero-banner-stage">
-          <div class="hero-banner-frame">
-            <picture class="hero-banner-picture">
-              <source media="(max-width: 767px)" srcset="assets/hero-banner-ext-30dec69-mobile.jpg?v=25691228e" width="1080" height="1100">
-              <img
-                src="assets/hero-banner-ext-30dec69.jpg?v=25691228e"
-                alt="ประกาศสำนักงานศึกษาธิการจังหวัดอุบลราชธานี ขยายเวลารับสมัครออนไลน์ถึง 30 ธันวาคม 2569 เวลา 12.00 น. เนื่องด้วยมีผู้สนใจสมัครและเสนอชื่อเข้ารับการคัดเลือกเป็นจำนวนมาก"
-                width="1600"
-                height="620"
-                fetchpriority="high"
-                decoding="async"
-                class="hero-banner-img"
-              >
-            </picture>
+          <div class="hero-carousel-track" tabindex="0" role="group" aria-label="สไลด์ประชาสัมพันธ์หลัก">
+            <!-- สไลด์ที่ 1: แบนเนอร์เอกลักษณ์ ศธจ.อุบลราชธานี × วันครู ครั้งที่ 71 (ภาพท่านศึกษาฯ + ดอกกล้วยไม้/ดอกบัวเคลื่อนไหว + แจ้งขยายเวลา + ตัวนับเวลา 4 กล่อง) -->
+            <div class="hero-slide hero-slide-ubon-ext" role="group" aria-roledescription="slide" aria-label="สไลด์ 1 จาก 2" data-slide-title="ประกาศขยายเวลารับสมัครถึง 30 ธันวาคม 2569">
+              <div class="hero-ubon-bg" aria-hidden="true"></div>
+              <div class="hero-fx-layer" aria-hidden="true">
+                <div class="hero-ubon-glow"></div>
+                <span class="hero-pollen p1"></span>
+                <span class="hero-pollen p2"></span>
+                <span class="hero-pollen p3"></span>
+                <span class="hero-pollen p4"></span>
+                <span class="hero-pollen p5"></span>
+                <span class="hero-pollen p6"></span>
+                <span class="hero-pollen p7"></span>
+              </div>
+
+              <div class="container hero-ubon-grid">
+                <div class="hero-ubon-copy">
+                  <div class="hero-seals-pill">
+                    <div class="hero-seals-group" aria-hidden="true">
+                      <img src="assets/logo-ksp.png" alt="" width="34" height="34" fetchpriority="high">
+                      <img src="assets/logo-ubnpeo.png" alt="" width="34" height="34" fetchpriority="high">
+                      <img src="assets/logo-ubon.png" alt="" width="34" height="34" fetchpriority="high">
+                    </div>
+                    <div class="hero-seals-text">
+                      <strong><span class="tw">สำนักงานศึกษาธิการจังหวัดอุบลราชธานี</span></strong>
+                      <span><span class="tw">รางวัลบุคลากรดีเด่น ประจำปี 2569</span> • <span class="tw">งานวันครู ครั้งที่ 71</span></span>
+                    </div>
+                  </div>
+
+                  <h1 class="hero-ubon-title">
+                    ${isExtendedOpen
+                      ? `<span class="tw">ขยายเวลารับสมัครออนไลน์</span><strong class="hero-ubon-deadline tabular"><span class="tw">ถึง ${esc(appCloseText)}</span></strong>`
+                      : `<span class="tw">การคัดเลือกรางวัลบุคลากรดีเด่น</span><strong class="hero-ubon-deadline tabular"><span class="tw">ประจำปี 2569 • งานวันครู ครั้งที่ 71</span></strong>`}
+                  </h1>
+
+                  <p class="hero-ubon-reason">
+                    ${isExtendedOpen
+                      ? `<span class="tw">เนื่องด้วยมีผู้สนใจสมัคร</span><span class="tw">และเสนอชื่อเข้ารับการคัดเลือก</span> <strong class="hero-em-underline tw">เป็นจำนวนมาก</strong>`
+                      : `<span class="tw">ระบบคัดกรอง ยื่นใบสมัคร</span> <span class="tw">ประกาศผล และตอบรับการเข้ารับรางวัล</span> <span class="tw">จังหวัดอุบลราชธานี</span>`}
+                  </p>
+
+                  <p class="hero-ubon-awards">
+                    <strong class="hero-award-phet tw">รางวัลอุบลคุรุคุณากรเพชรเสมา</strong>
+                    <span class="hero-award-dot" aria-hidden="true">•</span>
+                    <span class="tw">รางวัลอุบลคุรุคุณากรราชธานี</span>
+                    <span class="hero-award-dot" aria-hidden="true">•</span>
+                    <span class="tw">รางวัลอุบลเสมาคุณูปการ</span>
+                    <span class="hero-award-dot" aria-hidden="true">•</span>
+                    <span class="tw">รางวัลอุบลเสมาปูชนียกร</span>
+                    <span class="hero-award-dot" aria-hidden="true">•</span>
+                    <span class="tw">รางวัลอุบลเสมาจริยากร</span>
+                  </p>
+
+                  <div class="hero-countdown-panel" aria-label="ตัวนับเวลาถอยหลังปิดรับสมัคร">
+                    <div id="homeHeroCountdown" class="hero-countdown-grid">
+                      <div class="hero-cd-box"><strong class="tabular">--</strong><span>วัน</span></div>
+                      <div class="hero-cd-box"><strong class="tabular">--</strong><span>ชั่วโมง</span></div>
+                      <div class="hero-cd-box"><strong class="tabular">--</strong><span>นาที</span></div>
+                      <div class="hero-cd-box"><strong class="tabular">--</strong><span>วินาที</span></div>
+                    </div>
+                    <p class="hero-countdown-caption">
+                      ${deadlinePassed
+                        ? `<span class="tw">ปิดรับสมัครแล้ว</span> <span class="hero-cap-sep" aria-hidden="true">•</span> <span class="tw">ประกาศผล</span> <strong class="tw">${esc(annDateText)}</strong>`
+                        : `<span class="tw">ปิดรับสมัคร &amp; เอกสารเพิ่ม</span> <strong class="tw">${esc(appCloseText)}</strong> <span class="hero-cap-sep" aria-hidden="true">•</span> <span class="tw">ประกาศผล</span> <strong class="tw">${esc(annDateText)}</strong>`}
+                    </p>
+                  </div>
+                </div>
+
+                <div class="hero-ubon-director">
+                  <div class="hero-dir-halo-wrap">
+                    <div class="hero-dir-ring r-outer" aria-hidden="true"></div>
+                    <div class="hero-dir-ring r-dash" aria-hidden="true"></div>
+                    <img
+                      src="assets/director-sakhon.png?v=25691229d"
+                      alt="ว่าที่ร้อยเอก ดร.สาคร กิ่งจันทร์ ศึกษาธิการจังหวัดอุบลราชธานี"
+                      class="hero-dir-portrait-img"
+                      width="360"
+                      height="360"
+                      fetchpriority="high"
+                    >
+                    <div class="hero-dir-nameplate">
+                      <strong><span class="tw">ว่าที่ร้อยเอก ดร.สาคร กิ่งจันทร์</span></strong>
+                      <span><span class="tw">ศึกษาธิการจังหวัดอุบลราชธานี</span></span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- สไลด์ที่ 2: แบนเนอร์ตัวอย่างโล่รางวัล 3 มิติ + แสงสีทองวิ่งตามขอบโล่ + ข้อความเปิดจองโล่ล่วงหน้า -->
+            <div class="hero-slide hero-slide-plaque" role="group" aria-roledescription="slide" aria-label="สไลด์ 2 จาก 2" data-slide-title="ตัวอย่างโล่รางวัลเกียรติยศ 3 มิติ และเปิดลงทะเบียนจองโล่ล่วงหน้า">
+              <div class="hero-ubon-bg is-plaque-bg" aria-hidden="true"></div>
+              <div class="hero-fx-layer" aria-hidden="true">
+                <div class="hero-ubon-glow is-left"></div>
+                <span class="hero-pollen p1"></span>
+                <span class="hero-pollen p3"></span>
+                <span class="hero-pollen p5"></span>
+                <span class="hero-pollen p7"></span>
+              </div>
+
+              <div class="container hero-plaque-grid">
+                <div class="hero-plaque-visual" aria-label="ภาพจำลองโล่รางวัลเกียรติยศ 3 มิติ วางคู่กล่องกำมะหยี่สีแดง">
+                  <div class="hero-plaque-stage-floor" aria-hidden="true"></div>
+                  <img
+                    src="assets/velvet-box-studio.png?v=25691229d"
+                    alt="กล่องกำมะหยี่สีแดงบุผ้าต่วนสีงาช้างสำหรับบรรจุโล่รางวัล"
+                    class="hero-velvet-box-img"
+                    width="420"
+                    height="448"
+                    decoding="async"
+                  >
+                  <div class="hero-plaque-3d-wrap">
+                    <img
+                      src="assets/plaque-3d-cutout.png?v=25691229d"
+                      alt="ภาพจำลองโล่รางวัลเกียรติยศทรงเสมา (ตัวอย่างชื่อสมมติ นางสาวสมหญิง รักเรียน)"
+                      class="hero-plaque-cutout-img"
+                      width="346"
+                      height="460"
+                      decoding="async"
+                    >
+                    <svg class="hero-plaque-edge-svg" viewBox="0 0 693 919" aria-hidden="true">
+                      <defs>
+                        <filter id="plaqueEdgeGlow" x="-45%" y="-45%" width="190%" height="190%">
+                          <feGaussianBlur stdDeviation="5.2" result="blur"/>
+                          <feMerge>
+                            <feMergeNode in="blur"/>
+                            <feMergeNode in="SourceGraphic"/>
+                          </feMerge>
+                        </filter>
+                        <clipPath id="plaqueContourClip">
+                          <path d="${PLAQUE_CONTOUR_SVG_D}"/>
+                        </clipPath>
+                        <linearGradient id="plaqueSheenGrad" x1="0%" y1="0%" x2="100%" y2="25%">
+                          <stop offset="0%" stop-color="#ffffff" stop-opacity="0"/>
+                          <stop offset="44%" stop-color="#fffce8" stop-opacity="0.06"/>
+                          <stop offset="50%" stop-color="#ffffff" stop-opacity="0.34"/>
+                          <stop offset="56%" stop-color="#fef08a" stop-opacity="0.06"/>
+                          <stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+                        </linearGradient>
+                      </defs>
+                      <g clip-path="url(#plaqueContourClip)">
+                        <rect class="plaque-svg-sheen" x="-420" y="0" width="420" height="920" fill="url(#plaqueSheenGrad)"/>
+                      </g>
+                      <path class="plaque-rim-base" d="${PLAQUE_CONTOUR_SVG_D}"/>
+                      <path class="plaque-rim-comet c1" d="${PLAQUE_CONTOUR_SVG_D}" filter="url(#plaqueEdgeGlow)"/>
+                      <path class="plaque-rim-comet c2" d="${PLAQUE_CONTOUR_SVG_D}" filter="url(#plaqueEdgeGlow)"/>
+                    </svg>
+                  </div>
+                </div>
+
+                <div class="hero-plaque-copy">
+                  <h2 class="hero-plaque-title">
+                    <span class="tw">ตัวอย่างโล่รางวัลเกียรติยศ</span>
+                    <strong class="hero-plaque-sub tabular"><span class="tw">เปิดลงทะเบียนจองโล่ล่วงหน้า</span> • <span class="tw">งานวันครู ครั้งที่ 71</span></strong>
+                  </h2>
+
+                  <div class="hero-preorder-brief">
+                    <p class="hero-preorder-main">
+                      <span class="tw">เปิดให้ผู้ผ่านการตรวจเอกสารเบื้องต้น</span>
+                      <strong class="hero-key-gold tw">ลงทะเบียนตอบรับล่วงหน้า</strong>
+                      <span class="tw">เฉพาะผู้ประสงค์สั่งทำ</span>
+                      <strong class="hero-key-white tw">“โล่รางวัล”</strong>
+                      <span class="tw">และ</span>
+                      <strong class="hero-key-white tw">“โล่รางวัลพร้อมกล่อง”</strong>
+                      <span class="tw">เพื่อความรวดเร็ว</span><span class="tw">ในการจัดเตรียม</span><span class="tw">และผลิตให้ทันพิธีมอบรางวัล</span>
+                      <strong class="hero-key-gold tw">งานวันครู ครั้งที่ 71</strong>
+                    </p>
+                    <p class="hero-preorder-except">
+                      <span class="tw">ยกเว้น</span>
+                      <strong class="hero-key-gold tw">รางวัลอุบลคุรุคุณากรเพชรเสมา</strong>
+                      <span class="tw">เปิดลงทะเบียนในระบบได้ทันที</span>
+                      <span class="tw">หลังประกาศรายชื่ออย่างเป็นทางการ</span>
+                      <strong class="hero-key-white tw">วันจันทร์ที่ 4 มกราคม 2570</strong>
+                    </p>
+                  </div>
+
+                  <div class="hero-plaque-price-grid">
+                    <div class="hero-price-tile">
+                      <span class="hero-price-name"><span class="tw">โล่รางวัลเกียรติยศ</span> <span class="tw">(เฉพาะโล่)</span></span>
+                      <strong class="hero-price-val tabular">1,000 บาท</strong>
+                    </div>
+                    <div class="hero-price-tile is-featured">
+                      <span class="hero-price-name"><span class="tw">โล่รางวัล</span> <span class="tw">พร้อมกล่องกำมะหยี่สีแดง</span></span>
+                      <strong class="hero-price-val tabular">1,200 บาท</strong>
+                    </div>
+                  </div>
+
+                  <p class="hero-plaque-disclaimer">
+                    <strong class="tw">*ภาพจำลองโล่รางวัลเกียรติยศ</strong>
+                    <span class="tw">(ตัวอย่างชื่อสมมติ “นางสาวสมหญิง รักเรียน” •</span>
+                    <span class="tw">รูปแบบจริงจัดพิมพ์ตามประเภทรางวัลและชื่อผู้ได้รับรางวัล)</span>
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <p class="visually-hidden hero-carousel-status" role="status" aria-live="polite"></p>
+        </div>
+
+        <div class="hero-carousel-bar">
+          <div class="container hero-carousel-bar-inner">
+            <nav class="hero-carousel-markers" aria-label="เลือกแบนเนอร์ที่ต้องการดู">
+              <button type="button" class="hero-marker-btn" aria-current="true">
+                <span class="hero-marker-dot" aria-hidden="true"></span>
+                <span class="hero-marker-label-full">1. ขยายเวลารับสมัครถึง 30 ธ.ค. 69</span>
+                <span class="hero-marker-label-short">ขยายเวลา 30 ธ.ค.</span>
+              </button>
+              <button type="button" class="hero-marker-btn">
+                <span class="hero-marker-dot" aria-hidden="true"></span>
+                <span class="hero-marker-label-full">2. ตัวอย่างโล่รางวัล 3 มิติ + กล่องกำมะหยี่</span>
+                <span class="hero-marker-label-short">ตัวอย่างโล่ 3 มิติ</span>
+              </button>
+            </nav>
+            <button type="button" class="hero-pause-btn" data-hero-pause aria-label="พักการสลับแบนเนอร์อัตโนมัติ">
+              ${U.icon('pause', 14)}<span>พักการเลื่อน</span>
+            </button>
           </div>
         </div>
 
@@ -462,7 +688,7 @@ window.PublicViews = (() => {
               <div class="bento-box primary-accent">
                 <span class="b-label">จำนวนผู้ยื่นใบสมัคร / เสนอชื่อทั้งหมด</span>
                 <span class="b-val tabular"><span data-stat-total>${(stats.totalApplications || 0).toLocaleString()}</span> <small style="font-size:0.95rem; font-weight:500;">ราย</small></span>
-                <span class="b-sub">${deadlinePassed ? `ปิดรับสมัครแล้วเมื่อ <span class="nowrap">${esc(appCloseText)}</span>` : `${isExtendedOpen ? '<strong style="color:var(--purple-900);">ขยายเวลารับสมัคร</strong> • ' : 'ไม่จำกัดจำนวนผู้ได้รับรางวัล • '}<span id="homeDeadlineCountdown" class="tabular">กำลังคำนวณเวลา...</span>`}</span>
+                <span class="b-sub">${deadlinePassed ? `ปิดรับสมัครแล้วเมื่อ <span class="nowrap">${esc(appCloseText)}</span>` : (isExtendedOpen ? `<strong style="color:#FEF08A;">ขยายเวลารับสมัคร</strong>ถึง <span class="nowrap">${esc(appCloseText)}</span>` : 'ไม่จำกัดจำนวนผู้ได้รับรางวัล • เปิดรับสมัครออนไลน์')}</span>
               </div>
               <div class="bento-box">
                 <span class="b-label">สถานะการประกาศผลรางวัล</span>
@@ -620,7 +846,17 @@ window.PublicViews = (() => {
     `;
 
     if (!deadlinePassed) {
-      startCountdownLoop(appCloseIso, 'homeDeadlineCountdown', 'inline');
+      startCountdownLoop(appCloseIso, 'homeHeroCountdown', 'hero-boxes');
+    } else {
+      const cdEl = root.querySelector('#homeHeroCountdown');
+      if (cdEl) {
+        cdEl.innerHTML = `
+          <div class="hero-cd-box"><strong class="tabular">00</strong><span>วัน</span></div>
+          <div class="hero-cd-box"><strong class="tabular">00</strong><span>ชั่วโมง</span></div>
+          <div class="hero-cd-box"><strong class="tabular">00</strong><span>นาที</span></div>
+          <div class="hero-cd-box"><strong class="tabular">00</strong><span>วินาที</span></div>
+        `;
+      }
     }
 
     root.querySelectorAll('[data-apply-award]').forEach(btn => {
@@ -3815,13 +4051,21 @@ window.PublicViews = (() => {
           ` : ''}
 
           <!-- ส่วนเพิ่มสลิปการโอนเงิน (รองรับสูงสุด 5 ใบ พร้อมชื่อบัญชีผู้โอน/ธนาคาร/วัน/เวลา/ยอดเงิน) -->
+          <div id="alreadyPaidReassureBox" class="notice ok hidden" style="margin-top:14px;">
+            ${U.icon('checkCircle', 18)}
+            <div>
+              <strong>ระบบได้รับหลักฐานการโอนเงินของท่านครบตามยอดจองแล้ว — ไม่ต้องแนบสลิปเดิมซ้ำ</strong><br>
+              <span id="alreadyPaidReassureText">หากต้องการแก้ไขเฉพาะชื่อ–สกุล หรือช่องทางรับรางวัล สามารถกดปุ่มยืนยันด้านล่างได้ทันที (กดปุ่มเพิ่มสลิปเฉพาะกรณีท่านโอนเงินเพิ่มจากยอดเดิมเท่านั้น)</span>
+            </div>
+          </div>
+
           <div style="margin-top:16px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px;">
               <div>
-                <strong style="color:var(--purple-950); font-size:0.95rem;">แนบหลักฐานการโอนเงิน${existingSlips.length ? 'เพิ่มเติม (กรณีโอนเพิ่มจากยอดเดิม)' : ''}</strong>
-                <div style="font-size:0.82rem; color:var(--ink-muted);">กรุณาระบุชื่อ–สกุลเจ้าของบัญชีที่โอน ธนาคาร วันที่ เวลา และยอดเงินให้ตรงกับสลิป (กรณีให้ผู้อื่นโอนแทน ให้กรอกชื่อเจ้าของบัญชีที่โอนจริง)</div>
+                <strong style="color:var(--purple-950); font-size:0.95rem;">แนบหลักฐานการโอนเงิน${existingSlips.length ? 'เพิ่มเติม (เฉพาะกรณีโอนเพิ่มจากยอดเดิม)' : ''}</strong>
+                <div style="font-size:0.82rem; color:var(--ink-muted);">กรุณาระบุชื่อ–สกุลเจ้าของบัญชีที่โอน ธนาคาร วันที่ เวลา และยอดเงินให้ตรงกับสลิป (กรณีให้ผู้อื่นโอนแทน ให้กรอกชื่อเจ้าของบัญชีที่โอนจริง • ห้ามแนบสลิปใบเดิมซ้ำ)</div>
               </div>
-              <button type="button" class="btn btn-secondary btn-sm" id="btnAddNewSlipRow">${U.icon('plus', 14)} เพิ่มสลิปการโอนเงิน</button>
+              <button type="button" class="btn btn-secondary btn-sm" id="btnAddNewSlipRow">${U.icon('plus', 14)} ${existingSlips.length ? 'แนบสลิปโอนเงินเพิ่มเติม (กรณีโอนเพิ่ม)' : 'เพิ่มสลิปการโอนเงิน'}</button>
             </div>
             <div id="newSlipsContainer"></div>
           </div>
@@ -3880,7 +4124,7 @@ window.PublicViews = (() => {
       btnAddNewSlipRow.disabled = totalCnt >= 5;
       btnAddNewSlipRow.innerHTML = totalCnt >= 5
         ? 'แนบครบสูงสุด 5 ใบแล้ว'
-        : `${U.icon('plus', 14)} เพิ่มสลิปการโอนเงิน (ใบที่ ${totalCnt + 1}/5)`;
+        : `${U.icon('plus', 14)} ${existingSlips.length ? `แนบสลิปโอนเงินเพิ่มเติม (เฉพาะกรณีโอนเพิ่ม • ใบที่ ${totalCnt + 1}/5)` : `เพิ่มสลิปการโอนเงิน (ใบที่ ${totalCnt + 1}/5)`}`;
       // Renumber visible slip cards cleanly
       getNewSlipCards().forEach((card, i) => {
         const titleEl = card.querySelector('[data-sl-title]');
@@ -3986,9 +4230,19 @@ window.PublicViews = (() => {
       if (listEl) listEl.innerHTML = lines.join('');
       if (totalEl) totalEl.textContent = `${total.toLocaleString()} บาท`;
 
-      const draftSum = readNewSlipsDraft().reduce((s, x) => s + (x.amount > 0 ? x.amount : 0), 0);
+      const draftListNow = readNewSlipsDraft();
+      const draftSum = draftListNow.reduce((s, x) => s + (x.amount > 0 ? x.amount : 0), 0);
       const combinedSlipSum = Math.round((existingSlipsSum + draftSum) * 100) / 100;
       const diff = Math.round((combinedSlipSum - total) * 100) / 100;
+      const paidBox = host.querySelector('#alreadyPaidReassureBox');
+      const paidTxt = host.querySelector('#alreadyPaidReassureText');
+      if (paidBox) {
+        const alreadyCovered = existingSlips.length > 0 && total > 0 && existingSlipsSum >= total;
+        paidBox.classList.toggle('hidden', !alreadyCovered);
+        if (alreadyCovered && paidTxt) {
+          paidTxt.textContent = `ท่านแนบสลิปเดิมไว้แล้ว ${existingSlips.length} ใบ (รวม ${existingSlipsSum.toLocaleString()} บาท จากยอดจอง ${total.toLocaleString()} บาท) — ไม่ต้องแนบสลิปเดิมซ้ำ หากต้องการแก้เฉพาะชื่อ–สกุลหรือช่องทางรับรางวัล กดยืนยันด้านล่างได้ทันที`;
+        }
+      }
       if (balEl) {
         if (total <= 0) {
           balEl.className = 'slip-balance-banner is-over';
@@ -4101,6 +4355,36 @@ window.PublicViews = (() => {
           window.App.toast(`สลิปใบที่ ${no}: กรุณาเลือกไฟล์ภาพหรือ PDF ของสลิปการโอนเงิน`, 'err');
           s.card.querySelector('[data-sl-file]')?.focus();
           return;
+        }
+      }
+
+      // ป้องกันการแนบสลิปใบเดิมซ้ำ (เทียบกับสลิปเดิมในระบบ และเทียบระหว่างสลิปใหม่ด้วยกันเอง)
+      const normSlipKey = (bk, dt, tm, am) => `${String(bk || '').trim().toLowerCase().replace(/\s+/g, '')}|${String(dt || '').trim()}|${String(tm || '').trim()}|${Math.round(Number(am || 0) * 100)}`;
+      const seenKeys = new Set();
+      const seenFiles = new Set();
+      existingSlips.forEach((es) => {
+        if (!es.legacy && es.transferDate && es.transferTime) {
+          seenKeys.add(normSlipKey(es.bankName, es.transferDate, es.transferTime, es.amount));
+        }
+      });
+      for (let i = 0; i < newSlips.length; i++) {
+        const s = newSlips[i];
+        const no = existingSlips.length + i + 1;
+        const mKey = normSlipKey(s.bankName, s.transferDate, s.transferTime, s.amount);
+        if (seenKeys.has(mKey)) {
+          window.App.toast(`สลิปใบที่ ${no}: ข้อมูลธนาคาร วันที่ เวลา และยอดเงินซ้ำกับสลิปที่บันทึกไว้แล้ว ระบบบันทึกสลิปเดิมไว้เรียบร้อย ไม่ต้องแนบซ้ำ`, 'err');
+          s.card.querySelector('[data-sl-time]')?.focus();
+          return;
+        }
+        seenKeys.add(mKey);
+        if (s.file) {
+          const fKey = `${s.file.name}|${s.file.size}|${s.file.lastModified}`;
+          if (seenFiles.has(fKey)) {
+            window.App.toast(`สลิปใบที่ ${no}: ท่านเลือกไฟล์ภาพสลิปใบเดียวกันซ้ำ กรุณาลบช่องสลิปซ้ำออกก่อนส่ง`, 'err');
+            s.card.querySelector('[data-sl-file]')?.focus();
+            return;
+          }
+          seenFiles.add(fKey);
         }
       }
 
