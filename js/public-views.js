@@ -792,7 +792,8 @@ window.PublicViews = (() => {
     const f = String(firstName || '').trim().replace(/\s+/g, ' ');
     const l = String(lastName || '').trim().replace(/\s+/g, ' ');
     if (!p && !f && !l) return '';
-    return `${p}${f}${l ? ' ' + l : ''}`.trim();
+    const needSpaceAfterPrefix = p && f && (/[A-Za-z]$/.test(p) || /\.$/.test(p) || /^[A-Za-z]/.test(f));
+    return `${p}${needSpaceAfterPrefix ? ' ' : ''}${f}${l ? ' ' + l : ''}`.trim();
   }
 
   function parseClientSlips(conf) {
@@ -1144,7 +1145,7 @@ window.PublicViews = (() => {
             <div class="form-grid" style="margin-bottom:16px;">
               <div class="field">
                 <label for="sc_citizenId">เลขประจำตัวประชาชน 13 หลัก หรือเลข Work Permit ${isNom ? '(ผู้ได้รับการเสนอชื่อ)' : ''} <span class="req">*</span></label>
-                <input type="text" id="sc_citizenId" value="${esc(prev.citizenId ? U.formatCitizenId(prev.citizenId) : '')}" maxlength="24" placeholder="X-XXXX-XXXXX-XX-X หรือเลข Work Permit" required>
+                <input type="text" id="sc_citizenId" value="${esc(prev.citizenId ? (prev.isForeignWorkPermit ? U.normalizeIdentityId(prev.citizenId) : U.formatCitizenId(prev.citizenId)) : '')}" maxlength="24" placeholder="X-XXXX-XXXXX-XX-X หรือเลข Work Permit" required>
                 <label style="display:inline-flex; align-items:center; gap:7px; margin-top:6px; font-size:0.83rem; font-weight:600; color:var(--purple-900); cursor:pointer;">
                   <input type="checkbox" id="sc_isForeignWp" ${prev.isForeignWorkPermit ? 'checked' : ''} style="width:16px; height:16px; accent-color:var(--purple-800);">
                   <span>ครูต่างชาติ (ใช้เลข Work Permit / หนังสือเดินทาง แทนเลข ปชช. 13 หลัก)</span>
@@ -1317,7 +1318,8 @@ window.PublicViews = (() => {
               prefix: readScPrefix() || (prefixSelEl?.value || '').trim(),
               firstName: fnEl.value.trim(),
               lastName: lnEl.value.trim(),
-              citizenId: root.querySelector('#sc_citizenId').value.replace(/\D/g, ''),
+              citizenId: U.normalizeIdentityId(root.querySelector('#sc_citizenId').value),
+              isForeignWorkPermit: !!root.querySelector('#sc_isForeignWp')?.checked,
               startDate: readThaiDateIso('sc_startDate') !== 'INVALID' ? readThaiDateIso('sc_startDate') : ''
             };
             applyState.selectedAward = b.getAttribute('data-alt-award');
@@ -1428,8 +1430,12 @@ window.PublicViews = (() => {
       if (!cidEl || !cidHint) return;
       const isWp = !!wpChkEl?.checked;
       if (isWp) {
-        cidEl.placeholder = 'เช่น WP340012345 หรือเลข Work Permit / Passport';
+        cidEl.placeholder = 'เช่น 0169340000081 หรือเลข Work Permit / Passport';
         const norm = U.normalizeIdentityId(cidEl.value);
+        // ลบขีดรูปแบบบัตร ปชช. ออกอัตโนมัติเมื่อติ๊กครูต่างชาติ เพื่อแสดงเลข Work Permit จริงตรงตามบัตร
+        if (cidEl.value.includes('-') && /^[0-9\-]+$/.test(cidEl.value.trim())) {
+          cidEl.value = norm;
+        }
         if (!norm.length) {
           cidHint.textContent = 'กรอกเลขใบอนุญาตทำงาน (Work Permit) หรือเลขหนังสือเดินทาง 5–20 หลัก';
           cidHint.style.color = '';
@@ -1449,6 +1455,13 @@ window.PublicViews = (() => {
         return;
       }
       const digits = cidEl.value.replace(/\D/g, '').slice(0, 13);
+      // เลขใบอนุญาตทำงานของกรมการจัดหางาน (Work Permit 13 หลัก) มักขึ้นต้นด้วยเลข 0 (บัตร ปชช. ไทยไม่ขึ้นต้นด้วย 0)
+      if (/^0\d{12}$/.test(digits)) {
+        if (wpChkEl) wpChkEl.checked = true;
+        cidEl.value = digits;
+        syncCidValidation();
+        return;
+      }
       cidEl.value = U.formatCitizenId(digits);
       if (!digits.length) {
         cidHint.textContent = 'ใช้ตรวจสอบสิทธิ์ 1 ท่านต่อ 1 รางวัล และป้องกันการกรอกซ้ำ';
@@ -1702,6 +1715,7 @@ window.PublicViews = (() => {
           firstName,
           lastName,
           citizenId,
+          isForeignWorkPermit: isForeignWorkPermit || /^0\d{12}$/.test(citizenId) || /[A-Z]/.test(citizenId),
           startDate: startDate || '',
           nomineeStatus: nomineeStatus || 'ปฏิบัติหน้าที่อยู่',
           tenureText: res.tenure ? res.tenure.text : '-',
@@ -1806,8 +1820,8 @@ window.PublicViews = (() => {
             <div style="display:flex; gap:10px; align-items:flex-start;">
               ${U.icon('checkCircle', 20)}
               <div>
-                <strong>ผ่านการคัดกรองคุณสมบัติเบื้องต้นเรียบร้อยแล้ว:</strong> ${esc(sc.prefix)}${esc(sc.firstName)} ${esc(sc.lastName)} •
-                เลข ปชช. <span class="tabular">${U.formatCitizenId(sc.citizenId)}</span> •
+                <strong>ผ่านการคัดกรองคุณสมบัติเบื้องต้นเรียบร้อยแล้ว:</strong> ${esc(buildEngravedFullName(sc.prefix, sc.firstName, sc.lastName))} •
+                ${sc.isForeignWorkPermit ? `เลข Work Permit / Passport <span class="tabular">${esc(sc.citizenId)}</span>` : `เลข ปชช. <span class="tabular">${U.formatCitizenId(sc.citizenId)}</span>`} •
                 อายุงานถึง 25 ธ.ค. 2569: <strong class="tabular">${esc(sc.tenureText)}</strong>
               </div>
             </div>

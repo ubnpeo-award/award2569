@@ -756,7 +756,8 @@ window.ApiClient = (() => {
       if (db.settings.applicationOpen !== 'TRUE') return { ok: false, error: 'ขณะนี้ปิดรับการยื่นใบสมัครแล้ว' };
       const award = window.AWARD_DATA.getAwardByCode(data.awardCode);
       const cid = window.Utils.normalizeIdentityId(data.citizenId);
-      if (!window.Utils.isValidApplicantId(cid, !!data.isForeignWorkPermit)) return { ok: false, error: 'เลขประจำตัวประชาชน 13 หลัก หรือเลข Work Permit ไม่ถูกต้อง' };
+      const allowWpDemo = !!data.isForeignWorkPermit || /[A-Z]/.test(cid) || /^0\d{12}$/.test(cid);
+      if (!window.Utils.isValidApplicantId(cid, allowWpDemo)) return { ok: false, error: 'เลขประจำตัวประชาชน 13 หลัก หรือเลข Work Permit ไม่ถูกต้อง' };
 
       if (award.code === 'PS') {
         const pastHit = window.AWARD_DATA.findPastPhetSemaWinner(data.firstName, data.lastName, db.pastPhetSema);
@@ -1348,7 +1349,8 @@ window.ApiClient = (() => {
       if (!prefix || !firstName || !lastName) return { ok: false, error: 'กรุณากรอกคำนำหน้า ชื่อ และนามสกุลให้ครบถ้วน' };
 
       const cid = window.Utils.normalizeIdentityId(data.citizenId);
-      if (cid && !window.Utils.isValidApplicantId(cid, !!data.isForeignWorkPermit)) return { ok: false, error: 'เลขประจำตัวประชาชน 13 หลัก หรือเลข Work Permit ไม่ถูกต้อง' };
+      const allowWpEditDemo = !!data.isForeignWorkPermit || /[A-Z]/.test(cid) || /^0\d{12}$/.test(cid);
+      if (cid && !window.Utils.isValidApplicantId(cid, allowWpEditDemo)) return { ok: false, error: 'เลขประจำตัวประชาชน 13 หลัก หรือเลข Work Permit ไม่ถูกต้อง' };
       if (cid && cid !== window.Utils.normalizeIdentityId(app.citizenId) && db.settings.allowDuplicateAcrossAwards !== 'TRUE') {
         const dup = db.applications.find(a => a.status !== 'ยกเลิก' && a.appCode !== code && window.Utils.normalizeIdentityId(a.citizenId) === cid);
         if (dup) return { ok: false, error: `เลขประจำตัวประชาชนนี้ซ้ำกับใบสมัครรหัส ${dup.appCode} (${dup.fullName})` };
