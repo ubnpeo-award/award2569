@@ -520,6 +520,9 @@ window.PortalViews = (() => {
     const pendingStaff = activeApps.filter(a => a.status === 'รอเจ้าหน้าที่ตรวจสอบ').length;
     const readyEval = activeApps.filter(a => a.status === 'ผ่านคุณสมบัติ-รอคัดเลือก').length;
     const passedCount = activeApps.filter(a => a.status === 'ผ่านการคัดเลือก').length;
+    const failedEvalCount = activeApps.filter(a => a.status === 'ไม่ผ่านการคัดเลือก').length;
+    const otherExtraCount = activeApps.length - pendingStaff - readyEval - passedCount - failedEvalCount;
+    const remainingTotal = failedEvalCount + otherExtraCount;
     const publishedCount = activeApps.filter(a => String(a.published).toUpperCase() === 'TRUE').length;
     const totalVisits = Number(visits?.total ?? visits?.totalVisits ?? 0);
     const todayVisits = Number(visits?.today ?? visits?.todayVisits ?? 0);
@@ -543,7 +546,7 @@ window.PortalViews = (() => {
 
       <section class="page-section">
         <div class="container">
-          <div class="summary-strip">
+          <div class="summary-strip summary-strip-6">
             <div class="summary-cell">
               <span class="s-label">${user.role === 'committee' ? 'ผลงานในความรับผิดชอบ' : 'ใบสมัครทั้งหมด'}</span>
               <span class="s-val tabular">${activeApps.length.toLocaleString()}</span>
@@ -563,6 +566,11 @@ window.PortalViews = (() => {
               <span class="s-label">ผ่านการคัดเลือก</span>
               <span class="s-val tabular">${passedCount.toLocaleString()}</span>
               <span class="s-sub">ขึ้นประกาศแล้ว ${publishedCount.toLocaleString()} คน</span>
+            </div>
+            <div class="summary-cell">
+              <span class="s-label">${otherExtraCount > 0 ? 'ไม่ผ่าน / สถานะอื่น' : 'ไม่ผ่านการคัดเลือก'}</span>
+              <span class="s-val tabular" style="${remainingTotal > 0 ? 'color:#B91C1C;' : ''}">${remainingTotal.toLocaleString()}</span>
+              <span class="s-sub">${otherExtraCount > 0 ? `ไม่ผ่าน ${failedEvalCount.toLocaleString()} • อื่นๆ ${otherExtraCount.toLocaleString()}` : (failedEvalCount > 0 ? 'ไม่ผ่านเกณฑ์ประเมิน' : 'ครบทุกรายการ')}</span>
             </div>
             <div class="summary-cell">
               <span class="s-label">สถานะรอบประเมิน</span>
@@ -837,7 +845,7 @@ window.PortalViews = (() => {
         <div class="notice ${isPub ? 'ok' : 'warn'}">
           ${U.icon(isPub ? 'checkCircle' : 'alertCircle', 18)}
           <div>
-            <strong>สถานะหน้าประกาศผลสาธารณะ:</strong> ${isPub ? (U.isAnnouncementDateReached(settings.announcementUnlockIso) ? 'กำลังเปิดเผยแพร่รายชื่อที่อนุมัติแล้วและการ์ดผลคะแนนบนหน้าเว็บไซต์ (เปิดระบบตอบรับรางวัลพร้อมกันแล้ว)' : `เปิดสวิตช์เตรียมไว้แล้ว (หน้าประกาศผล การ์ดผลคะแนน และแบบตอบรับจะปลดล็อกอัตโนมัติ ${esc(settings.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570')})`) : `ยังไม่เปิดเผยแพร่สาธารณะ (ล็อกหน้าประกาศผลไว้จนถึง ${esc(settings.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570')})`}<br>
+            <strong>สถานะหน้าประกาศผลสาธารณะ:</strong> ${isPub ? (U.isAnnouncementDateReached(settings.announcementUnlockIso) ? 'กำลังเปิดเผยแพร่รายชื่อที่อนุมัติแล้วบนหน้าเว็บไซต์ (เปิดระบบตอบรับรางวัลครบ 5 รางวัลพร้อมกันแล้ว)' : `เปิดสวิตช์เตรียมไว้แล้ว (หน้าประกาศผลและแบบตอบรับจะปลดล็อกอัตโนมัติ ${esc(U.formatAnnouncementDateLabel(settings.announcementDateText))})`) : `ยังไม่เปิดเผยแพร่สาธารณะ (กำหนดประกาศผล ${esc(U.formatAnnouncementDateLabel(settings.announcementDateText))})`}<br>
             <strong>เกณฑ์ผ่าน (แนวทางที่ 1):</strong> แนบท้าย 1–2 คะแนนเฉลี่ย <strong>≥ ${passTh}%</strong> • รางวัลอุบลเสมาจริยากร <strong>ผ่าน/ไม่ผ่าน</strong> • ${fbTh < passTh ? `ผู้ยื่นรางวัลอุบลคุรุคุณากรเพชรเสมาที่ได้ <strong>${fbTh}–${(passTh - 0.01).toFixed(2)}%</strong> ได้สิทธิ์กดโอนรับรางวัลอุบลคุรุคุณากรราชธานีแทน` : `ตั้งเกณฑ์สิทธิ์โอนรับรางวัลอุบลคุรุคุณากรราชธานีไว้ที่ ≥ ${fbTh}% (กรุณาอัปเดตเกณฑ์ผ่านเป็น 95% ในหน้าตั้งค่าหรือรัน setupDatabase)`} • <strong>เรียงลำดับตามอายุราชการ/อายุงาน (มาก → น้อย)</strong>
           </div>
         </div>
@@ -1235,26 +1243,159 @@ window.PortalViews = (() => {
       renderAdminOverviewTab(host, root);
     });
 
-    host.querySelector('#btnBulkPublish')?.addEventListener('click', async () => {
-      if (!confirm('ยืนยันอนุมัติผู้ที่มีสถานะ "ผ่านการคัดเลือก" ทุกรายการขึ้นสู่ประกาศผลใช่หรือไม่?')) return;
-      const r = await window.ApiClient.call('adminBulkPublishPassed', { awardCode: 'ALL' });
-      if (r.ok) {
-        window.App.toast(`อนุมัติขึ้นประกาศผลเพิ่มเติมจำนวน ${r.publishedCount} รายการ`, 'ok');
-        window.App.refreshBootstrap(true);
-        renderPortal(root, { forceNetwork: true });
-      } else {
-        window.App.toast(r.error, 'err');
-      }
+    host.querySelector('#btnBulkPublish')?.addEventListener('click', () => {
+      const activeList = (applications || []).filter(a => a.status !== 'ยกเลิก');
+      const alreadyPassed = activeList.filter(a => a.status === 'ผ่านการคัดเลือก');
+      const pendingEval = activeList.filter(a => a.status === 'ผ่านคุณสมบัติ-รอคัดเลือก');
+      const otherActive = activeList.filter(a => a.status !== 'ผ่านการคัดเลือก' && a.status !== 'ผ่านคุณสมบัติ-รอคัดเลือก');
+      const alreadyPub = activeList.filter(a => String(a.published).toUpperCase() === 'TRUE');
+
+      const modalHtml = `
+        <div class="modal-header">
+          <h3>อนุมัติรายชื่อผู้ผ่านการคัดเลือกขึ้นประกาศผลรางวัล</h3>
+          <button type="button" class="modal-close" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
+        </div>
+        <div class="modal-body">
+          <div class="summary-strip" style="grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); margin-bottom:16px;">
+            <div class="summary-cell" style="background:var(--gold-50);"><span class="s-label">ใบสมัครทั้งหมด (ไม่ยกเลิก)</span><strong class="tabular" style="color:var(--purple-950);">${activeList.length.toLocaleString()} ราย</strong></div>
+            <div class="summary-cell"><span class="s-label">ผ่านคัดเลือกแล้ว</span><strong class="tabular" style="color:#15803D;">${alreadyPassed.length.toLocaleString()} ราย</strong></div>
+            <div class="summary-cell"><span class="s-label">รอ/กำลังคัดเลือก</span><strong class="tabular">${pendingEval.length.toLocaleString()} ราย</strong></div>
+            <div class="summary-cell"><span class="s-label">สถานะอื่น</span><strong class="tabular">${otherActive.length.toLocaleString()} ราย</strong></div>
+          </div>
+
+          <div class="notice info" style="margin-bottom:14px;">
+            ${U.icon('checkCircle', 18)}
+            <div>
+              <strong>ขึ้นประกาศแล้วปัจจุบัน ${alreadyPub.length.toLocaleString()} ราย</strong><br>
+              เมื่อกดอนุมัติ ระบบจะบันทึกสถานะ <strong>“ผ่านการคัดเลือก”</strong> และขึ้นประกาศผลแบบชุดเดียว (ใช้เวลา ~2–3 วินาที) โดยหน้าประกาศผลสาธารณะจะแสดงว่า <strong>“ผ่านเกณฑ์ร้อยละ 95 ขึ้นไป”</strong> และจะเผยแพร่ให้ผู้สมัครเห็นก็ต่อเมื่อกดปุ่มสีเขียว <strong>“เปิดเผยแพร่ประกาศผล”</strong> เท่านั้นค่ะ
+            </div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <button type="button" class="btn btn-gold" id="btnConfirmApproveAllActive" style="justify-content:center; padding:13px 16px;">
+              ${U.icon('checkCircle', 17)} อนุมัติผ่านและขึ้นประกาศผลทั้งหมดรวดเดียว (${activeList.length.toLocaleString()} ราย)
+            </button>
+            <button type="button" class="btn btn-secondary" id="btnConfirmApprovePassedOnly" style="justify-content:center;">
+              อนุมัติขึ้นประกาศเฉพาะผู้ที่มีสถานะ “ผ่านการคัดเลือก” แล้ว (${alreadyPassed.length.toLocaleString()} ราย)
+            </button>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="window.App.closeModal()">ยกเลิก</button>
+        </div>
+      `;
+      window.App.openModal(modalHtml);
+
+      const runBulk = async (mode, btnEl) => {
+        const confirmMsg = mode === 'all_active'
+          ? `ยืนยันอนุมัติผ่านการคัดเลือกและขึ้นประกาศผลทั้งหมดรวดเดียว ${activeList.length.toLocaleString()} รายใช่หรือไม่?\n(รายการที่ยกเลิกจะไม่ถูกนำขึ้นประกาศ)`
+          : `ยืนยันอนุมัติเฉพาะผู้ที่มีสถานะ "ผ่านการคัดเลือก" จำนวน ${alreadyPassed.length.toLocaleString()} รายขึ้นประกาศผลใช่หรือไม่?`;
+        if (!confirm(confirmMsg)) return;
+        const b1 = document.getElementById('btnConfirmApproveAllActive');
+        const b2 = document.getElementById('btnConfirmApprovePassedOnly');
+        if (b1) b1.disabled = true;
+        if (b2) b2.disabled = true;
+        if (btnEl) btnEl.textContent = 'กำลังบันทึกอนุมัติและขึ้นประกาศผลทั้งหมด...';
+        const r = await window.ApiClient.call('adminBulkPublishPassed', { awardCode: 'ALL', mode });
+        if (r.ok) {
+          window.App.closeModal();
+          const msg = mode === 'all_active'
+            ? `อนุมัติผ่านและขึ้นประกาศผลทั้งหมดเรียบร้อยแล้ว รวม ${Number(r.totalApproved || r.publishedCount || 0).toLocaleString()} ราย (ขึ้นประกาศเพิ่ม ${Number(r.publishedCount || 0).toLocaleString()} ราย)`
+            : `อนุมัติขึ้นประกาศผลเพิ่มเติมจำนวน ${Number(r.publishedCount || 0).toLocaleString()} รายการ`;
+          window.App.toast(msg, 'ok');
+          window.App.refreshBootstrap(true);
+          renderPortal(root, { forceNetwork: true });
+        } else {
+          if (b1) b1.disabled = false;
+          if (b2) b2.disabled = false;
+          window.App.toast(r.error || 'อนุมัติไม่สำเร็จ', 'err');
+        }
+      };
+
+      document.getElementById('btnConfirmApproveAllActive')?.addEventListener('click', (e) => runBulk('all_active', e.currentTarget));
+      document.getElementById('btnConfirmApprovePassedOnly')?.addEventListener('click', (e) => runBulk('passed_only', e.currentTarget));
     });
 
     host.querySelector('#btnTogglePublicAnn')?.addEventListener('click', async () => {
-      const nextVal = isPub ? 'FALSE' : 'TRUE';
-      const r = await window.ApiClient.call('adminUpdateSettings', { settings: { announcementPublished: nextVal } });
-      if (r.ok) {
-        window.App.toast(nextVal === 'TRUE' ? 'เปิดเผยแพร่ประกาศผลหน้าเว็บไซต์แล้ว' : 'ปิดการเผยแพร่ประกาศผลแล้ว', 'ok');
-        window.App.refreshBootstrap(true);
-        renderPortal(root, { forceNetwork: true });
+      if (isPub) {
+        if (!confirm('ยืนยันปิดการเผยแพร่หน้าประกาศผลสาธารณะชั่วคราวใช่หรือไม่?')) return;
+        const r = await window.ApiClient.call('adminUpdateSettings', { settings: { announcementPublished: 'FALSE' } });
+        if (r.ok) {
+          window.App.toast('ปิดการเผยแพร่ประกาศผลแล้ว', 'ok');
+          window.App.refreshBootstrap(true);
+          renderPortal(root, { forceNetwork: true });
+        }
+        return;
       }
+
+      const dateReached = U.isAnnouncementDateReached(settings.announcementUnlockIso);
+      if (dateReached) {
+        const r = await window.ApiClient.call('adminUpdateSettings', { settings: { announcementPublished: 'TRUE' } });
+        if (r.ok) {
+          window.App.toast('เปิดเผยแพร่ประกาศผลหน้าเว็บไซต์แล้ว!', 'ok');
+          window.App.refreshBootstrap(true);
+          renderPortal(root, { forceNetwork: true });
+        }
+        return;
+      }
+
+      const unlockModalHtml = `
+        <div class="modal-header">
+          <h3>เลือกเวลาเปิดเผยแพร่หน้าประกาศผลรางวัล</h3>
+          <button type="button" class="modal-close" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
+        </div>
+        <div class="modal-body">
+          <div class="notice info" style="margin-bottom:14px;">
+            ${U.icon('calendar', 18)}
+            <div>
+              ขณะนี้ระบบตั้งเวลาปลดล็อกอัตโนมัติไว้ที่ <strong>${esc(U.formatAnnouncementDateLabel(settings.announcementDateText))}</strong><br>
+              ท่านต้องการให้ผู้สมัครเห็นรายชื่อในเมนู <strong>ประกาศผล / ตรวจสถานะ / ตอบรับรางวัล (ครบ 5 รางวัล)</strong> ทันทีตอนนี้เลย หรือตั้งเปิดเตรียมไว้ให้ปลดล็อกตามกำหนดเวลา?
+            </div>
+          </div>
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            <button type="button" class="btn btn-success" id="btnPublishImmediateNow" style="justify-content:center; padding:12px 16px;">
+              ${U.icon('checkCircle', 17)} เปิดเผยแพร่ประกาศผลทันทีตอนนี้เลย (ปลดล็อกเวลาทันที)
+            </button>
+            <button type="button" class="btn btn-secondary" id="btnPublishScheduleWait" style="justify-content:center;">
+              เปิดสวิตช์เตรียมไว้ (ให้ปลดล็อกอัตโนมัติตามเวลาที่ตั้งไว้ในหน้าตั้งค่า)
+            </button>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" onclick="window.App.closeModal()">ยกเลิก</button>
+        </div>
+      `;
+      window.App.openModal(unlockModalHtml);
+
+      document.getElementById('btnPublishImmediateNow')?.addEventListener('click', async (e) => {
+        e.currentTarget.disabled = true;
+        e.currentTarget.textContent = 'กำลังเปิดเผยแพร่ประกาศผล...';
+        const bkk = new Date(Date.now() + 7 * 3600 * 1000);
+        const p = n => String(n).padStart(2, '0');
+        const nowBkkIso = `${bkk.getUTCFullYear()}-${p(bkk.getUTCMonth() + 1)}-${p(bkk.getUTCDate())}T${p(bkk.getUTCHours())}:${p(bkk.getUTCMinutes())}:00+07:00`;
+        const r = await window.ApiClient.call('adminUpdateSettings', {
+          settings: { announcementPublished: 'TRUE', announcementUnlockIso: nowBkkIso }
+        });
+        if (r.ok) {
+          window.App.closeModal();
+          window.App.toast('เปิดเผยแพร่ประกาศผลหน้าเว็บไซต์ทันทีเรียบร้อยแล้ว!', 'ok');
+          window.App.refreshBootstrap(true);
+          renderPortal(root, { forceNetwork: true });
+        } else {
+          window.App.toast(r.error || 'บันทึกไม่สำเร็จ', 'err');
+        }
+      });
+
+      document.getElementById('btnPublishScheduleWait')?.addEventListener('click', async (e) => {
+        e.currentTarget.disabled = true;
+        const r = await window.ApiClient.call('adminUpdateSettings', { settings: { announcementPublished: 'TRUE' } });
+        if (r.ok) {
+          window.App.closeModal();
+          window.App.toast('เปิดสวิตช์เตรียมประกาศผลไว้แล้ว (ปลดล็อกอัตโนมัติตามกำหนดเวลา)', 'ok');
+          window.App.refreshBootstrap(true);
+          renderPortal(root, { forceNetwork: true });
+        }
+      });
     });
 
     host.querySelector('#btnExportAllApps')?.addEventListener('click', () => {
@@ -4875,7 +5016,7 @@ window.PortalViews = (() => {
         <div class="notice ${settings.confirmationOpen !== 'FALSE' ? 'ok' : 'warn'}">
           ${U.icon('alertCircle', 18)}
           <div>
-            สถานะเปิดรับตอบรับ: <strong>${earlyEnabled ? 'เปิดรอบตอบรับล่วงหน้าแล้ว 4 ประเภทรางวัล (รางวัลอุบลคุรุคุณากรราชธานี, รางวัลอุบลเสมาคุณูปการ, รางวัลอุบลเสมาปูชนียกร และรางวัลอุบลเสมาจริยากร) • รางวัลอุบลคุรุคุณากรเพชรเสมาเปิดตอบรับภายหลังประกาศผลภายในวันจันทร์ที่ 4 มกราคม 2570' : (settings.confirmationOpen !== 'FALSE' ? 'เปิดอัตโนมัติพร้อมประกาศผลภายใน 4 ม.ค. 2570' : 'ปิดไว้ชั่วคราว')}</strong> •
+            สถานะเปิดรับตอบรับ: <strong>${earlyEnabled ? 'เปิดรอบตอบรับล่วงหน้าแล้ว 4 ประเภทรางวัล (รางวัลอุบลคุรุคุณากรราชธานี, รางวัลอุบลเสมาคุณูปการ, รางวัลอุบลเสมาปูชนียกร และรางวัลอุบลเสมาจริยากร) • รางวัลอุบลคุรุคุณากรเพชรเสมาเปิดตอบรับภายหลังประกาศผลภายในวันที่ 4 มกราคม 2570' : (settings.confirmationOpen !== 'FALSE' ? 'เปิดอัตโนมัติพร้อมประกาศผลภายในวันที่ 4 มกราคม 2570' : 'ปิดไว้ชั่วคราว')}</strong> •
             อัตราค่าจัดทำที่เปิดสั่งจอง: ${certEnabled ? `เกียรติบัตร <strong>${certFeeShow.toLocaleString()} บาท</strong> | ` : '<strong>เฉพาะโล่รางวัลเกียรติยศ</strong> (ยอดเกียรติบัตรเดิมยังเก็บในบัญชีครบ) | '}โล่รางวัล <strong>${plaqueFeeShow.toLocaleString()} บาท</strong> | โล่รางวัลพร้อมกล่อง <strong>${plaqueBoxFeeShow.toLocaleString()} บาท</strong> | ค่าจัดส่งไปรษณีย์ <strong>${shipFeeShow.toLocaleString()} บาท</strong>
           </div>
         </div>
@@ -5235,7 +5376,7 @@ window.PortalViews = (() => {
         `✅ วิธีเข้าใช้งานง่ายมาก: กรอกเพียง “เลขประจำตัวประชาชน 13 หลัก” ก็เข้าทำแบบตอบรับได้ทันที (ไม่ต้องจำรหัสใบสมัครครับ)\n` +
         `🏆 รายการที่เปิดสั่งจอง: โล่รางวัล (1,000 บาท) หรือ โล่รางวัลพร้อมกล่อง (1,200 บาท)\n` +
         `🛡️ กรณีไม่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการ ศธจ.อุบลราชธานีคืนค่าใช้จ่ายเต็มจำนวน 100%\n` +
-        `🔒 หมายเหตุ: รางวัลอุบลคุรุคุณากรเพชรเสมา เปิดให้ตอบรับภายหลังประกาศผลอย่างเป็นทางการภายในวันจันทร์ที่ 4 มกราคม 2570\n` +
+        `🔒 หมายเหตุ: รางวัลอุบลคุรุคุณากรเพชรเสมา เปิดให้ตอบรับภายหลังประกาศผลอย่างเป็นทางการภายในวันที่ 4 มกราคม 2570\n` +
         `☎️ สอบถามเพิ่มเติม: กลุ่มบริหารงานบุคคล ศธจ.อุบลราชธานี โทร. 045-959-660 ต่อ 105 หรือ LINE OA @695mmoke`;
       try {
         await navigator.clipboard.writeText(directorMsg);
@@ -5268,7 +5409,7 @@ window.PortalViews = (() => {
         `👉 https://ubnpeo-award.github.io/award2569/#confirm\n\n` +
         `📌 รายการโล่รางวัล: โล่รางวัล 1,000 บาท | โล่รางวัลพร้อมกล่อง 1,200 บาท\n` +
         `(กรณีไม่ผ่านการพิจารณาจากคณะกรรมการ คืนค่าใช้จ่ายเต็มจำนวน 100%)\n` +
-        `🔒 ส่วนรางวัลอุบลคุรุคุณากรเพชรเสมา เปิดให้ตอบรับภายหลังประกาศผลอย่างเป็นทางการภายในวันจันทร์ที่ 4 มกราคม 2570\n` +
+        `🔒 ส่วนรางวัลอุบลคุรุคุณากรเพชรเสมา เปิดให้ตอบรับภายหลังประกาศผลอย่างเป็นทางการภายในวันที่ 4 มกราคม 2570\n` +
         `☎️ กลุ่มบริหารงานบุคคล ศธจ.อุบลราชธานี โทร. 045-959-660 ต่อ 105 💜💛`;
       try {
         await navigator.clipboard.writeText(msg);
@@ -5870,7 +6011,7 @@ window.PortalViews = (() => {
           </div>
 
           <div class="setting-row">
-            <div><strong>4. เปิดเผยแพร่หน้า "ประกาศผลผู้ได้รับรางวัล" และ "การ์ดผลคะแนนรายหัวข้อ"</strong><div style="font-size:0.84rem; color:var(--ink-muted);">ระบบล็อกหน้าประกาศผลและการ์ดผลคะแนนอัตโนมัติจนถึง <strong>${esc(s.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570')}</strong></div></div>
+            <div><strong>4. เปิดเผยแพร่หน้า "ประกาศผลผู้ได้รับรางวัล" และผลการพิจารณา</strong><div style="font-size:0.84rem; color:var(--ink-muted);">กำหนดประกาศผล: <strong>${esc(U.formatAnnouncementDateLabel(s.announcementDateText))}</strong></div></div>
             <label class="switch"><input type="checkbox" id="setAnnPub" ${s.announcementPublished === 'TRUE' ? 'checked' : ''}><span class="slider"></span></label>
           </div>
 
@@ -5940,7 +6081,7 @@ window.PortalViews = (() => {
                 </div>
                 <div class="field full">
                   <label for="setAnnDateText">ข้อความกำหนดวันประกาศผล (แสดงบนหน้าแรก / ป็อปอัพ / หน้าประกาศผล)</label>
-                  <input type="text" id="setAnnDateText" value="${esc(s.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570')}" placeholder="เช่น ภายในวันจันทร์ที่ 4 มกราคม 2570">
+                  <input type="text" id="setAnnDateText" value="${esc(U.formatAnnouncementDateLabel(s.announcementDateText))}" placeholder="เช่น ภายในวันที่ 4 มกราคม 2570">
                 </div>
                 <div class="field full">
                   <label for="setHeroBannerMode">รูปแบบแบนเนอร์หน้าแรก (สไลด์ที่ 1 — ปรับสลับได้ทันทีไม่ต้องแก้โค้ด)</label>
@@ -6132,7 +6273,7 @@ window.PortalViews = (() => {
       if (elSupp) elSupp.value = '2026-12-30T12:00';
       if (elCut) elCut.value = '2026-12-25';
       if (elAnn) elAnn.value = '2027-01-04T00:00';
-      if (elAnnTxt) elAnnTxt.value = 'ภายในวันจันทร์ที่ 4 มกราคม 2570';
+      if (elAnnTxt) elAnnTxt.value = 'ภายในวันที่ 4 มกราคม 2570';
       window.App.toast('กรอกกำหนดการตามประกาศขยายเวลา (30 ธ.ค. 69 เวลา 12.00 น. / ประกาศผล 4 ม.ค. 70) แล้ว — กดปุ่ม “บันทึกการตั้งค่าระบบทั้งหมด” ด้านล่างเพื่อเปิดใช้งานทันที', 'ok');
     });
 
@@ -6272,7 +6413,7 @@ window.PortalViews = (() => {
           heroBannerMode: host.querySelector('#setHeroBannerMode')?.value || 'auto',
           applicationDeadline: host.querySelector('#setServiceCutoffDate')?.value || '2026-12-25',
           announcementUnlockIso: (host.querySelector('#setAnnUnlockIso')?.value || '2027-01-04T00:00') + ':00+07:00',
-          announcementDateText: host.querySelector('#setAnnDateText')?.value.trim() || 'ภายในวันจันทร์ที่ 4 มกราคม 2570',
+          announcementDateText: host.querySelector('#setAnnDateText')?.value.trim() || 'ภายในวันที่ 4 มกราคม 2570',
           supplementDeadlineIso: (host.querySelector('#setSupplementDeadline')?.value || '2026-12-30T12:00') + ':00+07:00',
           emailRelayUrl1: host.querySelector('#setEmailRelay1')?.value.trim() || '',
           emailRelayUrl2: host.querySelector('#setEmailRelay2')?.value.trim() || '',

@@ -134,6 +134,14 @@ window.Utils = {
     return '2027-01-04T00:00:00+07:00';
   },
 
+  formatAnnouncementDateLabel(rawText) {
+    const s = String(rawText || '').trim();
+    if (!s || /^(?:ภายใน\s*)?(?:วันจันทร์ที่|วันที่)\s*4\s*มกราคม\s*2570$/.test(s)) {
+      return 'ภายในวันที่ 4 มกราคม 2570';
+    }
+    return s;
+  },
+
   isAnnouncementDateReached(customIso) {
     const unlockIso = this.normalizeAnnouncementUnlockIso(customIso);
     return Date.now() >= new Date(unlockIso).getTime();

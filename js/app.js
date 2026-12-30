@@ -106,7 +106,7 @@ window.App = (() => {
     const U = window.Utils;
     const appCloseIso = U.normalizeApplicationCloseIso(settings.applicationCloseIso);
     const appCloseText = settings.applicationCloseText || U.formatApplicationCloseThai(appCloseIso);
-    const annDateText = settings.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570';
+    const annDateText = U.formatAnnouncementDateLabel(settings.announcementDateText);
     const deadlinePassed = U.isApplicationDeadlinePassed(appCloseIso) || !settings.applicationOpen;
     const heroBannerMode = String(settings.heroBannerMode || 'auto').trim();
     const showClosedNotice = heroBannerMode === 'closed_thanks' || (heroBannerMode !== 'extension' && deadlinePassed);
@@ -461,7 +461,7 @@ window.App = (() => {
         announcementPublished: false,
         announcementDateUnlocked: dateUnlocked,
         announcementUnlockIso: annUnlockIso,
-        announcementDateText: 'ภายในวันจันทร์ที่ 4 มกราคม 2570',
+        announcementDateText: 'ภายในวันที่ 4 มกราคม 2570',
         ceremonyDateText: window.APP_ENV.EVENT_DATE,
         confirmationOpen: false,
         plaqueOrderOpen: false,

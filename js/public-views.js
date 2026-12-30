@@ -385,8 +385,8 @@ window.PublicViews = (() => {
     const showClosedThankYou = heroBannerMode === 'closed_thanks' || (heroBannerMode !== 'extension' && deadlinePassed);
     const isExtendedOpen = !showClosedThankYou && (heroBannerMode === 'extension' || (!deadlinePassed && (!!settings.applicationExtended || appCloseIso > '2026-12-25T23:59:59+07:00')));
     const annUnlockIso = U.normalizeAnnouncementUnlockIso(settings.announcementUnlockIso);
-    const annDateText = settings.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570';
-    const annShortText = annDateText.replace(/^ภายใน\s*/, '');
+    const annDateText = U.formatAnnouncementDateLabel(settings.announcementDateText);
+    const annShortText = annDateText;
     const isResultsReady = settings.announcementPublished && U.isAnnouncementDateReached(annUnlockIso) && settings.announcementDateUnlocked !== false;
     const earlyAwards = (Array.isArray(settings.earlyConfirmAwards) ? settings.earlyConfirmAwards : ['RT', 'KN', 'PC', 'JR']).filter(x => x !== 'PS');
     const isEarlyConfirmActive = !isResultsReady && settings.earlyConfirmEnabled !== false && earlyAwards.length > 0;
@@ -589,7 +589,7 @@ window.PublicViews = (() => {
                       <strong class="hero-key-gold tw">รางวัลอุบลคุรุคุณากรเพชรเสมา</strong>
                       <span class="tw">เปิดลงทะเบียนในระบบได้ทันที</span>
                       <span class="tw">หลังประกาศรายชื่ออย่างเป็นทางการ</span>
-                      <strong class="hero-key-white tw">วันจันทร์ที่ 4 มกราคม 2570</strong>
+                      <strong class="hero-key-white tw">${esc(annDateText)}</strong>
                     </p>
                   </div>
 
@@ -736,8 +736,8 @@ window.PublicViews = (() => {
               </div>
               <div class="bento-box">
                 <span class="b-label">สถานะการประกาศผลรางวัล</span>
-                <span class="b-val" style="font-size:1.3rem;">${isResultsReady ? 'เปิดประกาศผลรางวัลแล้ว' : `กำหนดประกาศผล <span class="nowrap">${esc(annDateText.replace(/^วัน[^\s]+ที่\s*/, ''))}</span>`}</span>
-                <span class="b-sub">${isResultsReady ? 'ตรวจสอบรายชื่อได้ที่เมนูประกาศผล' : `กำหนดประกาศรายชื่อภายใน <span class="nowrap">${esc(annDateText)}</span>`}</span>
+                <span class="b-val" style="font-size:1.3rem;">${isResultsReady ? 'เปิดประกาศผลรางวัลแล้ว' : `ประกาศผล <span class="nowrap">${esc(annDateText)}</span>`}</span>
+                <span class="b-sub">${isResultsReady ? 'ตรวจสอบรายชื่อได้ที่เมนูประกาศผล' : `กำหนดประกาศรายชื่อ <span class="nowrap">${esc(annDateText)}</span>`}</span>
               </div>
               <div class="bento-box">
                 <span class="b-label">ความพึงพอใจ &amp; สถิติผู้เข้าชมเว็บไซต์</span>
@@ -880,7 +880,7 @@ window.PublicViews = (() => {
               <div class="notice info" style="margin-bottom:0;">
                 ${U.icon('checkCircle', 18)}
                 <div>
-                  <strong>กำหนดการสำคัญ:</strong> ปิดรับใบสมัครอัตโนมัติ <span class="nowrap">${esc(appCloseText)}</span> • ประกาศผลภายใน <span class="nowrap">${esc(annDateText)}</span> (การตัดสินของคณะกรรมการถือเป็นที่สุด)
+                  <strong>กำหนดการสำคัญ:</strong> ปิดรับใบสมัครอัตโนมัติ <span class="nowrap">${esc(appCloseText)}</span> • ประกาศผล <span class="nowrap">${esc(annDateText)}</span> (การตัดสินของคณะกรรมการถือเป็นที่สุด)
                 </div>
               </div>
             </div>
@@ -2764,7 +2764,7 @@ window.PublicViews = (() => {
               <h3>${U.icon('award', 20)} บริการอำนวยความสะดวกสั่งจองจัดทำโล่รางวัลเกียรติยศล่วงหน้า</h3>
               <p>
                 เพื่อให้การจัดทำโล่รางวัลเกียรติยศเสร็จทันพิธีมอบรางวัลใน<span class="nowrap">งานวันครู ครั้งที่ 71</span> (<span class="nowrap">วันเสาร์ที่ 16 มกราคม 2570</span> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span>)
-                ซึ่งภายหลังประกาศผลการคัดเลือก (<span class="nowrap">วันจันทร์ที่ 4 มกราคม 2570</span>) จะมีระยะเวลาดำเนินการผลิตเพียง <span class="nowrap">10 วันทำการ</span> —
+                ซึ่งภายหลังประกาศผลการคัดเลือก (<span class="nowrap">ภายในวันที่ 4 มกราคม 2570</span>) จะมีระยะเวลาดำเนินการผลิตเพียง <span class="nowrap">10 วันทำการ</span> —
                 ทั้งนี้ หากท่านไม่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการ <span class="nowrap">สำนักงานศึกษาธิการจังหวัดอุบลราชธานี</span>จะดำเนินการ<strong>คืนค่าใช้จ่ายเต็มจำนวน 100%</strong>
               </p>
             </div>
@@ -2815,7 +2815,7 @@ window.PublicViews = (() => {
             <div>
               <strong>รับทราบความประสงค์เรียบร้อยแล้ว</strong><br>
               เมื่อเจ้าหน้าที่ตรวจสอบคุณสมบัติและเอกสารเบื้องต้นของท่านผ่านแล้ว ระบบจะจัดส่งอีเมลแจ้งลิงก์บริการสั่งจองโล่รางวัลเกียรติยศล่วงหน้าให้ท่านอีกครั้งเผื่อเปลี่ยนใจ
-              หรือหากยังไม่สะดวก สามารถรอแจ้งความประสงค์ภายหลังประกาศผลการคัดเลือก <span class="nowrap">วันจันทร์ที่ 4 มกราคม 2570</span> ได้เช่นเดิม (มี 2 รูปแบบโล่รางวัลเกียรติยศ: <strong>โล่รางวัล 1,000 บาท</strong> และ <strong>โล่รางวัลพร้อมกล่องกำมะหยี่หรู 1,200 บาท</strong>) โดยใช้เลขประจำตัวประชาชน 13 หลัก หรือรหัสใบสมัคร <strong>${esc(rec.appCode)}</strong>
+              หรือหากยังไม่สะดวก สามารถรอแจ้งความประสงค์ภายหลังประกาศผลการคัดเลือก <span class="nowrap">ภายในวันที่ 4 มกราคม 2570</span> ได้เช่นเดิม (มี 2 รูปแบบโล่รางวัลเกียรติยศ: <strong>โล่รางวัล 1,000 บาท</strong> และ <strong>โล่รางวัลพร้อมกล่องกำมะหยี่หรู 1,200 บาท</strong>) โดยใช้เลขประจำตัวประชาชน 13 หลัก หรือรหัสใบสมัคร <strong>${esc(rec.appCode)}</strong>
             </div>
           </div>
         `;
@@ -2855,7 +2855,7 @@ window.PublicViews = (() => {
           plaqueBoxFee: Number(settingsNow.plaqueBoxFeeAmount) > 0 ? Number(settingsNow.plaqueBoxFeeAmount) : 1200,
           shippingFee: Number(settingsNow.shippingFeeAmount) > 0 ? Number(settingsNow.shippingFeeAmount) : 100,
           allowShipping: aw.code === 'RT' || aw.code === 'KN',
-          announcementDateText: settingsNow.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570',
+          announcementDateText: U.formatAnnouncementDateLabel(settingsNow.announcementDateText),
           isPreOrder: true,
           preselectPlaque: pick
         };
@@ -2918,11 +2918,48 @@ window.PublicViews = (() => {
   function renderPublicEvaluationCardHtml(app) {
     const card = app.evaluationCard;
     if (!card) return '';
+    const photoSrc = U.getSafeImageUrl ? U.getSafeImageUrl(app.photoUrl) : (app.photoUrl || '');
+
+    // โหมดแสดงผลมาตรฐานสำหรับผู้ผ่านการคัดเลือกและมีรายชื่อในประกาศผล: แสดง "ผ่านเกณฑ์ร้อยละ 95 ขึ้นไป" อย่างเป็นทางการและเท่าเทียมทุกราย
+    if (card.displayMode === 'pass_95_plus' || app.isWinnerPublished) {
+      const resultBadgeText = card.resultSummaryText || 'ผ่านเกณฑ์ร้อยละ 95 ขึ้นไป';
+      return `
+        <div class="eval-public-card" id="publicEvalCardBox">
+          <div class="eval-public-head">
+            <div style="display:flex; gap:14px; align-items:center; flex-wrap:wrap;">
+              ${photoSrc ? `<img src="${esc(photoSrc)}" alt="รูปผู้สมัคร" class="eval-public-photo" onerror="this.style.display='none'">` : ''}
+              <div>
+                <div style="font-size:0.8rem; color:#FDE047; font-weight:700; margin-bottom:2px;">ผลการพิจารณาคัดเลือกรางวัลบุคลากรดีเด่น ประจำปี 2569</div>
+                <h3 style="margin:0; color:#FFFFFF; font-size:1.22rem;">${esc(app.fullName)}</h3>
+                <div style="font-size:0.88rem; color:#E9E2F8; margin-top:2px;">
+                  รหัส <strong class="tabular">${esc(app.appCode)}</strong> • ${esc(app.awardName)}
+                </div>
+                ${app.originalAwardName ? `<div style="margin-top:4px;"><span class="badge badge-gold">โอนสิทธิ์จาก ${esc(app.originalAwardName)}</span></div>` : ''}
+              </div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-size:0.78rem; color:#E9E2F8;">ผลการพิจารณาคัดเลือก</div>
+              <div style="font-size:1.28rem; font-weight:800; color:#FDE047; line-height:1.25; margin:2px 0 6px;">${esc(resultBadgeText)}</div>
+              <span class="badge badge-green" style="font-size:0.84rem;">ผ่านการคัดเลือกได้รับรางวัล ✓</span>
+            </div>
+          </div>
+          <div class="eval-public-body">
+            <div class="notice ok" style="margin:0;">
+              ${U.icon('checkCircle', 20)}
+              <div>
+                <strong>ผลการประเมิน: ${esc(resultBadgeText)}</strong><br>
+                ท่านผ่านการพิจารณาคัดเลือกตามหลักเกณฑ์ของสำนักงานศึกษาธิการจังหวัดอุบลราชธานี เพื่อเข้ารับรางวัลใน<span class="nowrap">งานวันครู ครั้งที่ 71 พ.ศ. 2570</span> (<span class="nowrap">วันเสาร์ที่ 16 มกราคม 2570</span> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span> <span class="nowrap">จังหวัดอุบลราชธานี</span>)
+              </div>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     const evalAwardCode = card.evaluatedAwardCode || app.awardCode;
     const rubric = D.getRubricByAwardCode(evalAwardCode);
     const isPass = app.status === 'ผ่านการคัดเลือก';
     const isFallback = !!app.psFallbackEligible;
-    const photoSrc = U.getSafeImageUrl ? U.getSafeImageUrl(app.photoUrl) : (app.photoUrl || '');
     const anonEvals = Array.isArray(card.anonymousEvaluations) ? card.anonymousEvaluations : [];
 
     const domainsHtml = card.isPassFailOnly
@@ -3062,7 +3099,7 @@ window.PublicViews = (() => {
 
     const settingsStatus = appState.bootstrap?.settings || {};
     const suppHintText = settingsStatus.supplementDeadlineText || U.formatSupplementDeadlineThai(settingsStatus.supplementDeadlineIso);
-    const statusAnnDateText = settingsStatus.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570';
+    const statusAnnDateText = U.formatAnnouncementDateLabel(settingsStatus.announcementDateText);
 
     root.innerHTML = `
       <div class="page-band">
@@ -3470,7 +3507,7 @@ window.PublicViews = (() => {
   // ==========================================================================
   // 4. หน้าประกาศผลผู้ได้รับรางวัล (RESULTS)
   // ==========================================================================
-  async function renderResults(root) {
+  async function renderResults(root, appState = {}) {
     clearCountdown();
     root.innerHTML = `
       <div class="page-band">
@@ -3494,13 +3531,13 @@ window.PublicViews = (() => {
     }
 
     const resAnnUnlockIso = U.normalizeAnnouncementUnlockIso(res.announcementUnlockIso || appState.bootstrap?.settings?.announcementUnlockIso);
-    const resAnnDateText = res.announcementDateText || appState.bootstrap?.settings?.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570';
+    const resAnnDateText = U.formatAnnouncementDateLabel(res.announcementDateText || appState.bootstrap?.settings?.announcementDateText);
     const dateUnlocked = U.isAnnouncementDateReached(resAnnUnlockIso) && res.announcementDateUnlocked !== false;
     if (!dateUnlocked || !res.announcementPublished) {
       body.innerHTML = `
         <div class="panel" style="max-width:760px; margin:0 auto; text-align:center; padding:42px 28px;">
           <div style="color:var(--purple-800); margin-bottom:12px;">${U.icon('lock', 46)}</div>
-          <h2 style="margin:0 0 8px; color:var(--purple-950);">หน้าประกาศผลรางวัลเปิดเผยแพร่<span class="nowrap">${esc(resAnnDateText)}</span></h2>
+          <h2 style="margin:0 0 8px; color:var(--purple-950);">หน้าประกาศผลรางวัลเปิดเผยแพร่ <span class="nowrap">${esc(resAnnDateText)}</span></h2>
           <p style="color:var(--ink-secondary); margin:0 0 6px; max-width:60ch; margin-left:auto; margin-right:auto;">
             ตามประกาศสำนักงานศึกษาธิการจังหวัดอุบลราชธานี จะประกาศรายชื่อผู้ผ่านการพิจารณาคัดเลือกอย่างเป็นทางการ
             <strong><span class="nowrap">${esc(resAnnDateText)}</span></strong>
@@ -3525,16 +3562,16 @@ window.PublicViews = (() => {
     body.innerHTML = `
       <div class="panel">
         <div class="panel-head">
-          <h2>${U.icon('award', 20)} รายชื่อผู้ผ่านการคัดเลือกและมีชื่อในประกาศผล (${winners.length} รายการ)</h2>
+          <h2>${U.icon('award', 20)} รายชื่อผู้ผ่านการคัดเลือกและมีชื่อในประกาศผล (${winners.length.toLocaleString()} รายการ)</h2>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
-            <a href="#status" class="btn btn-secondary btn-sm" data-route="status">${U.icon('search', 15)} ค้นหาการ์ดผลคะแนนรายหัวข้อ</a>
+            <a href="#status" class="btn btn-secondary btn-sm" data-route="status">${U.icon('search', 15)} ตรวจสอบสถานะใบสมัคร</a>
             ${res.confirmationOpen
               ? `<a href="#confirm" class="btn btn-gold btn-sm" data-route="confirm">${U.icon('checkCircle', 16)} ตอบรับการเข้ารับรางวัล</a>`
               : `<span class="badge badge-amber">ระบบตอบรับเปิดพร้อมประกาศผล (${esc(resAnnDateText)})</span>`}
           </div>
         </div>
-        <div style="font-size:0.84rem; color:var(--ink-muted); margin-bottom:14px;">
-          * จัดเรียงลำดับรายชื่อในแต่ละประเภทรางวัลตามเกณฑ์ <strong>อายุราชการ / อายุการทำงาน (นับถึงวันที่ 25 ธันวาคม 2569) จากมากไปน้อย</strong>
+        <div style="font-size:0.86rem; color:var(--ink-secondary); margin-bottom:14px; line-height:1.6;">
+          * ผู้มีรายชื่อในประกาศผลทุกรายมีผลการพิจารณาคัดเลือก <strong style="color:#15803D;">“ผ่านเกณฑ์ร้อยละ 95 ขึ้นไป”</strong> ตามหลักเกณฑ์ที่สำนักงานศึกษาธิการจังหวัดอุบลราชธานีกำหนด • จัดเรียงลำดับรายชื่อในแต่ละประเภทรางวัลตาม <strong>อายุราชการ / อายุการทำงาน (นับถึงวันที่ 25 ธันวาคม 2569) จากมากไปน้อย</strong>
         </div>
 
         <div class="filter-bar">
@@ -3559,6 +3596,7 @@ window.PublicViews = (() => {
                 <th>ชื่อ–สกุล / ตำแหน่ง</th>
                 <th>สถานศึกษา / หน่วยงานต้นสังกัด</th>
                 <th>อายุงาน (ถึง 25 ธ.ค. 69)</th>
+                <th>ผลการคัดเลือก</th>
                 <th>ผู้ลงนามเกียรติบัตร</th>
                 <th>สถานะตอบรับ</th>
               </tr>
@@ -3586,7 +3624,7 @@ window.PublicViews = (() => {
 
       const tbody = body.querySelector('#resTableBody');
       if (!filtered.length) {
-        tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:28px; color:var(--ink-muted);">ไม่พบรายชื่อตามเงื่อนไขที่ค้นหา</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center; padding:28px; color:var(--ink-muted);">ไม่พบรายชื่อตามเงื่อนไขที่ค้นหา</td></tr>';
         return;
       }
 
@@ -3619,6 +3657,7 @@ window.PublicViews = (() => {
               <div style="font-size:0.81rem; color:var(--ink-muted);">${esc(w.agency)}</div>
             </td>
             <td class="tabular" style="font-size:0.86rem; white-space:nowrap;">${esc(w.serviceText || '-')}</td>
+            <td style="white-space:nowrap;"><span class="badge badge-green">✓ ${esc(w.resultText || 'ผ่านเกณฑ์ร้อยละ 95 ขึ้นไป')}</span></td>
             <td style="font-size:0.84rem;">${esc(w.signer)}</td>
             <td>
               ${w.confirmed
@@ -3656,7 +3695,7 @@ window.PublicViews = (() => {
     const startPreview = isAdminLoggedIn && String(params.preview || '') === '1';
     const prefillCode = String(params.code || '').trim().toUpperCase();
     const isPreOrderLink = String(params.preorder || '') === '1' && !!prefillCode;
-    const confirmAnnDateText = settings.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570';
+    const confirmAnnDateText = U.formatAnnouncementDateLabel(settings.announcementDateText);
 
     root.innerHTML = `
       <div class="page-band">
@@ -3870,7 +3909,7 @@ window.PublicViews = (() => {
     const isPC = code === 'PC';
     const isSelfOnly = code === 'PS' || code === 'JR';
     const isPreOrder = !!(winner.isPreOrder || feeCfg.isPreOrder);
-    const confirmAnnDateText = feeCfg.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570';
+    const confirmAnnDateText = U.formatAnnouncementDateLabel(feeCfg.announcementDateText);
 
     const certEnabled = isPreOrder ? false : !!feeCfg.certOptionEnabled;
     const certFeeVal = Number(feeCfg.certFee) > 0 ? Number(feeCfg.certFee) : 100;

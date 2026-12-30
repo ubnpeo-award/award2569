@@ -148,7 +148,7 @@ window.ApiClient = (() => {
         announcementPublished: 'FALSE', // ล็อกไว้จนถึงกำหนดประกาศผลภายในวันจันทร์ที่ 4 มกราคม 2570
         announcementUnlockIso: '2027-01-04T00:00:00+07:00',
         announcementUnlockDate: '2027-01-04',
-        announcementDateText: 'ภายในวันจันทร์ที่ 4 มกราคม 2570',
+        announcementDateText: 'ภายในวันที่ 4 มกราคม 2570',
         ceremonyDateText: 'วันเสาร์ที่ 16 มกราคม 2570 ณ โรงแรมสุนีย์แกรนด์ จังหวัดอุบลราชธานี',
         confirmationOpen: 'TRUE', // เปิดอัตโนมัติพร้อมประกาศผลวันที่ 29 ธ.ค. 2569
         earlyConfirmEnabled: 'TRUE',
@@ -475,7 +475,7 @@ window.ApiClient = (() => {
           announcementPublished: annActive,
           announcementDateUnlocked: dateUnlocked,
           announcementUnlockIso: annUnlockIso,
-          announcementDateText: db.settings.announcementDateText,
+          announcementDateText: window.Utils.formatAnnouncementDateLabel(db.settings.announcementDateText),
           ceremonyDateText: db.settings.ceremonyDateText,
           confirmationOpen: annActive && db.settings.confirmationOpen !== 'FALSE',
           confirmationSettingEnabled: db.settings.confirmationOpen !== 'FALSE',
@@ -517,6 +517,7 @@ window.ApiClient = (() => {
               serviceYears: Number(a.serviceYears || 0), serviceMonths: Number(a.serviceMonths || 0), serviceDays: Number(a.serviceDays || 0),
               serviceText: a.serviceText || '-',
               avgScore: a.avgScore !== '' && a.avgScore !== undefined ? Number(a.avgScore) : '',
+              resultText: 'ผ่านเกณฑ์ร้อยละ 95 ขึ้นไป',
               signer: info.signer, mustAttendSelf: info.mustAttendSelf,
               publishedAt: a.publishedAt, confirmed: confSet.has(a.appCode)
             };
@@ -534,7 +535,7 @@ window.ApiClient = (() => {
         announcementPublished: isPub,
         announcementDateUnlocked: dateUnlocked,
         announcementUnlockIso: annUnlockIso,
-        announcementDateText: db.settings.announcementDateText,
+        announcementDateText: window.Utils.formatAnnouncementDateLabel(db.settings.announcementDateText),
         ceremonyDateText: db.settings.ceremonyDateText,
         confirmationOpen: isPub && db.settings.confirmationOpen !== 'FALSE',
         announcementNote: db.settings.announcementNote,
@@ -549,7 +550,7 @@ window.ApiClient = (() => {
         a.status !== 'ยกเลิก' && (a.appCode.toUpperCase() === q.toUpperCase() || (window.Utils.normalizeIdentityId(q).length >= 5 && window.Utils.normalizeIdentityId(a.citizenId) === window.Utils.normalizeIdentityId(q)))
       );
       if (!found) return { ok: false, error: 'ไม่พบข้อมูลใบสมัครจากรหัสหรือเลขประจำตัวประชาชนที่ระบุ' };
-      const dateUnlocked = window.Utils.isAnnouncementDateReached();
+      const dateUnlocked = window.Utils.isAnnouncementDateReached(db.settings.announcementUnlockIso);
       const isGlobalOpen = db.settings.announcementPublished === 'TRUE' && dateUnlocked;
       const isWinnerPub = isGlobalOpen && found.status === 'ผ่านการคัดเลือก' && found.published === 'TRUE';
       let publicStatus = found.status;
@@ -563,63 +564,86 @@ window.ApiClient = (() => {
       let evaluationCard = null;
       let psFallbackEligible = false;
       if (isGlobalOpen && (found.status === 'ผ่านการคัดเลือก' || found.status === 'ไม่ผ่านการคัดเลือก')) {
-        const evs = db.evaluations.filter(e => e.appCode === found.appCode);
-        const isJR = found.awardCode === 'JR' || found.originalAwardCode === 'JR';
-        const dSums = {}, dCnts = {}, iSums = {}, iCnts = {};
-        let scoredCount = 0;
-        evs.forEach(ev => {
-          if (ev.evalMode !== 'passfail') {
-            scoredCount++;
-            try {
-              const d = JSON.parse(ev.domainScoresJson || '{}');
-              Object.keys(d).forEach(k => { if (!isNaN(Number(d[k]))) { dSums[k] = (dSums[k] || 0) + Number(d[k]); dCnts[k] = (dCnts[k] || 0) + 1; } });
-            } catch (e) {}
-            try {
-              const it = JSON.parse(ev.scoresJson || '{}');
-              Object.keys(it).forEach(k => { if (!isNaN(Number(it[k]))) { iSums[k] = (iSums[k] || 0) + Number(it[k]); iCnts[k] = (iCnts[k] || 0) + 1; } });
-            } catch (e) {}
-          }
-        });
-        const domainAverages = {};
-        Object.keys(dSums).forEach(k => { domainAverages[k] = Number((dSums[k] / dCnts[k]).toFixed(2)); });
-        const itemAverages = {};
-        Object.keys(iSums).forEach(k => { itemAverages[k] = Number((iSums[k] / iCnts[k]).toFixed(2)); });
-        if (evs.length > 0 || found.avgScore !== '') {
+        if (isWinnerPub) {
           evaluationCard = {
+            displayMode: 'pass_95_plus',
+            resultSummaryText: 'ผ่านเกณฑ์ร้อยละ 95 ขึ้นไป',
             awardCode: found.awardCode,
             evaluatedAwardCode: found.originalAwardCode || found.awardCode,
             awardAnnex: window.AWARD_DATA.getAwardByCode(found.originalAwardCode || found.awardCode).annex,
-            isPassFailOnly: isJR,
-            evalCount: evs.length,
-            scoredCount,
-            avgScore: (!isJR && found.avgScore !== '') ? Number(found.avgScore) : null,
+            isPassFailOnly: false,
+            evalCount: Number(found.evalCount || 0),
+            scoredCount: Number(found.evalCount || 0),
+            avgScore: null,
             passThreshold,
             psFallbackThreshold,
-            committeeResult: found.committeeResult || '',
+            committeeResult: 'ผ่านเกณฑ์ร้อยละ 95 ขึ้นไป',
             passCount: Number(found.evalPassCount || 0),
-            failCount: Number(found.evalFailCount || 0),
-            domainAverages,
-            itemAverages,
-            hasDetailedItems: Object.keys(itemAverages).length > 0,
-            anonymousEvaluations: evs.map((ev, idx) => {
-              let dObj = {};
-              try { dObj = JSON.parse(ev.domainScoresJson || '{}'); } catch (e) {}
-              return {
-                judgeLabel: `กรรมการคนที่ ${idx + 1}`,
-                evalMode: ev.evalMode || 'domain',
-                domainScores: dObj,
-                totalScore: ev.evalMode === 'passfail' ? '' : Number(ev.totalScore || 0),
-                maxScore: ev.evalMode === 'passfail' ? '' : Number(ev.maxScore || 100),
-                percentage: ev.evalMode === 'passfail' ? '' : Number(ev.percentage || 0),
-                decision: ev.decision || '',
-                comment: ev.comment || ''
-              };
-            })
+            failCount: 0,
+            domainAverages: {},
+            itemAverages: {},
+            hasDetailedItems: false,
+            anonymousEvaluations: []
           };
-        }
-        const avgNum = found.avgScore !== '' && found.avgScore !== undefined ? Number(found.avgScore) : -1;
-        if (found.awardCode === 'PS' && found.status === 'ไม่ผ่านการคัดเลือก' && avgNum >= psFallbackThreshold && avgNum < passThreshold) {
-          psFallbackEligible = true;
+        } else {
+          const evs = db.evaluations.filter(e => e.appCode === found.appCode);
+          const isJR = found.awardCode === 'JR' || found.originalAwardCode === 'JR';
+          const dSums = {}, dCnts = {}, iSums = {}, iCnts = {};
+          let scoredCount = 0;
+          evs.forEach(ev => {
+            if (ev.evalMode !== 'passfail') {
+              scoredCount++;
+              try {
+                const d = JSON.parse(ev.domainScoresJson || '{}');
+                Object.keys(d).forEach(k => { if (!isNaN(Number(d[k]))) { dSums[k] = (dSums[k] || 0) + Number(d[k]); dCnts[k] = (dCnts[k] || 0) + 1; } });
+              } catch (e) {}
+              try {
+                const it = JSON.parse(ev.scoresJson || '{}');
+                Object.keys(it).forEach(k => { if (!isNaN(Number(it[k]))) { iSums[k] = (iSums[k] || 0) + Number(it[k]); iCnts[k] = (iCnts[k] || 0) + 1; } });
+              } catch (e) {}
+            }
+          });
+          const domainAverages = {};
+          Object.keys(dSums).forEach(k => { domainAverages[k] = Number((dSums[k] / dCnts[k]).toFixed(2)); });
+          const itemAverages = {};
+          Object.keys(iSums).forEach(k => { itemAverages[k] = Number((iSums[k] / iCnts[k]).toFixed(2)); });
+          if (evs.length > 0 || found.avgScore !== '') {
+            evaluationCard = {
+              awardCode: found.awardCode,
+              evaluatedAwardCode: found.originalAwardCode || found.awardCode,
+              awardAnnex: window.AWARD_DATA.getAwardByCode(found.originalAwardCode || found.awardCode).annex,
+              isPassFailOnly: isJR,
+              evalCount: evs.length,
+              scoredCount,
+              avgScore: (!isJR && found.avgScore !== '') ? Number(found.avgScore) : null,
+              passThreshold,
+              psFallbackThreshold,
+              committeeResult: found.committeeResult || '',
+              passCount: Number(found.evalPassCount || 0),
+              failCount: Number(found.evalFailCount || 0),
+              domainAverages,
+              itemAverages,
+              hasDetailedItems: Object.keys(itemAverages).length > 0,
+              anonymousEvaluations: evs.map((ev, idx) => {
+                let dObj = {};
+                try { dObj = JSON.parse(ev.domainScoresJson || '{}'); } catch (e) {}
+                return {
+                  judgeLabel: `กรรมการคนที่ ${idx + 1}`,
+                  evalMode: ev.evalMode || 'domain',
+                  domainScores: dObj,
+                  totalScore: ev.evalMode === 'passfail' ? '' : Number(ev.totalScore || 0),
+                  maxScore: ev.evalMode === 'passfail' ? '' : Number(ev.maxScore || 100),
+                  percentage: ev.evalMode === 'passfail' ? '' : Number(ev.percentage || 0),
+                  decision: ev.decision || '',
+                  comment: ev.comment || ''
+                };
+              })
+            };
+          }
+          const avgNum = found.avgScore !== '' && found.avgScore !== undefined ? Number(found.avgScore) : -1;
+          if (found.awardCode === 'PS' && found.status === 'ไม่ผ่านการคัดเลือก' && avgNum >= psFallbackThreshold && avgNum < passThreshold) {
+            psFallbackEligible = true;
+          }
         }
       }
 
@@ -1729,18 +1753,41 @@ window.ApiClient = (() => {
 
     if (action === 'adminBulkPublishPassed') {
       if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      const mode = String(data.mode || 'passed_only').trim().toLowerCase();
       let cnt = 0;
+      let promoted = 0;
+      let totalApproved = 0;
       const now = nowStr();
       db.applications.forEach(a => {
-        if (a.status === 'ผ่านการคัดเลือก' && (data.awardCode === 'ALL' || a.awardCode === data.awardCode) && a.published !== 'TRUE') {
-          a.published = 'TRUE';
-          a.publishedAt = now;
-          cnt++;
+        if (a.status === 'ยกเลิก') return;
+        if (data.awardCode && data.awardCode !== 'ALL' && a.awardCode !== data.awardCode) return;
+        if (mode === 'all_active') {
+          totalApproved++;
+          if (a.status !== 'ผ่านการคัดเลือก') {
+            a.status = 'ผ่านการคัดเลือก';
+            promoted++;
+          }
+          a.committeeResult = 'ผ่านเกณฑ์ร้อยละ 95 ขึ้นไป';
+          a.psFallbackEligible = 'FALSE';
+          if (a.published !== 'TRUE') {
+            a.published = 'TRUE';
+            a.publishedAt = now;
+            cnt++;
+          }
+          a.updatedAt = now;
+        } else if (a.status === 'ผ่านการคัดเลือก') {
+          totalApproved++;
+          if (a.published !== 'TRUE') {
+            a.published = 'TRUE';
+            a.publishedAt = now;
+            a.updatedAt = now;
+            cnt++;
+          }
         }
       });
-      addLog(db, user.username, user.role, 'BULK_PUBLISH_WINNERS', data.awardCode || 'ALL', `อนุมัติ ${cnt} รายการ`);
+      addLog(db, user.username, user.role, mode === 'all_active' ? 'BULK_APPROVE_AND_PUBLISH_ALL' : 'BULK_PUBLISH_WINNERS', data.awardCode || 'ALL', `อนุมัติรวม ${totalApproved} ราย (ปรับผ่านใหม่ ${promoted}, ประกาศใหม่ ${cnt})`);
       saveDb(db);
-      return { ok: true, publishedCount: cnt };
+      return { ok: true, mode, totalApproved, newlyPromotedCount: promoted, publishedCount: cnt };
     }
 
     if (action === 'adminUpdateSettings') {
