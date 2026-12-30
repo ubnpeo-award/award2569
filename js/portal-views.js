@@ -426,7 +426,7 @@ window.PortalViews = (() => {
     if (cached) {
       portalState.data = cached;
       portalState.syncing = true;
-      const tabs = getTabsForRole(cached.user.role);
+      const tabs = getTabsForRole(cached.user);
       if (!tabs.some(t => t.id === portalState.activeTab)) {
         portalState.activeTab = tabs[0].id;
       }
@@ -452,7 +452,7 @@ window.PortalViews = (() => {
     const res = inflateCompactPortalData(rawRes);
     portalState.data = res;
     savePortalCache(res.user.username, res);
-    const tabs = getTabsForRole(res.user.role);
+    const tabs = getTabsForRole(res.user);
     if (!tabs.some(t => t.id === portalState.activeTab)) {
       portalState.activeTab = tabs[0].id;
     }
@@ -468,7 +468,14 @@ window.PortalViews = (() => {
     renderPortalWorkspace(root, tabs);
   }
 
-  function getTabsForRole(role) {
+  function canViewConfirmations(userObj) {
+    if (!userObj) return false;
+    return userObj.role === 'admin' || userObj.canViewConfirmations === true || String(userObj.canViewConfirmations || '').trim().toUpperCase() === 'TRUE';
+  }
+
+  function getTabsForRole(roleOrUser) {
+    const userObj = (roleOrUser && typeof roleOrUser === 'object') ? roleOrUser : (portalState.data?.user || null);
+    const role = (roleOrUser && typeof roleOrUser === 'object') ? roleOrUser.role : roleOrUser;
     if (role === 'admin') {
       return [
         { id: 'overview', label: 'การ์ดสรุปคะแนน & ประกาศผล', icon: 'award' },
@@ -484,22 +491,27 @@ window.PortalViews = (() => {
         { id: 'surveys', label: 'ผลความพึงพอใจ & ประวัติ', icon: 'star' }
       ];
     }
+    let tabs;
     if (role === 'staff_committee') {
-      return [
+      tabs = [
         { id: 'analytics', label: 'สรุปสถิติผู้สมัคร', icon: 'barChart' },
         { id: 'staff', label: 'ตรวจคุณสมบัติและเอกสาร', icon: 'clipboard' },
         { id: 'committee', label: 'ประเมินคะแนน (กรรมการ)', icon: 'checkCircle' }
       ];
-    }
-    if (role === 'staff') {
-      return [
+    } else if (role === 'staff') {
+      tabs = [
         { id: 'analytics', label: 'สรุปสถิติผู้สมัคร', icon: 'barChart' },
         { id: 'staff', label: 'ตรวจคุณสมบัติและเอกสาร', icon: 'clipboard' }
       ];
+    } else {
+      tabs = [
+        { id: 'committee', label: 'ประเมินคัดเลือกผลงาน (Excel / ออนไลน์)', icon: 'checkCircle' }
+      ];
     }
-    return [
-      { id: 'committee', label: 'ประเมินคัดเลือกผลงาน (Excel / ออนไลน์)', icon: 'checkCircle' }
-    ];
+    if (canViewConfirmations(userObj)) {
+      tabs.push({ id: 'confirmations', label: 'ยอดตอบรับรับรางวัล', icon: 'calendar' });
+    }
+    return tabs;
   }
 
   function renderPortalWorkspace(root, tabs) {
@@ -555,7 +567,7 @@ window.PortalViews = (() => {
             <div class="summary-cell">
               <span class="s-label">สถานะรอบประเมิน</span>
               <span class="s-val" style="font-size:1.05rem; padding-top:4px;">${settings.evaluationLocked === 'TRUE' ? 'ล็อกคะแนนแล้ว' : 'เปิดให้คะแนน'}</span>
-              <span class="s-sub">${user.role === 'admin' ? `ตอบรับแล้ว ${(confirmations || []).length} คน${totalVisits > 0 ? ' • ' : ''}` : ''}${totalVisits > 0 ? `เข้าชมเว็บ <span class="tabular" data-stat-visits>${totalVisits.toLocaleString()}</span> (วันนี้ <span class="tabular" data-stat-visits-today>${todayVisits.toLocaleString()}</span>)` : (user.role !== 'admin' ? 'ระบบคัดเลือกรางวัล 2569' : '')}</span>
+              <span class="s-sub">${canViewConfirmations(user) ? `ตอบรับแล้ว ${(confirmations || []).length} คน${totalVisits > 0 ? ' • ' : ''}` : ''}${totalVisits > 0 ? `เข้าชมเว็บ <span class="tabular" data-stat-visits>${totalVisits.toLocaleString()}</span> (วันนี้ <span class="tabular" data-stat-visits-today>${todayVisits.toLocaleString()}</span>)` : (!canViewConfirmations(user) ? 'ระบบคัดเลือกรางวัล 2569' : '')}</span>
             </div>
           </div>
 
@@ -597,10 +609,10 @@ window.PortalViews = (() => {
     else if (portalState.activeTab === 'staff') renderStaffReviewTab(host, root);
     else if (portalState.activeTab === 'committee') renderCommitteeTab(host, root);
     else if (portalState.activeTab === 'confirmations') {
-      if (user.role === 'admin') {
+      if (canViewConfirmations(user)) {
         renderConfirmationsTab(host, root);
       } else {
-        host.innerHTML = `<div class="notice err">${U.icon('lock', 18)}<div>สงวนสิทธิ์เฉพาะผู้ดูแลระบบ (Admin) เท่านั้น</div></div>`;
+        host.innerHTML = `<div class="notice err">${U.icon('lock', 18)}<div>สงวนสิทธิ์เฉพาะผู้ดูแลระบบ (Admin) และผู้ที่ได้รับอนุญาตเท่านั้น</div></div>`;
       }
     }
     else if (portalState.activeTab === 'confirmAudit') {
@@ -4796,8 +4808,8 @@ window.PortalViews = (() => {
   }
 
   function renderConfirmationsTab(host, root) {
-    if (portalState.data?.user?.role !== 'admin') {
-      host.innerHTML = `<div class="notice err">${U.icon('lock', 18)}<div>สงวนสิทธิ์เฉพาะผู้ดูแลระบบ (Admin) เท่านั้น</div></div>`;
+    if (!canViewConfirmations(portalState.data?.user)) {
+      host.innerHTML = `<div class="notice err">${U.icon('lock', 18)}<div>สงวนสิทธิ์เฉพาะผู้ดูแลระบบ (Admin) และผู้ที่ได้รับอนุญาตเท่านั้น</div></div>`;
       return;
     }
     const { confirmations, settings, applications } = portalState.data;
@@ -4842,7 +4854,7 @@ window.PortalViews = (() => {
     host.innerHTML = `
       <div class="panel">
         <div class="panel-head">
-          <h2>${U.icon('calendar', 20)} รายชื่อผู้ตอบรับการเข้ารับรางวัล งานวันครู ครั้งที่ 71 (${list.length} รายการ)</h2>
+          <h2>${U.icon('calendar', 20)} รายชื่อผู้ตอบรับการเข้ารับรางวัล งานวันครู ครั้งที่ 71 (${list.length} รายการ)${!isAdminUser ? ' <span class="badge badge-gold" style="font-size:0.76rem;">สิทธิ์ดูข้อมูลและส่งออกรายงาน</span>' : ''}</h2>
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" class="btn btn-line-green btn-sm" id="btnExportConfirmSummaryImg">${U.icon('image', 15)} บันทึกภาพสรุปยอดบัญชี (.png)</button>
             ${isAdminUser ? `<button type="button" class="btn btn-primary btn-sm" id="btnPreviewConfirmAsAdmin">${U.icon('eye', 15)} ทดลองใช้งานแบบตอบรับ (5 รางวัล)</button>` : ''}
@@ -5720,7 +5732,10 @@ window.PortalViews = (() => {
                   <td><strong>${esc(u.username)}</strong></td>
                   <td><span class="badge ${u.role === 'admin' ? 'badge-gold' : (u.role === 'staff_committee' ? 'badge-green' : (u.role === 'staff' ? 'badge-indigo' : 'badge-purple'))}">${esc(roleLabel(u.role))}</span></td>
                   <td><strong>${esc(u.fullName)}</strong><div style="font-size:0.8rem; color:var(--ink-muted);">${esc(u.position)} • ${esc(u.org)}</div></td>
-                  <td style="font-size:0.83rem;">${(u.role === 'committee' || u.role === 'staff_committee') ? `รางวัล: <strong>${esc(u.assignedAwards)}</strong><br>ประเภท: ${esc(u.assignedPersonnelTypes)}` : 'ทั้งหมดตามบทบาท'}</td>
+                  <td style="font-size:0.83rem;">
+                    ${(u.role === 'committee' || u.role === 'staff_committee') ? `รางวัล: <strong>${esc(u.assignedAwards)}</strong><br>ประเภท: ${esc(u.assignedPersonnelTypes)}` : 'ทั้งหมดตามบทบาท'}
+                    ${(u.role !== 'admin' && canViewConfirmations(u)) ? '<div style="margin-top:5px;"><span class="badge badge-green">✓ ดูแท็บยอดตอบรับรางวัล</span></div>' : ''}
+                  </td>
                   <td><span class="badge ${u.active ? 'badge-green' : 'badge-red'}">${u.active ? 'เปิดใช้งาน' : 'ระงับ'}</span></td>
                   <td><div style="display:flex; gap:6px;"><button type="button" class="btn btn-secondary btn-sm" data-edit-user="${esc(u.username)}">แก้ไข</button>${u.username !== 'admin' ? `<button type="button" class="btn btn-danger btn-sm" data-del-user="${esc(u.username)}">ลบ</button>` : ''}</div></td>
                 </tr>
@@ -5776,6 +5791,16 @@ window.PortalViews = (() => {
               ${D.PERSONNEL_TYPES.map(pt => `<label class="check-box-row" style="padding:8px 12px;"><input type="checkbox" name="uPType" value="${esc(pt.value)}" ${assignedPt.includes(pt.value) ? 'checked' : ''}> <span>${esc(pt.value)}</span></label>`).join('')}
             </div>
           </div>
+          <div class="field full" id="extraPermBox">
+            <label>สิทธิ์เพิ่มเติมเฉพาะบุคคล (สำหรับผู้บริหาร / ผู้ที่ได้รับอนุญาต)</label>
+            <label class="check-box-row" style="padding:10px 14px; background:var(--gold-50); border:1px solid var(--gold-400); border-radius:var(--radius-sm);">
+              <input type="checkbox" id="uCanViewConfirmations" ${userObj?.canViewConfirmations ? 'checked' : ''}>
+              <span>
+                <strong>เปิดสิทธิ์ดูเมนูแท็บ “ยอดตอบรับรับรางวัล”</strong>
+                <small style="display:block; color:var(--ink-secondary); margin-top:2px;">สามารถติดตามยอดตอบรับ รายชื่อผู้จองโล่ ตรวจสลิป มุมมองเจ้าของบัญชี และบันทึกภาพสรุปยอด/ส่งออก Excel ได้ (ดูข้อมูลอย่างเดียว — ไม่สามารถแก้ไขหรือลบรายการ)</small>
+              </span>
+            </label>
+          </div>
           ${isEdit ? `<div class="field full"><label class="check-box-row"><input type="checkbox" id="uActive" ${userObj.active ? 'checked' : ''}><span>เปิดใช้งานบัญชีนี้</span></label></div>` : ''}
         </form>
       </div>
@@ -5789,6 +5814,7 @@ window.PortalViews = (() => {
     const toggleScope = () => {
       const rVal = document.querySelector('#uRole').value;
       document.querySelector('#committeeScopeBox')?.classList.toggle('hidden', rVal !== 'committee' && rVal !== 'staff_committee');
+      document.querySelector('#extraPermBox')?.classList.toggle('hidden', rVal === 'admin');
     };
     toggleScope();
     document.querySelector('#uRole').addEventListener('change', toggleScope);
@@ -5796,16 +5822,18 @@ window.PortalViews = (() => {
     document.querySelector('#btnSaveUserModal')?.addEventListener('click', async () => {
       const awC = Array.from(document.querySelectorAll('input[name="uAward"]:checked')).map(c => c.value);
       const ptC = Array.from(document.querySelectorAll('input[name="uPType"]:checked')).map(c => c.value);
+      const roleVal = document.querySelector('#uRole').value;
       const r = await window.ApiClient.call('adminSaveUser', {
         username: document.querySelector('#uUsername').value.trim(),
         password: document.querySelector('#uPassword').value,
-        role: document.querySelector('#uRole').value,
+        role: roleVal,
         fullName: document.querySelector('#uFullName').value.trim(),
         position: document.querySelector('#uPosition').value.trim(),
         org: document.querySelector('#uOrg').value.trim(),
         assignedAwards: (!awC.length || awC.includes('ALL')) ? 'ALL' : awC.join(','),
         assignedPersonnelTypes: (!ptC.length || ptC.includes('ALL')) ? 'ALL' : ptC.join(','),
         assignedSubjects: 'ALL',
+        canViewConfirmations: roleVal === 'admin' ? true : !!document.querySelector('#uCanViewConfirmations')?.checked,
         active: isEdit ? document.querySelector('#uActive').checked : true
       });
       if (r.ok) { window.App.closeModal(); window.App.toast('บันทึกข้อมูลผู้ใช้งานแล้ว', 'ok'); renderPortal(root, { forceNetwork: true }); }

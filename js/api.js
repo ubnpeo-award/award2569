@@ -393,7 +393,9 @@ window.ApiClient = (() => {
 
   function sanitizeUser(u) {
     const { password, ...safe } = u;
-    return safe;
+    return Object.assign({}, safe, {
+      canViewConfirmations: safe.role === 'admin' || safe.canViewConfirmations === true || String(safe.canViewConfirmations || '').trim().toUpperCase() === 'TRUE'
+    });
   }
 
   function getDemoAuthUser(db, token) {
@@ -1278,9 +1280,10 @@ window.ApiClient = (() => {
           activeReviewLock
         });
       });
+      const canViewConf = user.role === 'admin' || !!user.canViewConfirmations;
       const res = {
         ok: true, user, settings: db.settings, applications: enriched,
-        confirmations: ['admin', 'staff', 'staff_committee'].includes(user.role) ? db.confirmations : [],
+        confirmations: canViewConf ? db.confirmations : [],
         visits: db.visits || { total: 1248, today: 86, date: new Date().toISOString().slice(0, 10) },
         emailQuotaRemaining: ['admin', 'staff', 'staff_committee'].includes(user.role) ? 98 : -1
       };
@@ -1752,6 +1755,7 @@ window.ApiClient = (() => {
       if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
       const uname = String(data.username || '').trim().toLowerCase();
       const idx = db.users.findIndex(u => u.username === uname);
+      const canViewConf = data.role === 'admin' || data.canViewConfirmations === true || String(data.canViewConfirmations || '').trim().toUpperCase() === 'TRUE';
       if (idx > -1) {
         const u = db.users[idx];
         u.role = data.role;
@@ -1761,6 +1765,7 @@ window.ApiClient = (() => {
         u.assignedAwards = data.assignedAwards || 'ALL';
         u.assignedPersonnelTypes = data.assignedPersonnelTypes || 'ALL';
         u.assignedSubjects = data.assignedSubjects || 'ALL';
+        u.canViewConfirmations = canViewConf;
         u.active = data.active !== false;
         if (data.password && data.password.length >= 6) u.password = data.password;
       } else {
@@ -1770,7 +1775,8 @@ window.ApiClient = (() => {
           fullName: data.fullName, position: data.position || '', org: data.org || '',
           assignedAwards: data.assignedAwards || 'ALL',
           assignedPersonnelTypes: data.assignedPersonnelTypes || 'ALL',
-          assignedSubjects: data.assignedSubjects || 'ALL', active: true
+          assignedSubjects: data.assignedSubjects || 'ALL',
+          canViewConfirmations: canViewConf, active: true
         });
       }
       addLog(db, user.username, user.role, 'SAVE_USER', uname, data.fullName);
