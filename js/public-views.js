@@ -316,8 +316,9 @@ window.PublicViews = (() => {
   // เส้นขอบทรงเสมาของโล่รางวัลจริง (viewBox 0 0 693 919) สำหรับเอฟเฟกต์แสงสีทองวิ่งตามขอบโล่
   const PLAQUE_CONTOUR_SVG_D = 'M341.3,28.3 L350.5,44.3 L360.4,60.3 L373.5,74.1 L388.6,85.4 L405.0,94.7 L422.4,102.2 L439.6,109.7 L456.5,118.4 L472.5,128.4 L487.0,140.5 L498.8,155.2 L506.7,172.3 L516.6,186.6 L534.3,192.9 L550.4,202.7 L564.0,215.9 L575.1,231.1 L582.7,248.4 L586.5,266.9 L601.3,278.1 L616.1,289.8 L628.7,303.8 L638.7,319.9 L646.2,337.3 L651.7,355.3 L655.4,373.8 L657.0,392.7 L657.0,411.6 L656.1,430.5 L653.5,449.2 L649.5,467.6 L644.4,485.9 L638.0,503.6 L637.9,519.1 L655.3,525.9 L643.0,538.7 L630.8,553.1 L623.0,570.2 L617.0,588.1 L614.8,606.9 L614.0,625.7 L614.0,644.7 L613.2,663.5 L610.9,682.3 L606.9,700.7 L601.3,718.8 L594.5,736.5 L587.0,753.8 L578.8,770.9 L570.5,787.8 L563.3,805.2 L558.0,823.4 L554.4,841.9 L553.1,860.7 L569.1,866.0 L588.0,866.0 L585.6,866.0 L566.7,866.0 L547.7,866.0 L528.8,866.0 L510.0,866.0 L491.1,866.0 L472.1,866.0 L453.2,866.0 L434.3,866.0 L415.4,866.0 L396.5,866.0 L377.5,866.0 L358.6,866.0 L339.7,866.0 L320.8,866.0 L301.9,866.0 L283.0,866.0 L264.1,866.0 L245.2,866.0 L226.3,866.0 L207.3,866.0 L188.4,866.0 L169.5,866.0 L150.6,866.0 L131.7,866.0 L112.8,866.0 L93.8,866.0 L94.5,866.0 L113.4,866.0 L129.9,861.2 L128.6,842.4 L125.0,823.8 L119.5,805.8 L112.6,788.1 L104.4,771.1 L96.0,754.2 L88.5,736.9 L81.7,719.2 L76.2,701.1 L72.1,682.7 L69.6,664.0 L69.0,645.0 L69.0,626.2 L68.1,607.3 L65.9,588.5 L60.0,570.6 L52.3,553.4 L40.3,539.0 L27.5,526.1 L44.8,519.1 L45.0,503.9 L38.6,486.2 L33.4,468.0 L29.5,449.4 L26.8,430.7 L25.9,411.9 L26.0,393.0 L27.5,374.1 L31.1,355.6 L36.7,337.5 L44.1,320.2 L54.0,304.1 L66.5,289.9 L81.4,278.4 L96.3,267.2 L100.1,248.7 L107.6,231.4 L118.6,216.1 L132.2,202.9 L148.3,193.1 L166.0,186.6 L176.1,172.6 L183.9,155.4 L195.6,140.6 L210.0,128.5 L226.1,118.5 L242.9,109.8 L260.2,102.2 L277.5,94.6 L294.0,85.5 L309.3,74.3 L322.2,60.7 L332.4,44.7 Z';
 
-  function startCountdownLoop(targetIso, containerId, mode = 'boxes') {
+  function startCountdownLoop(targetIso, containerId, mode = 'boxes', onExpire = null) {
     clearCountdown();
+    let hadActiveTick = false;
     const tick = () => {
       const el = document.getElementById(containerId);
       if (!el) { clearCountdown(); return; }
@@ -325,6 +326,10 @@ window.PublicViews = (() => {
       const p = n => String(n).padStart(2, '0');
       if (cd.expired) {
         clearCountdown();
+        if (hadActiveTick && typeof onExpire === 'function') {
+          onExpire();
+          return;
+        }
         if (mode === 'hero-boxes') {
           el.innerHTML = `
             <div class="hero-cd-box"><strong>00</strong><span>วัน</span></div>
@@ -337,6 +342,7 @@ window.PublicViews = (() => {
         }
         return;
       }
+      hadActiveTick = true;
       if (mode === 'inline') {
         el.textContent = `เหลือเวลาอีก ${cd.days} วัน ${p(cd.hours)}:${p(cd.minutes)}:${p(cd.seconds)} ชม.`;
       } else if (mode === 'hero-boxes') {
@@ -375,10 +381,13 @@ window.PublicViews = (() => {
     const suppText = settings.supplementDeadlineText || U.formatSupplementDeadlineThai(suppIso);
     const suppPassed = U.isSupplementDeadlinePassed(suppIso);
     const deadlinePassed = U.isApplicationDeadlinePassed(appCloseIso) || !settings.applicationOpen;
-    const isExtendedOpen = !deadlinePassed && (!!settings.applicationExtended || appCloseIso > '2026-12-25T23:59:59+07:00');
+    const heroBannerMode = String(settings.heroBannerMode || 'auto').trim();
+    const showClosedThankYou = heroBannerMode === 'closed_thanks' || (heroBannerMode !== 'extension' && deadlinePassed);
+    const isExtendedOpen = !showClosedThankYou && (heroBannerMode === 'extension' || (!deadlinePassed && (!!settings.applicationExtended || appCloseIso > '2026-12-25T23:59:59+07:00')));
+    const annUnlockIso = U.normalizeAnnouncementUnlockIso(settings.announcementUnlockIso);
     const annDateText = settings.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570';
     const annShortText = annDateText.replace(/^ภายใน\s*/, '');
-    const isResultsReady = settings.announcementPublished && U.isAnnouncementDateReached(settings.announcementUnlockIso) && settings.announcementDateUnlocked !== false;
+    const isResultsReady = settings.announcementPublished && U.isAnnouncementDateReached(annUnlockIso) && settings.announcementDateUnlocked !== false;
     const earlyAwards = (Array.isArray(settings.earlyConfirmAwards) ? settings.earlyConfirmAwards : ['RT', 'KN', 'PC', 'JR']).filter(x => x !== 'PS');
     const isEarlyConfirmActive = !isResultsReady && settings.earlyConfirmEnabled !== false && earlyAwards.length > 0;
     const pdfAnn = U.getOfficialFormPdf('ANNOUNCEMENT');
@@ -387,7 +396,7 @@ window.PublicViews = (() => {
     const pdfPC = U.getOfficialFormPdf('PC');
 
     root.innerHTML = `
-      <section class="hero-carousel hero-royal-showcase" id="homeHeroCarousel" role="region" aria-roledescription="carousel" aria-label="แบนเนอร์ประกาศขยายระยะเวลารับสมัครและตัวอย่างโล่รางวัลเกียรติยศ ประจำปี 2569">
+      <section class="hero-carousel hero-royal-showcase" id="homeHeroCarousel" role="region" aria-roledescription="carousel" aria-label="${showClosedThankYou ? 'แบนเนอร์ปิดรับสมัครอย่างเป็นทางการ ขอขอบพระคุณผู้สมัคร และตัวอย่างโล่รางวัลเกียรติยศ ประจำปี 2569' : 'แบนเนอร์ประกาศขยายระยะเวลารับสมัครและตัวอย่างโล่รางวัลเกียรติยศ ประจำปี 2569'}">
         <div class="hero-carousel-stage">
           <div class="hero-carousel-arrows">
             <button type="button" class="hero-arrow-btn" data-direction="previous" aria-label="ดูสไลด์ก่อนหน้า">${U.icon('chevronLeft', 20)}</button>
@@ -395,8 +404,8 @@ window.PublicViews = (() => {
           </div>
 
           <div class="hero-carousel-track" tabindex="0" role="group" aria-label="สไลด์ประชาสัมพันธ์หลัก">
-            <!-- สไลด์ที่ 1: แบนเนอร์เอกลักษณ์ ศธจ.อุบลราชธานี × วันครู ครั้งที่ 71 (ภาพท่านศึกษาฯ + ดอกกล้วยไม้/ดอกบัวเคลื่อนไหว + แจ้งขยายเวลา + ตัวนับเวลา 4 กล่อง) -->
-            <div class="hero-slide hero-slide-ubon-ext" role="group" aria-roledescription="slide" aria-label="สไลด์ 1 จาก 2" data-slide-title="ประกาศขยายเวลารับสมัครถึง 30 ธันวาคม 2569">
+            <!-- สไลด์ที่ 1: แบนเนอร์เอกลักษณ์ ศธจ.อุบลราชธานี × วันครู ครั้งที่ 71 (สลับอัตโนมัติเวลา 12.00 น. หรือปรับได้ทันทีในหน้าตั้งค่าระบบ) -->
+            <div class="hero-slide hero-slide-ubon-ext ${showClosedThankYou ? 'is-closed-thanks' : ''}" role="group" aria-roledescription="slide" aria-label="สไลด์ 1 จาก 2" data-slide-title="${showClosedThankYou ? 'ปิดรับสมัครอย่างเป็นทางการ ขอขอบพระคุณผู้สมัครทุกท่าน' : 'ประกาศขยายเวลารับสมัครถึง 30 ธันวาคม 2569'}">
               <div class="hero-ubon-bg" aria-hidden="true"></div>
               <div class="hero-fx-layer" aria-hidden="true">
                 <div class="hero-ubon-glow"></div>
@@ -424,16 +433,28 @@ window.PublicViews = (() => {
                   </div>
 
                   <h1 class="hero-ubon-title">
-                    ${isExtendedOpen
-                      ? `<span class="tw">ขยายเวลารับสมัครออนไลน์</span><strong class="hero-ubon-deadline tabular"><span class="tw">ถึง ${esc(appCloseText)}</span></strong>`
-                      : `<span class="tw">การคัดเลือกรางวัลบุคลากรดีเด่น</span><strong class="hero-ubon-deadline tabular"><span class="tw">ประจำปี 2569 • งานวันครู ครั้งที่ 71</span></strong>`}
+                    ${showClosedThankYou
+                      ? `<span class="tw">ปิดรับสมัครอย่างเป็นทางการ</span><strong class="hero-ubon-deadline"><span class="tw">ขอขอบพระคุณทุกท่าน</span><span class="tw">เป็นอย่างสูง</span></strong>`
+                      : (isExtendedOpen
+                        ? `<span class="tw">ขยายเวลารับสมัครออนไลน์</span><strong class="hero-ubon-deadline tabular"><span class="tw">ถึง ${esc(appCloseText)}</span></strong>`
+                        : `<span class="tw">การคัดเลือกรางวัลบุคลากรดีเด่น</span><strong class="hero-ubon-deadline tabular"><span class="tw">ประจำปี 2569 • งานวันครู ครั้งที่ 71</span></strong>`)}
                   </h1>
 
                   <p class="hero-ubon-reason">
-                    ${isExtendedOpen
-                      ? `<span class="tw">เนื่องด้วยมีผู้สนใจสมัคร</span><span class="tw">และเสนอชื่อเข้ารับการคัดเลือก</span> <strong class="hero-em-underline tw">เป็นจำนวนมาก</strong>`
-                      : `<span class="tw">ระบบคัดกรอง ยื่นใบสมัคร</span> <span class="tw">ประกาศผล และตอบรับการเข้ารับรางวัล</span> <span class="tw">จังหวัดอุบลราชธานี</span>`}
+                    ${showClosedThankYou
+                      ? `<span class="tw">ขอขอบพระคุณผู้บริหาร ครู</span> <span class="tw">และบุคลากรทางการศึกษาทุกสังกัด</span> <span class="tw">ที่ให้ความสนใจสมัคร</span><span class="tw">และเสนอชื่อเข้ารับการคัดเลือก</span> <strong class="hero-em-underline tw">เป็นจำนวนมาก</strong>`
+                      : (isExtendedOpen
+                        ? `<span class="tw">เนื่องด้วยมีผู้สนใจสมัคร</span><span class="tw">และเสนอชื่อเข้ารับการคัดเลือก</span> <strong class="hero-em-underline tw">เป็นจำนวนมาก</strong>`
+                        : `<span class="tw">ระบบคัดกรอง ยื่นใบสมัคร</span> <span class="tw">ประกาศผล และตอบรับการเข้ารับรางวัล</span> <span class="tw">จังหวัดอุบลราชธานี</span>`)}
                   </p>
+
+                  ${showClosedThankYou ? `
+                    <p class="hero-ubon-subnote">
+                      <span class="tw">ขณะนี้เข้าสู่ขั้นตอนการพิจารณาคัดเลือก</span><span class="tw">โดยคณะกรรมการฯ</span> <span class="tw">อย่างโปร่งใส</span><span class="tw">และเป็นธรรม</span>
+                      <span class="hero-cap-sep" aria-hidden="true">•</span>
+                      <span class="tw">ผู้ผ่านการตรวจเอกสาร 4 รางวัล</span> <span class="tw">ลงทะเบียนจองโล่ล่วงหน้าได้ต่อเนื่อง</span>
+                    </p>
+                  ` : ''}
 
                   <p class="hero-ubon-awards">
                     <strong class="hero-award-phet tw">รางวัลอุบลคุรุคุณากรเพชรเสมา</strong>
@@ -447,7 +468,7 @@ window.PublicViews = (() => {
                     <span class="tw">รางวัลอุบลเสมาจริยากร</span>
                   </p>
 
-                  <div class="hero-countdown-panel" aria-label="ตัวนับเวลาถอยหลังปิดรับสมัคร">
+                  <div class="hero-countdown-panel" aria-label="${showClosedThankYou ? 'ตัวนับเวลาถอยหลังสู่การประกาศรายชื่อผู้ได้รับรางวัล' : 'ตัวนับเวลาถอยหลังปิดรับสมัคร'}">
                     <div id="homeHeroCountdown" class="hero-countdown-grid">
                       <div class="hero-cd-box"><strong class="tabular">--</strong><span>วัน</span></div>
                       <div class="hero-cd-box"><strong class="tabular">--</strong><span>ชั่วโมง</span></div>
@@ -455,8 +476,10 @@ window.PublicViews = (() => {
                       <div class="hero-cd-box"><strong class="tabular">--</strong><span>วินาที</span></div>
                     </div>
                     <p class="hero-countdown-caption">
-                      ${deadlinePassed
-                        ? `<span class="tw">ปิดรับสมัครแล้ว</span> <span class="hero-cap-sep" aria-hidden="true">•</span> <span class="tw">ประกาศผล</span> <strong class="tw">${esc(annDateText)}</strong>`
+                      ${showClosedThankYou
+                        ? (isResultsReady
+                          ? `<span class="tw">ประกาศรายชื่อผู้ได้รับรางวัลแล้ว</span> <span class="hero-cap-sep" aria-hidden="true">•</span> <span class="tw">พิธีมอบรางวัล</span> <strong class="tw">เสาร์ที่ 16 มกราคม 2570</strong>`
+                          : `<span class="tw">นับถอยหลังสู่การประกาศรายชื่อผู้ได้รับรางวัล</span> <strong class="tw">${esc(annDateText)}</strong> <span class="hero-cap-sep" aria-hidden="true">•</span> <span class="tw">พิธีมอบรางวัล</span> <strong class="tw">เสาร์ที่ 16 มกราคม 2570</strong>`)
                         : `<span class="tw">ปิดรับสมัคร &amp; เอกสารเพิ่ม</span> <strong class="tw">${esc(appCloseText)}</strong> <span class="hero-cap-sep" aria-hidden="true">•</span> <span class="tw">ประกาศผล</span> <strong class="tw">${esc(annDateText)}</strong>`}
                     </p>
                   </div>
@@ -599,8 +622,8 @@ window.PublicViews = (() => {
             <nav class="hero-carousel-markers" aria-label="เลือกแบนเนอร์ที่ต้องการดู">
               <button type="button" class="hero-marker-btn" aria-current="true">
                 <span class="hero-marker-dot" aria-hidden="true"></span>
-                <span class="hero-marker-label-full">1. ขยายเวลารับสมัครถึง 30 ธ.ค. 69</span>
-                <span class="hero-marker-label-short">ขยายเวลา 30 ธ.ค.</span>
+                <span class="hero-marker-label-full">${showClosedThankYou ? '1. ปิดรับสมัครแล้ว • ขอขอบพระคุณ' : '1. ขยายเวลารับสมัครถึง 30 ธ.ค. 69'}</span>
+                <span class="hero-marker-label-short">${showClosedThankYou ? 'ปิดรับสมัครแล้ว' : 'ขยายเวลา 30 ธ.ค.'}</span>
               </button>
               <button type="button" class="hero-marker-btn">
                 <span class="hero-marker-dot" aria-hidden="true"></span>
@@ -617,24 +640,45 @@ window.PublicViews = (() => {
         <div class="hero-action-dock">
           <div class="container">
             <div class="hero-actions-grid">
-              <a href="#apply" class="btn btn-gold hero-eq-btn" data-route="apply">
-                ${U.icon('filePlus', 17)}<span>${deadlinePassed ? 'ดูสถานะการรับสมัคร' : (isExtendedOpen ? 'ยื่นใบสมัคร (รอบขยายเวลา)' : 'คัดกรอง / ยื่นใบสมัคร')}</span>
-              </a>
-              ${isEarlyConfirmActive ? `
-                <a href="#confirm" class="btn btn-line-green hero-eq-btn" data-route="confirm">
-                  ${U.icon('checkCircle', 17)}<span>ตอบรับล่วงหน้า (4 รางวัล)</span>
+              ${showClosedThankYou ? `
+                <a href="#status" class="btn btn-gold hero-eq-btn" data-route="status">
+                  ${U.icon('search', 17)}<span>ตรวจสอบสถานะใบสมัคร</span>
                 </a>
-              ` : (isResultsReady ? `
-                <a href="#results" class="btn btn-line-green hero-eq-btn" data-route="results">
-                  ${U.icon('award', 17)}<span>ดูประกาศผลรางวัล</span>
+                ${isEarlyConfirmActive ? `
+                  <a href="#confirm" class="btn btn-line-green hero-eq-btn" data-route="confirm">
+                    ${U.icon('checkCircle', 17)}<span>ตอบรับ / จองโล่ล่วงหน้า (4 รางวัล)</span>
+                  </a>
+                ` : (isResultsReady ? `
+                  <a href="#results" class="btn btn-line-green hero-eq-btn" data-route="results">
+                    ${U.icon('award', 17)}<span>ดูประกาศผลรางวัล</span>
+                  </a>
+                ` : '')}
+                <a href="#results" class="btn btn-ghost-light hero-eq-btn" data-route="results">
+                  ${U.icon('award', 17)}<span>ติดตามประกาศผลรางวัล</span>
                 </a>
-              ` : '')}
-              <a href="#status" class="btn btn-ghost-light hero-eq-btn" data-route="status">
-                ${U.icon('search', 17)}<span>ตรวจสถานะ / ส่งเอกสารเพิ่ม</span>
-              </a>
-              <a href="${pdfExt.url}" target="_blank" rel="noopener" class="btn btn-ghost-light hero-eq-btn">
-                ${U.icon('fileText', 17)}<span>ประกาศขยายเวลา (PDF)</span>
-              </a>
+                <a href="${pdfAnn.url}" target="_blank" rel="noopener" class="btn btn-ghost-light hero-eq-btn">
+                  ${U.icon('fileText', 17)}<span>อ่านประกาศหลักเกณฑ์ (PDF)</span>
+                </a>
+              ` : `
+                <a href="#apply" class="btn btn-gold hero-eq-btn" data-route="apply">
+                  ${U.icon('filePlus', 17)}<span>${deadlinePassed ? 'ดูสถานะการรับสมัคร' : (isExtendedOpen ? 'ยื่นใบสมัคร (รอบขยายเวลา)' : 'คัดกรอง / ยื่นใบสมัคร')}</span>
+                </a>
+                ${isEarlyConfirmActive ? `
+                  <a href="#confirm" class="btn btn-line-green hero-eq-btn" data-route="confirm">
+                    ${U.icon('checkCircle', 17)}<span>ตอบรับล่วงหน้า (4 รางวัล)</span>
+                  </a>
+                ` : (isResultsReady ? `
+                  <a href="#results" class="btn btn-line-green hero-eq-btn" data-route="results">
+                    ${U.icon('award', 17)}<span>ดูประกาศผลรางวัล</span>
+                  </a>
+                ` : '')}
+                <a href="#status" class="btn btn-ghost-light hero-eq-btn" data-route="status">
+                  ${U.icon('search', 17)}<span>ตรวจสถานะ / ส่งเอกสารเพิ่ม</span>
+                </a>
+                <a href="${pdfExt.url}" target="_blank" rel="noopener" class="btn btn-ghost-light hero-eq-btn">
+                  ${U.icon('fileText', 17)}<span>ประกาศขยายเวลา (PDF)</span>
+                </a>
+              `}
             </div>
             <div class="hero-sub-links">
               <a href="${pdfAnn.url}" target="_blank" rel="noopener">${U.icon('fileText', 14)}<span>อ่านประกาศหลักเกณฑ์ฉบับเต็ม (PDF 14 หน้า)</span></a>
@@ -845,8 +889,14 @@ window.PublicViews = (() => {
       </section>
     `;
 
-    if (!deadlinePassed) {
-      startCountdownLoop(appCloseIso, 'homeHeroCountdown', 'hero-boxes');
+    if (!showClosedThankYou && !deadlinePassed) {
+      startCountdownLoop(appCloseIso, 'homeHeroCountdown', 'hero-boxes', () => {
+        if (window.App && document.getElementById('homeHeroCarousel')) {
+          renderHome(root, appState);
+        }
+      });
+    } else if (showClosedThankYou && !isResultsReady && !U.isAnnouncementDateReached(annUnlockIso)) {
+      startCountdownLoop(annUnlockIso, 'homeHeroCountdown', 'hero-boxes');
     } else {
       const cdEl = root.querySelector('#homeHeroCountdown');
       if (cdEl) {

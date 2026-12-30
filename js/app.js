@@ -108,12 +108,15 @@ window.App = (() => {
     const appCloseText = settings.applicationCloseText || U.formatApplicationCloseThai(appCloseIso);
     const annDateText = settings.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570';
     const deadlinePassed = U.isApplicationDeadlinePassed(appCloseIso) || !settings.applicationOpen;
-    const isExtendedOpen = !deadlinePassed && !!settings.applicationExtended;
+    const heroBannerMode = String(settings.heroBannerMode || 'auto').trim();
+    const showClosedNotice = heroBannerMode === 'closed_thanks' || (heroBannerMode !== 'extension' && deadlinePassed);
+    const isExtendedOpen = !showClosedNotice && (heroBannerMode === 'extension' || (!deadlinePassed && !!settings.applicationExtended));
     const statusLine = dialog.querySelector('.entry-status-line span:last-child');
     const closingPara = dialog.querySelector('.entry-dialog-prose-closing');
     const applyDateEl = dialog.querySelector('[data-entry-apply-date]');
     const annDateEl = dialog.querySelector('[data-entry-ann-date]');
     const primaryBtn = dialog.querySelector('.entry-btn-primary');
+    const secButtons = dialog.querySelectorAll('.entry-dialog-secondary-row [data-entry-route]');
 
     if (annDateEl) {
       annDateEl.innerHTML = `<span class="tw">${U.escapeHtml(annDateText)}</span> <span class="tw">ทางเว็บไซต์นี้</span>`;
@@ -130,17 +133,33 @@ window.App = (() => {
         applyDateEl.innerHTML = `<span class="tw">ถึง ${U.escapeHtml(appCloseText)}</span>`;
       }
       if (primaryBtn) primaryBtn.textContent = 'เข้าสู่เว็บไซต์เพื่อยื่นใบสมัคร / ตรวจสถานะ';
-    } else if (deadlinePassed) {
+      if (secButtons[0]) {
+        secButtons[0].setAttribute('data-entry-route', 'apply');
+        secButtons[0].textContent = 'ยื่นใบสมัคร (รอบขยายเวลา)';
+      }
+      if (secButtons[1]) {
+        secButtons[1].setAttribute('data-entry-route', 'status');
+        secButtons[1].textContent = 'ตรวจสถานะ / ส่งเอกสารเพิ่ม';
+      }
+    } else if (showClosedNotice) {
       if (statusLine) {
         statusLine.innerHTML = `<span class="tw">ปิดรับสมัครอย่างเป็นทางการแล้ว</span> • <span class="tw">สิ้นสุด ${U.escapeHtml(appCloseText)}</span>`;
       }
       if (closingPara) {
-        closingPara.innerHTML = `<span class="tw">บัดนี้ได้สิ้นสุด</span><wbr><span class="tw">ระยะเวลาการรับสมัคร</span><wbr><span class="tw">อย่างเป็นทางการแล้ว</span> <span class="tw">จึงขอความกรุณา</span><wbr><span class="tw">ทุกท่าน</span><wbr><span class="tw">ติดตามสถานะใบสมัคร</span> <span class="tw">และประกาศรายชื่อ</span><wbr><span class="tw">ผู้ได้รับรางวัล</span><wbr><span class="tw">ผ่านทางเว็บไซต์นี้</span><wbr><span class="tw">ได้อย่างต่อเนื่อง</span>`;
+        closingPara.innerHTML = `<span class="tw">บัดนี้ได้สิ้นสุดระยะเวลา</span><wbr><span class="tw">การรับสมัครและยื่นเอกสารเพิ่มเติม</span><wbr><span class="tw">อย่างเป็นทางการแล้ว</span> <span class="tw">ขณะนี้เข้าสู่ขั้นตอนการพิจารณาคัดเลือก</span><wbr><span class="tw">โดยคณะกรรมการฯ</span> <span class="tw">ท่านสามารถติดตามสถานะใบสมัคร</span> <span class="tw">จองโล่รางวัลล่วงหน้า</span> <span class="tw">และรอประกาศรายชื่อผู้ได้รับรางวัล</span><wbr><span class="tw">ผ่านทางเว็บไซต์นี้ได้อย่างต่อเนื่อง</span>`;
       }
       if (applyDateEl) {
         applyDateEl.innerHTML = `<span class="tw">ปิดรับสมัครแล้ว</span> (${U.escapeHtml(appCloseText)})`;
       }
       if (primaryBtn) primaryBtn.textContent = 'รับทราบและเข้าสู่เว็บไซต์';
+      if (secButtons[0]) {
+        secButtons[0].setAttribute('data-entry-route', 'confirm');
+        secButtons[0].textContent = 'ตอบรับ / จองโล่ล่วงหน้า';
+      }
+      if (secButtons[1]) {
+        secButtons[1].setAttribute('data-entry-route', 'status');
+        secButtons[1].textContent = 'ตรวจสอบสถานะใบสมัคร';
+      }
     }
   }
 
@@ -435,6 +454,7 @@ window.App = (() => {
         applicationCloseIso: appCloseIso,
         applicationCloseText: window.Utils.formatApplicationCloseThai(appCloseIso),
         applicationExtended: appCloseIso > '2026-12-25T23:59:59+07:00',
+        heroBannerMode: 'auto',
         applicationDeadline: window.APP_ENV.CUTOFF_DATE || '2026-12-25',
         supplementDeadlineIso: window.Utils.normalizeSupplementIso(),
         supplementDeadlineText: window.Utils.formatSupplementDeadlineThai(),
@@ -464,7 +484,7 @@ window.App = (() => {
       }
     }
     const prevSettings = state.bootstrap?.settings || {};
-    const prevSig = `${prevSettings.applicationOpen}|${prevSettings.applicationCloseIso}|${prevSettings.announcementDateText}|${prevSettings.announcementPublished}|${prevSettings.earlyConfirmEnabled}`;
+    const prevSig = `${prevSettings.applicationOpen}|${prevSettings.applicationCloseIso}|${prevSettings.heroBannerMode}|${prevSettings.announcementDateText}|${prevSettings.announcementPublished}|${prevSettings.earlyConfirmEnabled}`;
     const res = await window.ApiClient.call('getPublicBootstrap', params, 'GET');
     if (res && res.ok) {
       state.bootstrap = res;
@@ -476,11 +496,11 @@ window.App = (() => {
       if (res.visits) {
         updateVisitDisplays(res.visits);
       }
-      // หากการตั้งค่ากำหนดวันปิดรับสมัคร/ประกาศผลเปลี่ยนไปจากแคชเดิม ให้วาดหน้าแรกใหม่ทันทีเพื่อให้ตัวนับเวลาตรง 100%
+      // หากการตั้งค่ากำหนดวันปิดรับสมัคร/โหมดแบนเนอร์/ประกาศผลเปลี่ยนไปจากแคชเดิม ให้วาดหน้าแรกใหม่ทันทีเพื่อให้ตัวนับเวลาและแบนเนอร์ตรง 100%
       if (updateLiveHome && state.route === 'home') {
         const root = document.getElementById('appRoot');
         const nextSettings = res.settings || {};
-        const nextSig = `${nextSettings.applicationOpen}|${nextSettings.applicationCloseIso}|${nextSettings.announcementDateText}|${nextSettings.announcementPublished}|${nextSettings.earlyConfirmEnabled}`;
+        const nextSig = `${nextSettings.applicationOpen}|${nextSettings.applicationCloseIso}|${nextSettings.heroBannerMode}|${nextSettings.announcementDateText}|${nextSettings.announcementPublished}|${nextSettings.earlyConfirmEnabled}`;
         if (root && prevSig !== nextSig && window.PublicViews.renderHome) {
           window.PublicViews.renderHome(root, state);
         } else if (root && window.PublicViews.patchHomeStats) {

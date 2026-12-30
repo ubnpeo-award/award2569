@@ -5914,6 +5914,15 @@ window.PortalViews = (() => {
                   <label for="setAnnDateText">ข้อความกำหนดวันประกาศผล (แสดงบนหน้าแรก / ป็อปอัพ / หน้าประกาศผล)</label>
                   <input type="text" id="setAnnDateText" value="${esc(s.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570')}" placeholder="เช่น ภายในวันจันทร์ที่ 4 มกราคม 2570">
                 </div>
+                <div class="field full">
+                  <label for="setHeroBannerMode">รูปแบบแบนเนอร์หน้าแรก (สไลด์ที่ 1 — ปรับสลับได้ทันทีไม่ต้องแก้โค้ด)</label>
+                  <select id="setHeroBannerMode">
+                    <option value="auto" ${(s.heroBannerMode || 'auto') === 'auto' ? 'selected' : ''}>อัตโนมัติตามเวลาปิดรับสมัคร (แนะนำ: ก่อน 12.00 น. แสดงขยายเวลา → ถึง 12.00 น. เปลี่ยนเป็นปิดรับสมัคร &amp; ขอขอบพระคุณทันที)</option>
+                    <option value="closed_thanks" ${s.heroBannerMode === 'closed_thanks' ? 'selected' : ''}>ปิดรับสมัครอย่างเป็นทางการ • ขอขอบพระคุณ (แสดงทันที / ใช้ตรวจหน้าตาหรือเปิดใช้ก่อนเวลา)</option>
+                    <option value="extension" ${s.heroBannerMode === 'extension' ? 'selected' : ''}>ขยายเวลารับสมัครออนไลน์ (บังคับแสดงแบนเนอร์ขยายเวลา)</option>
+                  </select>
+                  <div style="font-size:0.79rem; color:var(--ink-muted); margin-top:4px;">เมื่อเลือกแบบอัตโนมัติ พอถึงเวลาปิดรับสมัคร (30 ธ.ค. 2569 เวลา 12.00 น.) แบนเนอร์ ป็อปอัพ ปุ่มหน้าหลัก และตัวนับเวลาถอยหลังสู่วันประกาศผล 4 มกราคม 2570 จะเปลี่ยนให้เองโดยไม่ต้องอัปโค้ดใหม่</div>
+                </div>
               </div>
             </div>
             <div class="field full">
@@ -6232,6 +6241,7 @@ window.PortalViews = (() => {
           brevoSenderEmail: host.querySelector('#setBrevoSenderEmail').value.trim(),
           brevoSenderName: host.querySelector('#setBrevoSenderName').value.trim(),
           applicationCloseIso: (host.querySelector('#setAppCloseIso')?.value || '2026-12-30T12:00') + ':00+07:00',
+          heroBannerMode: host.querySelector('#setHeroBannerMode')?.value || 'auto',
           applicationDeadline: host.querySelector('#setServiceCutoffDate')?.value || '2026-12-25',
           announcementUnlockIso: (host.querySelector('#setAnnUnlockIso')?.value || '2027-01-04T00:00') + ':00+07:00',
           announcementDateText: host.querySelector('#setAnnDateText')?.value.trim() || 'ภายในวันจันทร์ที่ 4 มกราคม 2570',

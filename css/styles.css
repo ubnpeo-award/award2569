@@ -719,6 +719,17 @@ a {
   font-weight: 500;
   line-height: 1.62;
   color: #F5EEFF;
+  text-wrap: pretty;
+}
+
+.hero-ubon-subnote {
+  margin: 0 0 12px;
+  font-size: clamp(0.86rem, 1.15vw, 0.94rem);
+  font-weight: 500;
+  line-height: 1.65;
+  color: #E8DCFB;
+  max-width: 60ch;
+  text-wrap: pretty;
 }
 
 .hero-em-underline {
@@ -1216,9 +1227,12 @@ a {
   .hero-seals-text span {
     font-size: 0.68rem;
   }
+  .hero-ubon-subnote,
   .hero-ubon-awards {
     margin-left: auto;
     margin-right: auto;
+  }
+  .hero-ubon-awards {
     font-size: 0.8rem;
   }
   .hero-countdown-panel {

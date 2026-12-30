@@ -137,6 +137,7 @@ window.ApiClient = (() => {
       settings: {
         applicationOpen: 'TRUE',
         applicationCloseIso: '2026-12-30T12:00:00+07:00',
+        heroBannerMode: 'auto',
         applicationDeadline: '2026-12-25',
         supplementDeadlineIso: '2026-12-30T12:00:00+07:00',
         emailRelaySecret: 'UBN69-PEO-RELAY-2569',
@@ -464,6 +465,7 @@ window.ApiClient = (() => {
           applicationCloseIso: appCloseIso,
           applicationCloseText: window.Utils.formatApplicationCloseThai(appCloseIso),
           applicationExtended: appCloseIso > '2026-12-25T23:59:59+07:00',
+          heroBannerMode: String(db.settings.heroBannerMode || 'auto').trim(),
           applicationDeadline: db.settings.applicationDeadline,
           supplementDeadlineIso: window.Utils.normalizeSupplementIso(db.settings.supplementDeadlineIso),
           supplementDeadlineText: window.Utils.formatSupplementDeadlineThai(db.settings.supplementDeadlineIso),
