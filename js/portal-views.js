@@ -869,11 +869,11 @@ window.PortalViews = (() => {
               <option value="fallback_only">เฉพาะผู้ยื่นรางวัลอุบลคุรุคุณากรเพชรเสมาที่ได้สิทธิ์โอนรับรางวัลอุบลคุรุคุณากรราชธานี</option>
               <option value="all_evaluated">ผู้ผ่านการประเมินทุกราย (รวมไม่ผ่านเกณฑ์)</option>
             </select>
-            <button type="button" class="btn btn-primary btn-sm" id="btnSendEmailBatch">${U.icon('send', 14)} ส่งอีเมลแจ้งผลชุดถัดไป (สูงสุด 35 ราย/ครั้ง)</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btnSendEmailBatch">${U.icon('send', 14)} ส่งอีเมลแจ้งผลชุดถัดไป (สูงสุด 50 ราย/ครั้ง • Brevo+Gmail)</button>
             <button type="button" class="btn btn-secondary btn-sm" id="btnToggleAutoEmailQueue">คิวทยอยส่งอัตโนมัติ 08.30 น.: กำลังตรวจ...</button>
           </div>
           <div style="font-size:0.78rem; color:var(--ink-muted); margin-top:8px;">
-            * ระบบจะส่งเฉพาะหลังวันที่ 29 ธ.ค. 2569 และเปิดเผยแพร่ประกาศผลแล้วเท่านั้น • กันโควตาสำรอง 5 ฉบับเสมอและไม่ส่งซ้ำรายที่ส่งแล้ว (Gmail ส่วนตัวส่งได้ ~95 ฉบับ/วัน | Google Workspace องค์กรส่งได้ ~1,495 ฉบับ/วัน)
+            * ระบบใช้ท่อส่ง <strong>Brevo (300 ฉบับ/วัน) → Gmail สำรอง (+100/บัญชี) → Gmail หลัก (~95 ฉบับ/วัน)</strong> อัตโนมัติ ไม่ส่งซ้ำรายที่ส่งแล้ว และไม่แสดงคะแนนดิบในอีเมล (แสดงเฉพาะ “ผ่านเกณฑ์ประเมิน 95 คะแนนขึ้นไป”)
           </div>
         </div>
 
@@ -944,11 +944,12 @@ window.PortalViews = (() => {
       const btn = host.querySelector('#btnSendEmailBatch');
       btn.disabled = true;
       btn.textContent = 'กำลังทยอยส่งอีเมลแจ้งผล...';
-      const r = await window.ApiClient.call('adminSendResultEmailBatch', { scope, batchLimit: 35 });
+      const r = await window.ApiClient.call('adminSendResultEmailBatch', { scope, batchLimit: 50 });
       btn.disabled = false;
-      btn.innerHTML = `${U.icon('send', 14)} ส่งอีเมลแจ้งผลชุดถัดไป (สูงสุด 35 ราย/ครั้ง)`;
+      btn.innerHTML = `${U.icon('send', 14)} ส่งอีเมลแจ้งผลชุดถัดไป (สูงสุด 50 ราย/ครั้ง • Brevo+Gmail)`;
       if (r.ok) {
-        window.App.toast(`ส่งอีเมลแจ้งผลสำเร็จ ${r.sentCount} ราย (คงเหลือในคิว ${r.remainingInQueue} ราย • โควตาเหลือ ${r.remainingDailyQuota} ฉบับ)`, 'ok');
+        const viaTxt = r.sentViaSummary ? ` [${r.sentViaSummary}]` : '';
+        window.App.toast(`ส่งอีเมลแจ้งผลสำเร็จ ${r.sentCount} ราย${viaTxt} (คงเหลือในคิว ${r.remainingInQueue} ราย • โควตา Gmail เหลือ ${r.remainingDailyQuota} ฉบับ)`, 'ok');
         refreshEmailQueueUi();
       } else {
         window.App.toast(r.error || 'ส่งอีเมลไม่สำเร็จ', 'err');
