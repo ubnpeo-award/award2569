@@ -257,7 +257,8 @@
       else if (st === 'ไม่ผ่านการคัดเลือก') statusFailed++;
       else if (st === 'ไม่ผ่านคุณสมบัติ') statusDisq++;
 
-      if (Number(a.evalCount || 0) > 0) evalHasScore++;
+      const isEvaluatedOrDecided = Number(a.evalCount || 0) > 0 || st === 'ผ่านการคัดเลือก' || st === 'ไม่ผ่านการคัดเลือก';
+      if (isEvaluatedOrDecided) evalHasScore++;
       if (String(a.psFallbackEligible).toUpperCase() === 'TRUE') fallbackCount++;
       if (String(a.published).toUpperCase() === 'TRUE') publishedCount++;
 
@@ -293,7 +294,7 @@
         else if (st === 'ผ่านการคัดเลือก') awBucket.passed++;
         else if (st === 'ไม่ผ่านการคัดเลือก') awBucket.failed++;
         else if (st === 'ไม่ผ่านคุณสมบัติ') awBucket.disq++;
-        if (Number(a.evalCount || 0) > 0) awBucket.evaluated++;
+        if (isEvaluatedOrDecided) awBucket.evaluated++;
         if (awBucket.byPType[pt] !== undefined) awBucket.byPType[pt]++;
       }
 
