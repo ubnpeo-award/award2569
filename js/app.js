@@ -124,27 +124,39 @@ window.App = (() => {
 
     if (annDateEl) {
       annDateEl.innerHTML = showAnnouncedNotice
-        ? `<span class="tw">ตรวจสอบความถูกต้องของชื่อ–สกุล และประเภท</span> <span class="tw">ภายใน 3 ม.ค. 2570 เพื่อจัดทำเกียรติบัตรและโล่รางวัล</span>`
+        ? `ตรวจสอบความถูกต้องของชื่อ–สกุล และประเภท <strong>ภายใน 3 ม.ค. 2570</strong> เพื่อจัดทำเกียรติบัตรและโล่รางวัล`
         : `<span class="tw">${U.escapeHtml(annDateText)}</span> <span class="tw">ทางเว็บไซต์นี้</span>`;
+      const annLabel = annDateEl.closest('.entry-tl-copy')?.querySelector('strong');
+      if (annLabel && showAnnouncedNotice) annLabel.textContent = 'ตรวจสอบความถูกต้องรายชื่อ';
     }
 
     if (showAnnouncedNotice) {
       if (titleEl) {
-        titleEl.innerHTML = `<span class="tw">ประกาศรายชื่อ</span><wbr><span class="tw">ผู้ผ่านการประเมิน</span>`;
+        titleEl.innerHTML = `ประกาศรายชื่อผู้ผ่านการประเมิน`;
       }
+      const spotLead = dialog.querySelector('.entry-spot-lead');
+      const spotDisplay = dialog.querySelector('.entry-spot-display');
+      const spotSub = dialog.querySelector('.entry-spot-sub');
+      const firstProse = dialog.querySelector('.entry-dialog-prose:not(.entry-dialog-prose-closing)');
+      if (spotLead) spotLead.textContent = 'ผลการประเมิน';
+      if (spotDisplay) spotDisplay.textContent = '95 คะแนนขึ้นไป';
+      if (spotSub) spotSub.textContent = 'เปิดตอบรับครบทั้ง 5 ประเภทรางวัลแล้ว';
+      if (firstProse) firstProse.textContent = 'สำนักงานศึกษาธิการจังหวัดอุบลราชธานี ขอแสดงความยินดีกับผู้ผ่านการประเมินทุกท่าน';
       if (statusLine) {
-        statusLine.innerHTML = `<span class="tw">ประกาศรายชื่อผู้ผ่านการประเมิน ที่ได้รับคะแนน 95 คะแนนขึ้นไป</span> • <span class="tw">เปิดตอบรับครบ 5 รางวัลแล้ว</span>`;
+        statusLine.innerHTML = `ประกาศรายชื่อผู้ผ่านการประเมิน ที่ได้รับคะแนน 95 คะแนนขึ้นไป • เปิดตอบรับครบ 5 รางวัลแล้ว`;
       }
       if (closingPara) {
-        closingPara.innerHTML = `<span class="tw">รายชื่อเรียงลำดับตามตัวอักษร</span> <span class="tw">ขอให้ผู้ผ่านการคัดเลือกตรวจสอบความถูกต้องของคำนำหน้าชื่อ ชื่อ–นามสกุล และประเภทตามประกาศ</span> <strong><span class="tw">ภายในวันที่ 3 มกราคม 2570</span></strong> <span class="tw">เพื่อนำไปจัดทำเกียรติบัตรและโล่รางวัล</span> <span class="tw">และสามารถยืนยันตอบรับรางวัลได้ทันที</span>`;
+        closingPara.innerHTML = `รายชื่อเรียงลำดับตามตัวอักษร ขอให้ผู้ผ่านการคัดเลือกตรวจสอบความถูกต้องของคำนำหน้าชื่อ ชื่อ–นามสกุล และประเภทตามประกาศ <strong>ภายในวันที่ 3 มกราคม 2570</strong> เพื่อนำไปจัดทำเกียรติบัตรและโล่รางวัล และสามารถยืนยันตอบรับรางวัลได้ทันที`;
       }
       if (applyDateEl) {
-        applyDateEl.innerHTML = `<span class="tw">เปิดตอบรับครบ 5 รางวัล</span> (<span class="tw">เกียรติบัตร 100 บ. / โล่ 1,000 บ. / โล่+กล่อง 1,200 บ.</span>)`;
+        applyDateEl.innerHTML = `เปิดตอบรับครบ 5 รางวัล (เกียรติบัตร 100 บ. / โล่ 1,000 บ. / โล่+กล่อง 1,200 บ.)`;
+        const applyLabel = applyDateEl.closest('.entry-tl-copy')?.querySelector('strong');
+        if (applyLabel) applyLabel.textContent = 'การตอบรับการเข้ารับรางวัล';
       }
       if (primaryBtn) primaryBtn.textContent = 'เข้าสู่หน้าประกาศรายชื่อผู้ผ่านการประเมิน';
       if (secButtons[0]) {
         secButtons[0].setAttribute('data-entry-route', 'results');
-        secButtons[0].textContent = 'ตรวจรายชื่อประกาศผล (95 คะแนนขึ้นไป)';
+        secButtons[0].textContent = 'ตรวจรายชื่อประกาศผล (95+)';
       }
       if (secButtons[1]) {
         secButtons[1].setAttribute('data-entry-route', 'confirm');

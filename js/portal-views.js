@@ -1485,7 +1485,7 @@ window.PortalViews = (() => {
             <strong>ปุ่มกรอกข้อมูลอัตโนมัติด่วน (คลิก 1 ครั้งไม่ต้องพิมพ์เอง):</strong>
             <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
               <button type="button" class="btn btn-gold btn-sm" id="btnPresetVip1">1. กรอก นางสาววรวีร์ สอนทอง (ผู้บริหาร SmartRobotKids)</button>
-              <button type="button" class="btn btn-primary btn-sm" id="btnPresetVip2">2. กรอก นายดำรงเกียรติ์ วันทา</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnPresetVip2">2. กรอก นายดำรงเกียรติ วันทา (ปูชนียกร • รร.บ้านไทรงาม)</button>
             </div>
           </div>
         </div>
@@ -1579,16 +1579,16 @@ window.PortalViews = (() => {
     });
 
     document.getElementById('btnPresetVip2')?.addEventListener('click', () => {
-      document.getElementById('boAwardCode').value = 'KN';
+      document.getElementById('boAwardCode').value = 'PC';
       document.getElementById('boPrefix').value = 'นาย';
-      document.getElementById('boFirstName').value = 'ดำรงเกียรติ์';
+      document.getElementById('boFirstName').value = 'ดำรงเกียรติ';
       document.getElementById('boLastName').value = 'วันทา';
-      ptEl.value = 'ประเภทบุคลากร';
-      syncBoSub('ผู้ปฏิบัติหน้าที่สนับสนุนการศึกษาในสถานศึกษา/หน่วยงาน');
-      document.getElementById('boPosition').value = 'บุคลากรทางการศึกษา';
-      document.getElementById('boSchool').value = 'สำนักงานศึกษาธิการจังหวัดอุบลราชธานี';
-      document.getElementById('boAgency').value = 'สำนักงานศึกษาธิการจังหวัดอุบลราชธานี';
-      window.App.toast('กรอกข้อมูล นายดำรงเกียรติ์ วันทา เรียบร้อยแล้ว เลือกประเภทรางวัล/ตำแหน่งแล้วกดบันทึกได้เลยค่ะ', 'info');
+      ptEl.value = 'ประเภทผู้บริหาร';
+      syncBoSub('ผู้บริหารสถานศึกษา');
+      document.getElementById('boPosition').value = 'ผู้อำนวยการโรงเรียนบ้านไทรงาม';
+      document.getElementById('boSchool').value = 'โรงเรียนบ้านไทรงาม';
+      document.getElementById('boAgency').value = 'สพป.อุบลราชธานี เขต 2';
+      window.App.toast('กรอกข้อมูล นายดำรงเกียรติ วันทา (รางวัลอุบลเสมาปูชนียกร • รร.บ้านไทรงาม) ครบแล้ว กดบันทึกได้เลยค่ะ', 'info');
     });
 
     document.getElementById('btnSubmitBoAdd')?.addEventListener('click', async (e) => {
