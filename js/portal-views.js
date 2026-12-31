@@ -826,6 +826,8 @@ window.PortalViews = (() => {
       if (ev && ev.committeeName) judgeSet.add(String(ev.committeeName).trim());
     }));
     const allJudgeNames = Array.from(judgeSet).sort((a, b) => a.localeCompare(b, 'th'));
+    const objectionsList = portalState.data.objections || [];
+    const pendingObjCount = objectionsList.filter(o => o.status === 'รอตรวจสอบ' || o.status === 'อยู่ระหว่างเสนอคณะกรรมการ').length;
 
     host.innerHTML = `
       <div class="panel">
@@ -834,10 +836,13 @@ window.PortalViews = (() => {
           <div style="display:flex; gap:8px; flex-wrap:wrap;">
             <button type="button" class="btn btn-sm ${portalState.overviewViewMode === 'cards' ? 'btn-primary' : 'btn-secondary'}" id="btnViewCards">${U.icon('grid', 15)} มุมมองการ์ดดีเทล</button>
             <button type="button" class="btn btn-sm ${portalState.overviewViewMode === 'table' ? 'btn-primary' : 'btn-secondary'}" id="btnViewTable">${U.icon('table', 15)} มุมมองตาราง</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnAddSpecialBackoffice">${U.icon('filePlus', 15)} เพิ่มรายชื่อกรณีพิเศษ</button>
+            <button type="button" class="btn ${pendingObjCount > 0 ? 'btn-danger' : 'btn-secondary'} btn-sm" id="btnOpenObjectionQueue">${U.icon('shield', 15)} คิวเรื่องคัดค้าน (${objectionsList.length}${pendingObjCount > 0 ? ` • รอตรวจ ${pendingObjCount}` : ''})</button>
             <button type="button" class="btn btn-gold btn-sm" id="btnBulkPublish">${U.icon('checkCircle', 15)} อนุมัติผู้ผ่านคัดเลือกทั้งหมด</button>
             <button type="button" class="btn ${isPub ? 'btn-danger' : 'btn-success'} btn-sm" id="btnTogglePublicAnn">
               ${isPub ? 'ปิดหน้าประกาศผล' : 'เปิดเผยแพร่ประกาศผล'}
             </button>
+            <button type="button" class="btn btn-line-green btn-sm" id="btnExportAnnExcel">${U.icon('download', 15)} ดาวน์โหลดประกาศผล Excel (.xlsx)</button>
             <button type="button" class="btn btn-secondary btn-sm" id="btnExportAllApps">${U.icon('download', 15)} Export CSV</button>
           </div>
         </div>
@@ -1246,34 +1251,43 @@ window.PortalViews = (() => {
     host.querySelector('#btnBulkPublish')?.addEventListener('click', () => {
       const activeList = (applications || []).filter(a => a.status !== 'ยกเลิก');
       const alreadyPassed = activeList.filter(a => a.status === 'ผ่านการคัดเลือก');
-      const pendingEval = activeList.filter(a => a.status === 'ผ่านคุณสมบัติ-รอคัดเลือก');
-      const otherActive = activeList.filter(a => a.status !== 'ผ่านการคัดเลือก' && a.status !== 'ผ่านคุณสมบัติ-รอคัดเลือก');
+      const unscoredOrPending = activeList.filter(a =>
+        a.status === 'ผ่านคุณสมบัติ-รอคัดเลือก' ||
+        a.status === 'รอเจ้าหน้าที่ตรวจสอบ' ||
+        a.status === 'ขอเอกสารเพิ่มเติม'
+      );
+      const otherActive = activeList.filter(a =>
+        a.status !== 'ผ่านการคัดเลือก' &&
+        a.status !== 'ผ่านคุณสมบัติ-รอคัดเลือก' &&
+        a.status !== 'รอเจ้าหน้าที่ตรวจสอบ' &&
+        a.status !== 'ขอเอกสารเพิ่มเติม'
+      );
       const alreadyPub = activeList.filter(a => String(a.published).toUpperCase() === 'TRUE');
 
       const modalHtml = `
         <div class="modal-header">
-          <h3>อนุมัติรายชื่อผู้ผ่านการคัดเลือกขึ้นประกาศผลรางวัล</h3>
+          <h3>อนุมัติรายชื่อผู้ผ่านการประเมินขึ้นประกาศผลรางวัล</h3>
           <button type="button" class="modal-close" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
         </div>
         <div class="modal-body">
           <div class="summary-strip" style="grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); margin-bottom:16px;">
-            <div class="summary-cell" style="background:var(--gold-50);"><span class="s-label">ใบสมัครทั้งหมด (ไม่ยกเลิก)</span><strong class="tabular" style="color:var(--purple-950);">${activeList.length.toLocaleString()} ราย</strong></div>
+            <div class="summary-cell" style="background:var(--gold-50);"><span class="s-label">ยื่นสมัครทั้งหมด (ไม่ยกเลิก)</span><strong class="tabular" style="color:var(--purple-950);">${activeList.length.toLocaleString()} ราย</strong></div>
             <div class="summary-cell"><span class="s-label">ผ่านคัดเลือกแล้ว</span><strong class="tabular" style="color:#15803D;">${alreadyPassed.length.toLocaleString()} ราย</strong></div>
-            <div class="summary-cell"><span class="s-label">รอ/กำลังคัดเลือก</span><strong class="tabular">${pendingEval.length.toLocaleString()} ราย</strong></div>
-            <div class="summary-cell"><span class="s-label">สถานะอื่น</span><strong class="tabular">${otherActive.length.toLocaleString()} ราย</strong></div>
+            <div class="summary-cell"><span class="s-label">ยังไม่ตรวจคะแนน / รอตรวจ</span><strong class="tabular" style="color:#B45309;">${unscoredOrPending.length.toLocaleString()} ราย</strong></div>
+            <div class="summary-cell"><span class="s-label">ไม่ผ่านเดิม (ปรับผ่านหมด)</span><strong class="tabular">${otherActive.length.toLocaleString()} ราย</strong></div>
           </div>
 
           <div class="notice info" style="margin-bottom:14px;">
             ${U.icon('checkCircle', 18)}
             <div>
               <strong>ขึ้นประกาศแล้วปัจจุบัน ${alreadyPub.length.toLocaleString()} ราย</strong><br>
-              เมื่อกดอนุมัติ ระบบจะบันทึกสถานะ <strong>“ผ่านการคัดเลือก”</strong> และขึ้นประกาศผลแบบชุดเดียว (ใช้เวลา ~2–3 วินาที) โดยหน้าประกาศผลสาธารณะจะแสดงว่า <strong>“ผ่านเกณฑ์ร้อยละ 95 ขึ้นไป”</strong> และจะเผยแพร่ให้ผู้สมัครเห็นก็ต่อเมื่อกดปุ่มสีเขียว <strong>“เปิดเผยแพร่ประกาศผล”</strong> เท่านั้นค่ะ
+              ปุ่มสีทองด้านล่างจะอนุมัติ <strong>ครบทุกคนที่ยื่นสมัคร (${activeList.length.toLocaleString()} ราย — รวมทั้งรายชื่อที่ยังไม่ตรวจคะแนน รอคัดเลือก รอตรวจเอกสาร และสถานะอื่น ยกเว้นเฉพาะรายการที่ยกเลิก)</strong> ให้มีชื่อในหน้าประกาศผลทั้งหมด โดยแสดงผลว่า <strong>“ผ่านเกณฑ์ประเมิน 95 คะแนนขึ้นไป”</strong> ใช้เวลาเพียง ~2–3 วินาทีค่ะ
             </div>
           </div>
 
           <div style="display:flex; flex-direction:column; gap:10px;">
             <button type="button" class="btn btn-gold" id="btnConfirmApproveAllActive" style="justify-content:center; padding:13px 16px;">
-              ${U.icon('checkCircle', 17)} อนุมัติผ่านและขึ้นประกาศผลทั้งหมดรวดเดียว (${activeList.length.toLocaleString()} ราย)
+              ${U.icon('checkCircle', 17)} อนุมัติผ่านและขึ้นประกาศผลทั้งหมดรวดเดียว — รวมที่ยังไม่ตรวจคะแนน (${activeList.length.toLocaleString()} ราย)
             </button>
             <button type="button" class="btn btn-secondary" id="btnConfirmApprovePassedOnly" style="justify-content:center;">
               อนุมัติขึ้นประกาศเฉพาะผู้ที่มีสถานะ “ผ่านการคัดเลือก” แล้ว (${alreadyPassed.length.toLocaleString()} ราย)
@@ -1288,7 +1302,7 @@ window.PortalViews = (() => {
 
       const runBulk = async (mode, btnEl) => {
         const confirmMsg = mode === 'all_active'
-          ? `ยืนยันอนุมัติผ่านการคัดเลือกและขึ้นประกาศผลทั้งหมดรวดเดียว ${activeList.length.toLocaleString()} รายใช่หรือไม่?\n(รายการที่ยกเลิกจะไม่ถูกนำขึ้นประกาศ)`
+          ? `ยืนยันอนุมัติผ่านการคัดเลือกและขึ้นประกาศผลทั้งหมดรวดเดียว ${activeList.length.toLocaleString()} ราย (รวมทั้งผู้ที่ยังไม่ตรวจคะแนนครบทุกคนที่ยื่นสมัคร ยกเว้นรายการที่ยกเลิก) ใช่หรือไม่?`
           : `ยืนยันอนุมัติเฉพาะผู้ที่มีสถานะ "ผ่านการคัดเลือก" จำนวน ${alreadyPassed.length.toLocaleString()} รายขึ้นประกาศผลใช่หรือไม่?`;
         if (!confirm(confirmMsg)) return;
         const b1 = document.getElementById('btnConfirmApproveAllActive');
@@ -1348,16 +1362,20 @@ window.PortalViews = (() => {
           <div class="notice info" style="margin-bottom:14px;">
             ${U.icon('calendar', 18)}
             <div>
-              ขณะนี้ระบบตั้งเวลาปลดล็อกอัตโนมัติไว้ที่ <strong>${esc(U.formatAnnouncementDateLabel(settings.announcementDateText))}</strong><br>
-              ท่านต้องการให้ผู้สมัครเห็นรายชื่อในเมนู <strong>ประกาศผล / ตรวจสถานะ / ตอบรับรางวัล (ครบ 5 รางวัล)</strong> ทันทีตอนนี้เลย หรือตั้งเปิดเตรียมไว้ให้ปลดล็อกตามกำหนดเวลา?
+              <strong>การเปิดเผยแพร่ประกาศรายชื่อผู้ผ่านการประเมิน (95 คะแนนขึ้นไป):</strong><br>
+              เมื่อเปิดเผยแพร่ ระบบจะเปิดให้ตอบรับรางวัล <strong>ครบทั้ง 5 ประเภทรางวัล (รวมตัวเลือกเกียรติบัตร 100 บาท + โล่ 1,000 / 1,200 บาท)</strong> และ <strong>ไม่ส่งอีเมลแจ้งผลอัตโนมัติ</strong> (ตามนโยบาย)<br>
+              เลือกช่วงเวลาที่ต้องการปลดล็อกหน้าประกาศผลและแบนเนอร์พลุฉลองด้านล่าง:
             </div>
           </div>
           <div style="display:flex; flex-direction:column; gap:10px;">
+            <button type="button" class="btn btn-gold" id="btnPublishAtMidnightJan1" style="justify-content:center; padding:12px 16px;">
+              ${U.icon('calendar', 17)} ตั้งเปิดประกาศผลอัตโนมัติ วันที่ 1 มกราคม 2570 เวลา 00.00 น. (แนะนำ)
+            </button>
             <button type="button" class="btn btn-success" id="btnPublishImmediateNow" style="justify-content:center; padding:12px 16px;">
               ${U.icon('checkCircle', 17)} เปิดเผยแพร่ประกาศผลทันทีตอนนี้เลย (ปลดล็อกเวลาทันที)
             </button>
             <button type="button" class="btn btn-secondary" id="btnPublishScheduleWait" style="justify-content:center;">
-              เปิดสวิตช์เตรียมไว้ (ให้ปลดล็อกอัตโนมัติตามเวลาที่ตั้งไว้ในหน้าตั้งค่า)
+              เปิดสวิตช์เตรียมไว้ (ใช้เวลาเดิมที่ตั้งไว้ในหน้าตั้งค่า)
             </button>
           </div>
         </div>
@@ -1367,6 +1385,29 @@ window.PortalViews = (() => {
       `;
       window.App.openModal(unlockModalHtml);
 
+      document.getElementById('btnPublishAtMidnightJan1')?.addEventListener('click', async (e) => {
+        e.currentTarget.disabled = true;
+        e.currentTarget.textContent = 'กำลังตั้งเวลาเปิดประกาศผล 1 ม.ค. 2570 เวลา 00.00 น....';
+        const r = await window.ApiClient.call('adminUpdateSettings', {
+          settings: {
+            announcementPublished: 'TRUE',
+            announcementUnlockIso: '2027-01-01T00:00:00+07:00',
+            confirmationOpen: 'TRUE',
+            certOptionEnabled: 'TRUE',
+            heroBannerMode: 'auto',
+            resultEmailAutoQueue: 'FALSE'
+          }
+        });
+        if (r.ok) {
+          window.App.closeModal();
+          window.App.toast('ตั้งเปิดประกาศผลอัตโนมัติ 1 ม.ค. 2570 เวลา 00.00 น. (+ เกียรติบัตรครบ 5 รางวัล) เรียบร้อยแล้ว!', 'ok');
+          window.App.refreshBootstrap(true);
+          renderPortal(root, { forceNetwork: true });
+        } else {
+          window.App.toast(r.error || 'บันทึกไม่สำเร็จ', 'err');
+        }
+      });
+
       document.getElementById('btnPublishImmediateNow')?.addEventListener('click', async (e) => {
         e.currentTarget.disabled = true;
         e.currentTarget.textContent = 'กำลังเปิดเผยแพร่ประกาศผล...';
@@ -1374,11 +1415,17 @@ window.PortalViews = (() => {
         const p = n => String(n).padStart(2, '0');
         const nowBkkIso = `${bkk.getUTCFullYear()}-${p(bkk.getUTCMonth() + 1)}-${p(bkk.getUTCDate())}T${p(bkk.getUTCHours())}:${p(bkk.getUTCMinutes())}:00+07:00`;
         const r = await window.ApiClient.call('adminUpdateSettings', {
-          settings: { announcementPublished: 'TRUE', announcementUnlockIso: nowBkkIso }
+          settings: {
+            announcementPublished: 'TRUE',
+            announcementUnlockIso: nowBkkIso,
+            confirmationOpen: 'TRUE',
+            certOptionEnabled: 'TRUE',
+            resultEmailAutoQueue: 'FALSE'
+          }
         });
         if (r.ok) {
           window.App.closeModal();
-          window.App.toast('เปิดเผยแพร่ประกาศผลหน้าเว็บไซต์ทันทีเรียบร้อยแล้ว!', 'ok');
+          window.App.toast('เปิดเผยแพร่ประกาศผลหน้าเว็บไซต์ทันทีเรียบร้อยแล้ว (+ เปิดตอบรับเกียรติบัตร/โล่ครบ 5 รางวัล)!', 'ok');
           window.App.refreshBootstrap(true);
           renderPortal(root, { forceNetwork: true });
         } else {
@@ -1388,7 +1435,9 @@ window.PortalViews = (() => {
 
       document.getElementById('btnPublishScheduleWait')?.addEventListener('click', async (e) => {
         e.currentTarget.disabled = true;
-        const r = await window.ApiClient.call('adminUpdateSettings', { settings: { announcementPublished: 'TRUE' } });
+        const r = await window.ApiClient.call('adminUpdateSettings', {
+          settings: { announcementPublished: 'TRUE', confirmationOpen: 'TRUE', certOptionEnabled: 'TRUE', resultEmailAutoQueue: 'FALSE' }
+        });
         if (r.ok) {
           window.App.closeModal();
           window.App.toast('เปิดสวิตช์เตรียมประกาศผลไว้แล้ว (ปลดล็อกอัตโนมัติตามกำหนดเวลา)', 'ok');
@@ -1396,6 +1445,18 @@ window.PortalViews = (() => {
           renderPortal(root, { forceNetwork: true });
         }
       });
+    });
+
+    host.querySelector('#btnExportAnnExcel')?.addEventListener('click', () => {
+      window.ExcelHelper.exportAnnouncementExcel(applications);
+    });
+
+    host.querySelector('#btnAddSpecialBackoffice')?.addEventListener('click', () => {
+      openAdminBackofficeApplicantModal(root);
+    });
+
+    host.querySelector('#btnOpenObjectionQueue')?.addEventListener('click', () => {
+      openAdminObjectionQueueModal(root);
     });
 
     host.querySelector('#btnExportAllApps')?.addEventListener('click', () => {
@@ -1407,6 +1468,156 @@ window.PortalViews = (() => {
         a.status, a.published
       ]);
       U.exportToCsv('สรุปผลคะแนนรางวัลบุคลากรดีเด่น_2569.csv', headers, rows);
+    });
+  }
+
+  // Modal เพิ่มรายชื่อผู้สมัครกรณีพิเศษจากหลังบ้าน (ไม่ต้องอัปโหลดไฟล์ + มีปุ่มกรอกด่วนสำหรับ 2 รายชื่อพิเศษ)
+  function openAdminBackofficeApplicantModal(root) {
+    const html = `
+      <div class="modal-header">
+        <h3>${U.icon('filePlus', 18)} เพิ่มรายชื่อผู้สมัครกรณีพิเศษจากหลังบ้าน (ไม่ต้องอัปโหลดไฟล์)</h3>
+        <button type="button" class="modal-close" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
+      </div>
+      <div class="modal-body">
+        <div class="notice gold" style="margin-bottom:14px;">
+          ${U.icon('award', 18)}
+          <div>
+            <strong>ปุ่มกรอกข้อมูลอัตโนมัติด่วน (คลิก 1 ครั้งไม่ต้องพิมพ์เอง):</strong>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:8px;">
+              <button type="button" class="btn btn-gold btn-sm" id="btnPresetVip1">1. กรอก นางสาววรวีร์ สอนทอง (ผู้บริหาร SmartRobotKids)</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btnPresetVip2">2. กรอก นายดำรงเกียรติ์ วันทา</button>
+            </div>
+          </div>
+        </div>
+        <form id="boAddForm" class="form-grid">
+          <div class="field full">
+            <label for="boAwardCode">ประเภทรางวัล <span class="req">*</span></label>
+            <select id="boAwardCode" required>
+              ${D.AWARDS.map(a => `<option value="${a.code}">${esc(a.name)} (${a.code})</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="boPrefix">คำนำหน้า <span class="req">*</span></label>
+            <select id="boPrefix" required>
+              ${D.PREFIXES.map(p => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="boFirstName">ชื่อจริง <span class="req">*</span></label>
+            <input type="text" id="boFirstName" required placeholder="ไม่ต้องใส่คำนำหน้า">
+          </div>
+          <div class="field">
+            <label for="boLastName">นามสกุล <span class="req">*</span></label>
+            <input type="text" id="boLastName" required>
+          </div>
+          <div class="field">
+            <label for="boCitizenId">เลข ปชช. 13 หลัก (เว้นว่างได้ ระบบออกรหัสให้)</label>
+            <input type="text" id="boCitizenId" maxlength="20" placeholder="กรอกถ้ามี หรือเว้นว่างไว้">
+          </div>
+          <div class="field">
+            <label for="boPersonnelType">ประเภทตามประกาศ <span class="req">*</span></label>
+            <select id="boPersonnelType">
+              ${D.PERSONNEL_TYPES.map(pt => `<option value="${esc(pt.value)}">${esc(pt.value)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="boSubCategory">กลุ่มสาระ / ตำแหน่งย่อย</label>
+            <select id="boSubCategory"></select>
+          </div>
+          <div class="field">
+            <label for="boPosition">ตำแหน่ง</label>
+            <input type="text" id="boPosition" placeholder="เช่น ผู้บริหารสถานศึกษา / ครู / บุคลากรทางการศึกษา">
+          </div>
+          <div class="field">
+            <label for="boSchool">สถานศึกษา / หน่วยงาน</label>
+            <input type="text" id="boSchool" placeholder="ชื่อโรงเรียน / หน่วยงาน">
+          </div>
+          <div class="field full">
+            <label for="boAgency">สังกัดหน่วยงานทางการศึกษา</label>
+            <select id="boAgency">
+              ${D.AGENCIES.map(ag => `<option value="${esc(ag)}">${esc(ag)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field full">
+            <label class="check-box-row">
+              <input type="checkbox" id="boPublishNow" checked>
+              <span><strong>อนุมัติผ่านเกณฑ์ 95 คะแนนขึ้นไป และขึ้นประกาศผลทันที</strong></span>
+            </label>
+          </div>
+        </form>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" onclick="window.App.closeModal()">ปิดหน้าต่าง</button>
+        <button type="button" class="btn btn-gold" id="btnSubmitBoAdd">${U.icon('checkCircle', 15)} บันทึกรายชื่อลงระบบทันที</button>
+      </div>
+    `;
+    window.App.openModal(html);
+    const panel = document.getElementById('modalPanel');
+    if (panel) panel.style.maxWidth = '780px';
+
+    const ptEl = document.getElementById('boPersonnelType');
+    const scEl = document.getElementById('boSubCategory');
+    const syncBoSub = (pick = '') => {
+      const def = D.PERSONNEL_TYPES.find(x => x.value === ptEl.value);
+      const list = def ? def.subCategories : [];
+      scEl.innerHTML = `<option value="">-- ไม่ระบุ --</option>` + list.map(s => `<option value="${esc(s)}" ${s === pick ? 'selected' : ''}>${esc(s)}</option>`).join('');
+    };
+    syncBoSub('');
+    ptEl?.addEventListener('change', () => syncBoSub(''));
+
+    document.getElementById('btnPresetVip1')?.addEventListener('click', () => {
+      document.getElementById('boAwardCode').value = 'KN';
+      document.getElementById('boPrefix').value = 'นางสาว';
+      document.getElementById('boFirstName').value = 'วรวีร์';
+      document.getElementById('boLastName').value = 'สอนทอง';
+      ptEl.value = 'ประเภทผู้บริหาร';
+      syncBoSub('ผู้บริหารสถานศึกษา');
+      document.getElementById('boPosition').value = 'ผู้บริหาร SmartRobotKids';
+      document.getElementById('boSchool').value = 'โรงเรียนสอนเทคโนโลยีและนวัตกรรม SmartRobotKids';
+      document.getElementById('boAgency').value = 'สำนักงานคณะกรรมการส่งเสริมการศึกษาเอกชน (โรงเรียนเอกชนในจังหวัดอุบลราชธานี)';
+      window.App.toast('กรอกข้อมูล นางสาววรวีร์ สอนทอง เรียบร้อยแล้ว ตรวจประเภทรางวัลแล้วกดบันทึกได้เลยค่ะ', 'info');
+    });
+
+    document.getElementById('btnPresetVip2')?.addEventListener('click', () => {
+      document.getElementById('boAwardCode').value = 'KN';
+      document.getElementById('boPrefix').value = 'นาย';
+      document.getElementById('boFirstName').value = 'ดำรงเกียรติ์';
+      document.getElementById('boLastName').value = 'วันทา';
+      ptEl.value = 'ประเภทบุคลากร';
+      syncBoSub('ผู้ปฏิบัติหน้าที่สนับสนุนการศึกษาในสถานศึกษา/หน่วยงาน');
+      document.getElementById('boPosition').value = 'บุคลากรทางการศึกษา';
+      document.getElementById('boSchool').value = 'สำนักงานศึกษาธิการจังหวัดอุบลราชธานี';
+      document.getElementById('boAgency').value = 'สำนักงานศึกษาธิการจังหวัดอุบลราชธานี';
+      window.App.toast('กรอกข้อมูล นายดำรงเกียรติ์ วันทา เรียบร้อยแล้ว เลือกประเภทรางวัล/ตำแหน่งแล้วกดบันทึกได้เลยค่ะ', 'info');
+    });
+
+    document.getElementById('btnSubmitBoAdd')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      btn.textContent = 'กำลังบันทึกลงระบบ...';
+      const r = await window.ApiClient.call('adminAddBackofficeApplicant', {
+        awardCode: document.getElementById('boAwardCode').value,
+        prefix: document.getElementById('boPrefix').value,
+        firstName: document.getElementById('boFirstName').value.trim(),
+        lastName: document.getElementById('boLastName').value.trim(),
+        citizenId: document.getElementById('boCitizenId').value.trim(),
+        personnelType: ptEl.value,
+        subCategory: scEl.value,
+        position: document.getElementById('boPosition').value.trim(),
+        schoolOrOrg: document.getElementById('boSchool').value.trim(),
+        agency: document.getElementById('boAgency').value,
+        publishNow: document.getElementById('boPublishNow').checked
+      });
+      if (!r || !r.ok) {
+        window.App.toast(r?.error || 'บันทึกไม่สำเร็จ', 'err');
+        btn.disabled = false;
+        btn.innerHTML = `${U.icon('checkCircle', 15)} บันทึกรายชื่อลงระบบทันที`;
+        return;
+      }
+      window.App.toast(`เพิ่มรายชื่อ “${r.fullName}” สำเร็จแล้ว! รหัสใบสมัคร: ${r.appCode}`, 'ok');
+      window.App.closeModal();
+      window.App.refreshBootstrap(true);
+      renderPortal(root, { forceNetwork: true });
     });
   }
 
@@ -1854,6 +2065,12 @@ window.PortalViews = (() => {
                       <td>
                         <div style="font-size:0.84rem; color:var(--ink-muted); text-decoration:line-through;">${esc(item.nc.oldFullName || item.app.fullName)}</div>
                         <div style="font-size:0.96rem; font-weight:800; color:var(--purple-950); margin-top:2px;">→ ${esc(item.nc.requestedFullName)}</div>
+                        ${item.nc.requestedPersonnelType && (item.nc.requestedPersonnelType !== item.nc.oldPersonnelType || item.nc.requestedSubCategory !== item.nc.oldSubCategory) ? `
+                          <div style="font-size:0.8rem; color:#1D4ED8; margin-top:4px;">
+                            ประเภท: <span style="text-decoration:line-through; color:var(--ink-muted);">${esc(item.nc.oldPersonnelType || '-')} ${item.nc.oldSubCategory ? '(' + esc(item.nc.oldSubCategory) + ')' : ''}</span>
+                            → <strong>${esc(item.nc.requestedPersonnelType)} ${item.nc.requestedSubCategory ? '(' + esc(item.nc.requestedSubCategory) + ')' : ''}</strong>
+                          </div>
+                        ` : ''}
                       </td>
                       <td style="font-size:0.82rem;">
                         <div>${esc(item.nc.reason || '-')}</div>
@@ -4961,9 +5178,10 @@ window.PortalViews = (() => {
     const confirmedSet = new Set(list.map(c => String(c.appCode || '').trim().toUpperCase()));
     const earlyAwards = String(settings.earlyConfirmAwardsV2 !== undefined && settings.earlyConfirmAwardsV2 !== '' ? settings.earlyConfirmAwardsV2 : 'RT,KN,PC,JR')
       .split(',').map(x => x.trim().toUpperCase()).filter(x => x && x !== 'PS');
+    const isGlobalAnnouncedOpen = settings.announcementPublished === 'TRUE' && U.isAnnouncementDateReached(settings.announcementUnlockIso) && settings.confirmationOpen !== 'FALSE';
     const earlyEnabled = String(settings.earlyConfirmEnabled !== undefined && settings.earlyConfirmEnabled !== '' ? settings.earlyConfirmEnabled : 'TRUE').toUpperCase() !== 'FALSE';
     const earlyEmailAuto = String(settings.earlyConfirmEmailAutoSend || '').toUpperCase() === 'TRUE';
-    const certEnabled = String(settings.certOptionEnabled || '').toUpperCase() === 'TRUE';
+    const certEnabled = isGlobalAnnouncedOpen || String(settings.certOptionEnabled || '').toUpperCase() === 'TRUE';
     const earlyEligibleApps = (applications || []).filter(a =>
       earlyAwards.includes(String(a.awardCode || '').toUpperCase()) &&
       (a.status === 'ผ่านคุณสมบัติ-รอคัดเลือก' || a.status === 'ผ่านการคัดเลือก')
@@ -5016,7 +5234,7 @@ window.PortalViews = (() => {
         <div class="notice ${settings.confirmationOpen !== 'FALSE' ? 'ok' : 'warn'}">
           ${U.icon('alertCircle', 18)}
           <div>
-            สถานะเปิดรับตอบรับ: <strong>${earlyEnabled ? 'เปิดรอบตอบรับล่วงหน้าแล้ว 4 ประเภทรางวัล (รางวัลอุบลคุรุคุณากรราชธานี, รางวัลอุบลเสมาคุณูปการ, รางวัลอุบลเสมาปูชนียกร และรางวัลอุบลเสมาจริยากร) • รางวัลอุบลคุรุคุณากรเพชรเสมาเปิดตอบรับภายหลังประกาศผลภายในวันที่ 4 มกราคม 2570' : (settings.confirmationOpen !== 'FALSE' ? 'เปิดอัตโนมัติพร้อมประกาศผลภายในวันที่ 4 มกราคม 2570' : 'ปิดไว้ชั่วคราว')}</strong> •
+            สถานะเปิดรับตอบรับ: <strong>${isGlobalAnnouncedOpen ? 'เปิดรับตอบรับครบทั้ง 5 ประเภทรางวัลแล้ว (รวมรางวัลอุบลคุรุคุณากรเพชรเสมา) พร้อมตัวเลือกเกียรติบัตร โล่รางวัล และโล่รางวัลพร้อมกล่อง' : (earlyEnabled ? 'เปิดรอบตอบรับล่วงหน้าแล้ว 4 ประเภทรางวัล (รางวัลอุบลคุรุคุณากรราชธานี, รางวัลอุบลเสมาคุณูปการ, รางวัลอุบลเสมาปูชนียกร และรางวัลอุบลเสมาจริยากร) • รางวัลอุบลคุรุคุณากรเพชรเสมาเปิดตอบรับภายหลังประกาศผลภายในวันที่ 4 มกราคม 2570' : (settings.confirmationOpen !== 'FALSE' ? 'เปิดอัตโนมัติพร้อมประกาศผลภายในวันที่ 4 มกราคม 2570' : 'ปิดไว้ชั่วคราว'))}</strong> •
             อัตราค่าจัดทำที่เปิดสั่งจอง: ${certEnabled ? `เกียรติบัตร <strong>${certFeeShow.toLocaleString()} บาท</strong> | ` : '<strong>เฉพาะโล่รางวัลเกียรติยศ</strong> (ยอดเกียรติบัตรเดิมยังเก็บในบัญชีครบ) | '}โล่รางวัล <strong>${plaqueFeeShow.toLocaleString()} บาท</strong> | โล่รางวัลพร้อมกล่อง <strong>${plaqueBoxFeeShow.toLocaleString()} บาท</strong> | ค่าจัดส่งไปรษณีย์ <strong>${shipFeeShow.toLocaleString()} บาท</strong>
           </div>
         </div>
@@ -5225,22 +5443,29 @@ window.PortalViews = (() => {
           ${renderPaginationBar(pgConf, 'conf')}
         `;
       } else {
+        const appLookupMap = new Map((applications || []).map(a => [String(a.appCode || '').trim().toUpperCase(), a]));
         tblHost.innerHTML = `
           <div class="table-wrap">
             <table class="data-table">
               <thead>
-                <tr><th>รหัสใบสมัคร</th><th>ประเภทรางวัล</th><th>ชื่อ–สกุล บนเกียรติบัตร/โล่</th><th>สถานศึกษา / โทรศัพท์</th><th>รูปแบบรับรางวัล / ที่อยู่จัดส่ง</th><th>รายการที่เลือก &amp; ยอดโอน</th><th>สลิป &amp; เทียบยอด</th>${isAdminUser ? '<th style="text-align:center; white-space:nowrap; width:1%;">จัดการ</th>' : ''}</tr>
+                <tr><th>รหัสใบสมัคร</th><th>ประเภทรางวัล</th><th>ชื่อ–สกุล บนเกียรติบัตร/โล่</th><th>ข้อความสลักตำแหน่งดีเด่นบนโล่</th><th>สถานศึกษา / โทรศัพท์</th><th>รูปแบบรับรางวัล / ที่อยู่จัดส่ง</th><th>รายการที่เลือก &amp; ยอดโอน</th><th>สลิป &amp; เทียบยอด</th>${isAdminUser ? '<th style="text-align:center; white-space:nowrap; width:1%;">จัดการ</th>' : ''}</tr>
               </thead>
               <tbody>
                 ${pgConf.slice.length ? pgConf.slice.map(({ item: c, recon }) => {
                   const amt = recon.booked;
                   const isPost = String(c.attendanceType || '').includes('ไปรษณีย์');
                   const isOff = String(c.attendanceType || '').includes('สำนักงานศึกษาธิการจังหวัด');
+                  const linkedApp = appLookupMap.get(String(c.appCode || '').trim().toUpperCase()) || {};
+                  const plaqueTitle = U.buildPlaqueTitleText(Object.assign({}, linkedApp, c));
                   return `
                     <tr>
                       <td><span class="code-chip">${esc(c.appCode)}</span></td>
                       <td><strong>${esc(c.awardName)}</strong></td>
                       <td><strong>${esc(c.confirmedFullName)}</strong><div style="font-size:0.8rem; color:var(--ink-muted);">${esc(c.confirmedPosition)}</div></td>
+                      <td style="font-size:0.83rem;">
+                        <strong style="color:var(--purple-900);">${esc(plaqueTitle)}</strong>
+                        ${linkedApp.personnelType ? `<div style="font-size:0.78rem; color:var(--ink-muted); margin-top:2px;">${esc(linkedApp.personnelType)}${linkedApp.subCategory ? ' • ' + esc(linkedApp.subCategory) : ''}</div>` : ''}
+                      </td>
                       <td>${esc(c.confirmedOrg)}<div style="font-size:0.8rem; color:var(--ink-muted);">${esc(U.formatThaiPhone(c.phone))}</div></td>
                       <td>
                         <span class="badge ${isPost ? 'badge-indigo' : (isOff ? 'badge-purple' : 'badge-green')}">${esc(c.attendanceType)}</span>
@@ -5269,7 +5494,7 @@ window.PortalViews = (() => {
                       ` : ''}
                     </tr>
                   `;
-                }).join('') : `<tr><td colspan="${isAdminUser ? 8 : 7}" style="text-align:center; padding:28px; color:var(--ink-muted);">${list.length ? 'ไม่พบรายชื่อผู้ตอบรับตามเงื่อนไขที่ค้นหา/กรอง' : 'ยังไม่มีผู้ตอบรับการเข้ารับรางวัล'}</td></tr>`}
+                }).join('') : `<tr><td colspan="${isAdminUser ? 9 : 8}" style="text-align:center; padding:28px; color:var(--ink-muted);">${list.length ? 'ไม่พบรายชื่อผู้ตอบรับตามเงื่อนไขที่ค้นหา/กรอง' : 'ยังไม่มีผู้ตอบรับการเข้ารับรางวัล'}</td></tr>`}
               </tbody>
             </table>
           </div>
@@ -5340,7 +5565,7 @@ window.PortalViews = (() => {
     });
 
     host.querySelector('#btnExportConfExcel')?.addEventListener('click', () => {
-      window.ExcelHelper.exportConfirmationsExcel(list);
+      window.ExcelHelper.exportConfirmationsExcel(list, applications);
     });
 
     host.querySelector('#btnSendEarlyConfirmBatch')?.addEventListener('click', async () => {
@@ -5428,14 +5653,19 @@ window.PortalViews = (() => {
     });
 
     host.querySelector('#btnExportConf')?.addEventListener('click', () => {
-      const headers = ['รหัสใบสมัคร', 'รางวัล', 'ชื่อ-สกุลบนเกียรติบัตร', 'ตำแหน่ง', 'สถานศึกษา/หน่วยงาน', 'โทรศัพท์', 'รูปแบบรับรางวัล', 'ผู้เสนอชื่อมารับแทน', 'ที่อยู่จัดส่งไปรษณีย์', 'เบอร์โทรจัดส่งไปรษณีย์', 'เกียรติบัตร', 'โล่รางวัล', 'โล่รางวัลพร้อมกล่อง', 'ค่าเกียรติบัตร', 'ค่าโล่รางวัล', 'ค่าโล่พร้อมกล่อง', 'ค่าจัดส่งไปรษณีย์', 'ยอดรวมทั้งสิ้น (บาท)', 'ผู้รับผิดชอบค่าใช้จ่าย', 'ลิงก์สลิป', 'หมายเหตุ', 'เวลาตอบรับ'];
-      const rows = list.map(c => [
-        c.appCode, c.awardName, c.confirmedFullName, c.confirmedPosition, c.confirmedOrg, c.phone,
-        c.attendanceType, c.proxyName || '', c.shippingAddress || '', c.shippingPhone || '',
-        c.wantCertificate, c.wantPlaque, c.wantPlaqueBox || 'ไม่รับโล่รางวัลพร้อมกล่อง',
-        Number(c.certFee || 0), Number(c.plaqueFee || 0), Number(c.plaqueBoxFee || 0), Number(c.shippingFee || 0), Number(c.totalAmount || c.plaqueAmount || 0),
-        c.payerType || '', c.slipUrl || '', c.note || '', c.confirmedAt || ''
-      ]);
+      const appMapCsv = new Map((applications || []).map(a => [String(a.appCode || '').trim().toUpperCase(), a]));
+      const headers = ['รหัสใบสมัคร', 'รางวัล', 'ชื่อ-สกุลบนเกียรติบัตร', 'ข้อความสลักตำแหน่งดีเด่นบนโล่', 'ประเภทตามประกาศ', 'กลุ่มสาระ/ตำแหน่งย่อย', 'ตำแหน่ง', 'สถานศึกษา/หน่วยงาน', 'โทรศัพท์', 'รูปแบบรับรางวัล', 'ผู้เสนอชื่อมารับแทน', 'ที่อยู่จัดส่งไปรษณีย์', 'เบอร์โทรจัดส่งไปรษณีย์', 'เกียรติบัตร', 'โล่รางวัล', 'โล่รางวัลพร้อมกล่อง', 'ค่าเกียรติบัตร', 'ค่าโล่รางวัล', 'ค่าโล่พร้อมกล่อง', 'ค่าจัดส่งไปรษณีย์', 'ยอดรวมทั้งสิ้น (บาท)', 'ผู้รับผิดชอบค่าใช้จ่าย', 'ลิงก์สลิป', 'หมายเหตุ', 'เวลาตอบรับ'];
+      const rows = list.map(c => {
+        const a = appMapCsv.get(String(c.appCode || '').trim().toUpperCase()) || {};
+        return [
+          c.appCode, c.awardName, c.confirmedFullName, U.buildPlaqueTitleText(Object.assign({}, a, c)), a.personnelType || '', a.subCategory || '',
+          c.confirmedPosition, c.confirmedOrg, c.phone,
+          c.attendanceType, c.proxyName || '', c.shippingAddress || '', c.shippingPhone || '',
+          c.wantCertificate, c.wantPlaque, c.wantPlaqueBox || 'ไม่รับโล่รางวัลพร้อมกล่อง',
+          Number(c.certFee || 0), Number(c.plaqueFee || 0), Number(c.plaqueBoxFee || 0), Number(c.shippingFee || 0), Number(c.totalAmount || c.plaqueAmount || 0),
+          c.payerType || '', c.slipUrl || '', c.note || '', c.confirmedAt || ''
+        ];
+      });
       U.exportToCsv('รายชื่อตอบรับและยอดชำระรางวัลวันครู71.csv', headers, rows);
     });
   }
@@ -6086,11 +6316,12 @@ window.PortalViews = (() => {
                 <div class="field full">
                   <label for="setHeroBannerMode">รูปแบบแบนเนอร์หน้าแรก (สไลด์ที่ 1 — ปรับสลับได้ทันทีไม่ต้องแก้โค้ด)</label>
                   <select id="setHeroBannerMode">
-                    <option value="auto" ${(s.heroBannerMode || 'auto') === 'auto' ? 'selected' : ''}>อัตโนมัติตามเวลาปิดรับสมัคร (แนะนำ: ก่อน 12.00 น. แสดงขยายเวลา → ถึง 12.00 น. เปลี่ยนเป็นปิดรับสมัคร &amp; ขอขอบพระคุณทันที)</option>
-                    <option value="closed_thanks" ${s.heroBannerMode === 'closed_thanks' ? 'selected' : ''}>ปิดรับสมัครอย่างเป็นทางการ • ขอขอบพระคุณ (แสดงทันที / ใช้ตรวจหน้าตาหรือเปิดใช้ก่อนเวลา)</option>
-                    <option value="extension" ${s.heroBannerMode === 'extension' ? 'selected' : ''}>ขยายเวลารับสมัครออนไลน์ (บังคับแสดงแบนเนอร์ขยายเวลา)</option>
+                    <option value="auto" ${(s.heroBannerMode || 'auto') === 'auto' ? 'selected' : ''}>อัตโนมัติตามเวลา (แนะนำ: ถึง 1 ม.ค. 2570 เวลา 00.00 น. เปลี่ยนเป็นแบนเนอร์ประกาศผลพร้อมพลุฉลองทันที)</option>
+                    <option value="announced_fireworks" ${s.heroBannerMode === 'announced_fireworks' ? 'selected' : ''}>ประกาศรายชื่อผู้ผ่านการประเมิน (95 คะแนนขึ้นไป) พร้อมพลุฉลอง (แสดงทันที)</option>
+                    <option value="closed_thanks" ${s.heroBannerMode === 'closed_thanks' ? 'selected' : ''}>ปิดรับสมัครอย่างเป็นทางการ • ขอขอบพระคุณ</option>
+                    <option value="extension" ${s.heroBannerMode === 'extension' ? 'selected' : ''}>ขยายเวลารับสมัครออนไลน์</option>
                   </select>
-                  <div style="font-size:0.79rem; color:var(--ink-muted); margin-top:4px;">เมื่อเลือกแบบอัตโนมัติ พอถึงเวลาปิดรับสมัคร (30 ธ.ค. 2569 เวลา 12.00 น.) แบนเนอร์ ป็อปอัพ ปุ่มหน้าหลัก และตัวนับเวลาถอยหลังสู่วันประกาศผล 4 มกราคม 2570 จะเปลี่ยนให้เองโดยไม่ต้องอัปโค้ดใหม่</div>
+                  <div style="font-size:0.79rem; color:var(--ink-muted); margin-top:4px;">เมื่อเลือกแบบอัตโนมัติ พอถึงวันที่ 1 ม.ค. 2570 เวลา 00.00 น. แบนเนอร์หน้าแรกจะเปลี่ยนเป็นแบนเนอร์ประกาศผลพร้อมพลุฉลอง และเปิดตัวนับเวลาสู่วันพิธีมอบรางวัล 16 ม.ค. 2570 ทันที</div>
                 </div>
               </div>
             </div>
@@ -6914,6 +7145,74 @@ window.PortalViews = (() => {
       </div>
     `;
     U.enableAllTableDragPan(logHost);
+  }
+
+  function openAdminObjectionQueueModal(root) {
+    const list = portalState.data.objections || [];
+    const statuses = ['รอตรวจสอบ', 'อยู่ระหว่างเสนอคณะกรรมการ', 'รับฟังคำคัดค้าน', 'ยกคำคัดค้าน'];
+    window.App.openModal(`
+      <div class="modal-header" style="background:linear-gradient(135deg,#7F1D1D 0%,#9F1239 100%); color:#FFFFFF;">
+        <h3 style="color:#FFFFFF; display:flex; align-items:center; gap:8px;">${U.icon('shield', 18)} คิวคำร้องคัดค้านรายชื่อผู้ผ่านการประเมิน (${list.length} เรื่อง)</h3>
+        <button type="button" class="modal-close" style="color:#FFFFFF;" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
+      </div>
+      <div class="modal-body">
+        ${!list.length ? `
+          <div class="notice ok">${U.icon('checkCircle', 18)}<div>ยังไม่มีคำร้องคัดค้านรายชื่อในระบบขณะนี้</div></div>
+        ` : list.map(o => {
+          const evLinks = [
+            o.evidence1Url ? `<a href="${esc(o.evidence1Url)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">📎 ${esc(o.evidence1Name || 'หลักฐาน 1')}</a>` : '',
+            o.evidence2Url ? `<a href="${esc(o.evidence2Url)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">📎 ${esc(o.evidence2Name || 'หลักฐาน 2')}</a>` : '',
+            o.evidence3Url ? `<a href="${esc(o.evidence3Url)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">📎 ${esc(o.evidence3Name || 'หลักฐาน 3')}</a>` : ''
+          ].filter(Boolean).join(' ');
+          return `
+            <div style="border:1.5px solid #E5DDF2; border-radius:12px; padding:14px; margin-bottom:12px; background:#FFFFFF;">
+              <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
+                <div>
+                  <span class="code-chip" style="background:#FFF1F2; color:#9F1239; border-color:#FDA4AF;">${esc(o.objectionId)}</span>
+                  <strong style="margin-left:6px; color:var(--purple-950);">${esc(o.targetFullName)} (${esc(o.targetAppCode)})</strong>
+                  <span style="font-size:0.8rem; color:var(--ink-muted); margin-left:6px;">${esc(o.targetAwardName)}</span>
+                </div>
+                <span class="badge ${o.status === 'ยกคำคัดค้าน' ? 'badge-green' : (o.status === 'รับฟังคำคัดค้าน' ? 'badge-red' : 'badge-amber')}">${esc(o.status || 'รอตรวจสอบ')}</span>
+              </div>
+              <div style="font-size:0.85rem; margin-bottom:8px; line-height:1.55;">
+                <strong>ประเด็น:</strong> ${esc(o.category)}<br>
+                <strong>รายละเอียด:</strong> ${esc(o.reason)}
+              </div>
+              <div style="display:flex; gap:6px; flex-wrap:wrap; margin-bottom:10px;">${evLinks || '<span style="font-size:0.8rem; color:var(--ink-muted);">ไม่มีลิงก์ไฟล์</span>'}</div>
+              <div style="padding:8px 10px; background:#F8FAFC; border:1px solid #E2E8F0; border-radius:8px; font-size:0.81rem; margin-bottom:10px;">
+                🔒 <strong>ผู้ยื่นคัดค้าน (ความลับราชการ):</strong> ${esc(o.objectorName)} ${o.objectorPosition ? `(${esc(o.objectorPosition)})` : ''} • ${esc(o.objectorOrg || '-')} • โทร <a href="tel:${esc(U.normalizeThaiPhoneDigits(o.objectorPhone))}" style="font-weight:700;">${esc(U.normalizeThaiPhoneDigits(o.objectorPhone))}</a> • ยื่นเมื่อ ${esc(o.submittedAt || '')}
+              </div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                <select data-obj-status="${esc(o.objectionId)}" style="padding:6px 10px; border-radius:8px; border:1px solid #CBD5E1; font-family:inherit; font-size:0.84rem;">
+                  ${statuses.map(st => `<option value="${esc(st)}" ${o.status === st ? 'selected' : ''}>${esc(st)}</option>`).join('')}
+                </select>
+                <input type="text" data-obj-note="${esc(o.objectionId)}" value="${esc(o.adminNote || '')}" placeholder="บันทึกผลการตรวจสอบ/มติกรรมการ..." style="flex:1; min-width:200px; padding:6px 10px; border-radius:8px; border:1px solid #CBD5E1; font-family:inherit; font-size:0.84rem;">
+                <button type="button" class="btn btn-primary btn-sm" data-obj-save="${esc(o.objectionId)}">บันทึกผล</button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+      <div class="modal-footer"><button type="button" class="btn btn-secondary" onclick="window.App.closeModal()">ปิดหน้าต่าง</button></div>
+    `);
+
+    document.querySelectorAll('[data-obj-save]').forEach(btn => btn.addEventListener('click', async () => {
+      const id = btn.getAttribute('data-obj-save');
+      const status = document.querySelector(`[data-obj-status="${id}"]`)?.value || 'รอตรวจสอบ';
+      const adminNote = (document.querySelector(`[data-obj-note="${id}"]`)?.value || '').trim();
+      btn.disabled = true;
+      btn.textContent = 'กำลังบันทึก...';
+      const r = await window.ApiClient.call('adminResolveObjection', { objectionId: id, status, adminNote });
+      if (r && r.ok) {
+        window.App.toast(`บันทึกผลการพิจารณา ${id} (${status}) เรียบร้อยแล้ว`, 'ok');
+        window.App.closeModal();
+        renderPortal(root, { forceNetwork: true });
+      } else {
+        window.App.toast(r?.error || 'บันทึกไม่สำเร็จ', 'err');
+        btn.disabled = false;
+        btn.textContent = 'บันทึกผล';
+      }
+    }));
   }
 
   return { renderPortal, renderLogin };

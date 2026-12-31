@@ -732,6 +732,161 @@ a {
   text-wrap: pretty;
 }
 
+/* Celebratory Fireworks Announcement Mode (1 ม.ค. 2570 เวลา 00.01 น.) */
+.hero-slide-ubon-ext.is-announced-fireworks .hero-ubon-bg {
+  background-image:
+    radial-gradient(ellipse 56% 52% at 24% 24%, rgba(250, 204, 21, 0.20) 0%, transparent 66%),
+    radial-gradient(ellipse 54% 58% at 78% 28%, rgba(244, 114, 182, 0.20) 0%, transparent 68%),
+    linear-gradient(108deg, rgba(16, 4, 42, 0.90) 0%, rgba(26, 7, 64, 0.80) 48%, rgba(36, 11, 82, 0.56) 76%, rgba(22, 6, 52, 0.72) 100%),
+    url('../assets/banner-bg.jpg');
+}
+
+.hero-announced-notice {
+  margin: 0 0 13px;
+  padding: 10px 14px;
+  background: rgba(14, 4, 34, 0.66);
+  border: 1px solid rgba(253, 224, 71, 0.44);
+  border-radius: 12px;
+  font-size: clamp(0.83rem, 1.08vw, 0.91rem);
+  line-height: 1.62;
+  color: #F6F0FF;
+  max-width: 60ch;
+  backdrop-filter: blur(8px);
+}
+
+.hero-announced-notice strong {
+  color: #FDE047;
+  font-weight: 800;
+}
+
+.hero-fireworks-layer {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  overflow: hidden;
+  z-index: 1;
+}
+
+.fw-burst {
+  position: absolute;
+  width: var(--fw-size, 150px);
+  height: var(--fw-size, 150px);
+  border-radius: 50%;
+  opacity: 0;
+  transform: scale(0.12);
+  animation: fwBurstAnim var(--fw-dur, 4.4s) ease-out infinite;
+  animation-delay: var(--fw-delay, 0s);
+}
+
+.fw-burst::before,
+.fw-burst::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+}
+
+.fw-burst::before {
+  background:
+    radial-gradient(circle, var(--fw-c1, #FEF08A) 0 4px, transparent 5px) 50% 4% / 12px 12px no-repeat,
+    radial-gradient(circle, var(--fw-c2, #FACC15) 0 3.5px, transparent 4.5px) 84% 18% / 12px 12px no-repeat,
+    radial-gradient(circle, var(--fw-c1, #FEF08A) 0 4px, transparent 5px) 96% 50% / 12px 12px no-repeat,
+    radial-gradient(circle, var(--fw-c2, #FACC15) 0 3.5px, transparent 4.5px) 84% 82% / 12px 12px no-repeat,
+    radial-gradient(circle, var(--fw-c1, #FEF08A) 0 4px, transparent 5px) 50% 96% / 12px 12px no-repeat,
+    radial-gradient(circle, var(--fw-c2, #FACC15) 0 3.5px, transparent 4.5px) 16% 82% / 12px 12px no-repeat,
+    radial-gradient(circle, var(--fw-c1, #FEF08A) 0 4px, transparent 5px) 4% 50% / 12px 12px no-repeat,
+    radial-gradient(circle, var(--fw-c2, #FACC15) 0 3.5px, transparent 4.5px) 16% 18% / 12px 12px no-repeat,
+    radial-gradient(circle, rgba(255, 255, 255, 0.92) 0 2.5px, transparent 3.5px) 69% 9% / 10px 10px no-repeat,
+    radial-gradient(circle, rgba(255, 255, 255, 0.92) 0 2.5px, transparent 3.5px) 92% 33% / 10px 10px no-repeat,
+    radial-gradient(circle, rgba(255, 255, 255, 0.92) 0 2.5px, transparent 3.5px) 92% 68% / 10px 10px no-repeat,
+    radial-gradient(circle, rgba(255, 255, 255, 0.92) 0 2.5px, transparent 3.5px) 69% 91% / 10px 10px no-repeat,
+    radial-gradient(circle, rgba(255, 255, 255, 0.92) 0 2.5px, transparent 3.5px) 31% 91% / 10px 10px no-repeat,
+    radial-gradient(circle, rgba(255, 255, 255, 0.92) 0 2.5px, transparent 3.5px) 8% 68% / 10px 10px no-repeat,
+    radial-gradient(circle, rgba(255, 255, 255, 0.92) 0 2.5px, transparent 3.5px) 8% 33% / 10px 10px no-repeat,
+    radial-gradient(circle, rgba(255, 255, 255, 0.92) 0 2.5px, transparent 3.5px) 31% 9% / 10px 10px no-repeat;
+  filter: drop-shadow(0 0 8px var(--fw-glow, rgba(250, 204, 21, 0.85)));
+}
+
+.fw-burst::after {
+  inset: 18%;
+  background: radial-gradient(circle, var(--fw-core, rgba(254, 240, 138, 0.52)) 0%, var(--fw-mid, rgba(250, 204, 21, 0.16)) 46%, transparent 72%);
+}
+
+.fw-b1 { left: 6%;  top: 8%;  --fw-size: 168px; --fw-dur: 4.2s; --fw-delay: 0s;    --fw-c1: #FEF08A; --fw-c2: #F59E0B; --fw-glow: rgba(250, 204, 21, 0.9); }
+.fw-b2 { left: 43%; top: 4%;  --fw-size: 144px; --fw-dur: 4.8s; --fw-delay: 1.1s;  --fw-c1: #FBCFE8; --fw-c2: #F472B6; --fw-core: rgba(244, 114, 182, 0.45); --fw-mid: rgba(236, 72, 153, 0.16); --fw-glow: rgba(244, 114, 182, 0.85); }
+.fw-b3 { right: 5%; top: 7%;  --fw-size: 182px; --fw-dur: 4.6s; --fw-delay: 0.55s; --fw-c1: #FEF08A; --fw-c2: #FBBF24; --fw-glow: rgba(253, 224, 71, 0.92); }
+.fw-b4 { left: 26%; top: 24%; --fw-size: 122px; --fw-dur: 5.1s; --fw-delay: 2.2s;  --fw-c1: #E9D5FF; --fw-c2: #C084FC; --fw-core: rgba(192, 132, 252, 0.46); --fw-mid: rgba(168, 85, 247, 0.16); --fw-glow: rgba(192, 132, 252, 0.85); }
+.fw-b5 { right: 27%; top: 14%; --fw-size: 136px; --fw-dur: 4.5s; --fw-delay: 1.75s; --fw-c1: #FEF9C3; --fw-c2: #FDE047; --fw-glow: rgba(253, 224, 71, 0.85); }
+.fw-b6 { right: 11%; bottom: 18%; --fw-size: 130px; --fw-dur: 5.3s; --fw-delay: 2.9s; --fw-c1: #FBCFE8; --fw-c2: #FDE047; --fw-core: rgba(253, 224, 71, 0.44); --fw-glow: rgba(251, 191, 36, 0.85); }
+
+@keyframes fwBurstAnim {
+  0%   { opacity: 0; transform: scale(0.14) rotate(0deg); }
+  12%  { opacity: 0.95; transform: scale(0.55) rotate(6deg); }
+  42%  { opacity: 0.9; transform: scale(1.06) rotate(14deg); }
+  68%  { opacity: 0.28; transform: scale(1.26) translateY(10px) rotate(18deg); }
+  100% { opacity: 0; transform: scale(1.34) translateY(16px) rotate(22deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fw-burst {
+    animation: none !important;
+    opacity: 0.42 !important;
+    transform: scale(0.92) !important;
+  }
+}
+
+.results-official-banner {
+  background: linear-gradient(125deg, #240B52 0%, #3B1578 58%, #4C1D95 100%);
+  color: #FFFFFF;
+  border: 1.5px solid #D4A12A;
+  border-radius: var(--radius-md);
+  padding: 20px 24px;
+  margin-bottom: 18px;
+  box-shadow: 0 12px 28px rgba(36, 11, 82, 0.16);
+}
+
+.results-official-banner h3 {
+  margin: 0 0 8px;
+  font-size: clamp(1.08rem, 2vw, 1.32rem);
+  font-weight: 800;
+  color: #FDE047;
+  line-height: 1.38;
+}
+
+.results-official-banner ul {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 0.91rem;
+  line-height: 1.62;
+  color: #F5EEFF;
+}
+
+.results-official-banner strong {
+  color: #FEF08A;
+}
+
+.locked-edit-zone {
+  position: relative;
+  border-radius: var(--radius-sm);
+  padding: 14px;
+  background: var(--bg-subtle);
+  border: 1px dashed var(--border-strong);
+  transition: opacity 0.2s, background-color 0.2s;
+}
+
+.locked-edit-zone.is-locked {
+  opacity: 0.62;
+}
+
+.locked-edit-zone.is-unlocked {
+  background: #FFFFFF;
+  border: 1.5px solid #86EFAC;
+  opacity: 1;
+}
+
 .hero-em-underline {
   color: #FDE047;
   font-weight: 800;
@@ -1228,6 +1383,7 @@ a {
     font-size: 0.68rem;
   }
   .hero-ubon-subnote,
+  .hero-announced-notice,
   .hero-ubon-awards {
     margin-left: auto;
     margin-right: auto;
@@ -7794,4 +7950,359 @@ button.bento-ag-row:disabled .bento-ag-drill-tag { color: #CBD5E1; font-weight: 
   .preorder-service-body {
     padding: 16px;
   }
+}
+
+/* ----------------------------------------------------------------------------
+ * Bento Summary Grid (หน้าประกาศผล — แสดงยอดรวม + แยกจำนวน 5 ประเภทรางวัล)
+ * ---------------------------------------------------------------------------- */
+.results-bento-grid {
+  display: grid;
+  grid-template-columns: minmax(250px, 1.25fr) repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.bento-total-card {
+  grid-row: span 2;
+  background: linear-gradient(155deg, #240B52 0%, #3F1580 58%, #54209E 100%);
+  color: #FFFFFF;
+  border: 1.5px solid rgba(250, 204, 21, 0.55);
+  border-radius: 16px;
+  padding: 20px 20px 18px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  box-shadow: 0 10px 26px rgba(36, 11, 82, 0.16);
+  transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
+}
+
+.bento-total-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 14px 30px rgba(36, 11, 82, 0.24);
+}
+
+.bento-total-card.is-active {
+  box-shadow: 0 0 0 3px rgba(250, 204, 21, 0.55), 0 12px 26px rgba(36, 11, 82, 0.22);
+  border-color: #FDE047;
+}
+
+.bento-total-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: #FDE047;
+  letter-spacing: 0.01em;
+}
+
+.bento-total-num {
+  font-size: clamp(2.1rem, 3.2vw, 2.75rem);
+  font-weight: 800;
+  line-height: 1.05;
+  color: #FFFFFF;
+  font-variant-numeric: tabular-nums;
+}
+
+.bento-total-unit {
+  font-size: 0.96rem;
+  font-weight: 600;
+  color: #E9D5FF;
+  margin-left: 4px;
+}
+
+.bento-pt-pills {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.bento-pt-pill {
+  background: rgba(255, 255, 255, 0.11);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 9px;
+  padding: 6px 8px;
+  font-size: 0.75rem;
+  line-height: 1.3;
+  color: #F5EEFF;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+}
+
+.bento-pt-pill strong {
+  color: #FEF08A;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.bento-award-card {
+  background: #FFFFFF;
+  border: 1.5px solid #E5DDF2;
+  border-radius: 15px;
+  padding: 15px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+  font-family: inherit;
+  box-shadow: 0 4px 14px rgba(36, 11, 82, 0.045);
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.bento-award-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: var(--bento-accent, var(--purple-700));
+}
+
+.bento-award-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--bento-accent, var(--purple-700));
+  box-shadow: 0 8px 20px rgba(36, 11, 82, 0.10);
+}
+
+.bento-award-card.is-ps {
+  background: linear-gradient(155deg, #FFFDF5 0%, #FFF7DC 100%);
+  border-color: #EAB308;
+}
+
+.bento-award-card.is-wide-bottom {
+  grid-column: span 1;
+}
+
+.bento-award-card.is-active {
+  background: #F6F1FE;
+  border-color: var(--purple-800);
+  box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.22), 0 8px 20px rgba(36, 11, 82, 0.12);
+}
+
+.bento-award-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.bento-award-code {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.03em;
+  background: var(--bento-soft, #F3EEFC);
+  color: var(--bento-accent, #4C1D95);
+}
+
+.bento-award-pct {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.bento-award-name {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--purple-950);
+  line-height: 1.35;
+}
+
+.bento-award-bottom {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.bento-award-count {
+  font-size: 1.72rem;
+  font-weight: 800;
+  line-height: 1.05;
+  color: var(--bento-accent, var(--purple-900));
+  font-variant-numeric: tabular-nums;
+}
+
+.bento-award-count small {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  margin-left: 3px;
+}
+
+.bento-award-cta {
+  font-size: 0.73rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.bento-award-card.is-active .bento-award-cta {
+  color: var(--purple-800);
+  font-weight: 700;
+}
+
+@media (min-width: 1040px) {
+  /* Bottom row has 2 awards (PC, JR) across 3 right tracks: span PC nicely or keep balanced 3+2 with last tile expanded */
+  .bento-award-card.is-jr-span {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 1039px) {
+  .results-bento-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bento-total-card {
+    grid-column: 1 / -1;
+    grid-row: span 1;
+  }
+  .bento-pt-pills {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 640px) {
+  .results-bento-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .bento-pt-pills {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .bento-award-card {
+    padding: 12px 12px;
+  }
+  .bento-award-count {
+    font-size: 1.45rem;
+  }
+  .bento-award-card.is-last-odd {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ----------------------------------------------------------------------------
+ * Sticky Top Horizontal Scrollbar & Pan Bar (เลื่อนตารางซ้าย-ขวาได้ทันทีไม่ต้องลงล่าง)
+ * ---------------------------------------------------------------------------- */
+.table-hscroll-bar {
+  position: sticky;
+  top: 66px;
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  margin-bottom: 6px;
+  background: rgba(250, 247, 255, 0.96);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid #DDD2F0;
+  border-radius: 10px;
+  box-shadow: 0 4px 12px rgba(36, 11, 82, 0.08);
+}
+
+.table-hscroll-bar.is-hidden {
+  display: none;
+}
+
+.table-hscroll-btn {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 7px;
+  border: 1px solid #CFC0EA;
+  background: #FFFFFF;
+  color: var(--purple-900);
+  font-family: inherit;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background-color 0.14s, color 0.14s, opacity 0.14s;
+}
+
+.table-hscroll-btn:hover:not(:disabled) {
+  background: var(--purple-900);
+  color: #FFFFFF;
+  border-color: var(--purple-900);
+}
+
+.table-hscroll-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.table-hscroll-track {
+  flex: 1 1 auto;
+  overflow-x: auto;
+  overflow-y: hidden;
+  height: 18px;
+  scrollbar-width: auto;
+  scrollbar-color: #6D28D9 #EDE7F8;
+}
+
+.table-hscroll-track::-webkit-scrollbar {
+  height: 12px;
+}
+
+.table-hscroll-track::-webkit-scrollbar-track {
+  background: #EDE7F8;
+  border-radius: 999px;
+}
+
+.table-hscroll-track::-webkit-scrollbar-thumb {
+  background: linear-gradient(90deg, #5B21B6, #7C3AED);
+  border-radius: 999px;
+  border: 2px solid #EDE7F8;
+}
+
+.table-hscroll-track::-webkit-scrollbar-thumb:hover {
+  background: #4C1D95;
+}
+
+.table-hscroll-phantom {
+  height: 1px;
+  pointer-events: none;
+}
+
+.table-hscroll-hint {
+  flex: 0 0 auto;
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+  white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .table-hscroll-bar {
+    top: 58px;
+    padding: 5px 8px;
+  }
+  .table-hscroll-hint {
+    display: none;
+  }
+}
+
+.data-table.results-table th,
+.data-table.results-table td {
+  padding: 10px 11px;
+  font-size: 0.85rem;
 }

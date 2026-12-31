@@ -353,8 +353,18 @@ window.ExcelHelper = (() => {
    * ส่งออกไฟล์ Excel (.xlsx) รายชื่อผู้ตอบรับการเข้ารับรางวัล แยกชีตตามความประสงค์รับรางวัลและรายการจัดทำ
    * เพื่อส่งต่อร้านทำเกียรติบัตร ร้านทำโล่รางวัล ทีมหน้างานโรงแรม และทีมจัดส่งไปรษณีย์ได้ทันที!
    */
-  async function exportConfirmationsExcel(confirmations) {
+  async function exportConfirmationsExcel(confirmations, applications = []) {
     const list = Array.isArray(confirmations) ? confirmations : [];
+    const appMap = new Map((Array.isArray(applications) ? applications : []).map(a => [String(a.appCode || '').trim().toUpperCase(), a]));
+    const getPlaqueMeta = (c) => {
+      const a = appMap.get(String(c.appCode || '').trim().toUpperCase()) || {};
+      const merged = Object.assign({}, a, c);
+      return {
+        personnelType: a.personnelType || c.personnelType || '-',
+        subCategory: a.subCategory || c.subCategory || '-',
+        plaqueTitle: U.buildPlaqueTitleText(merged)
+      };
+    };
     if (!list.length) {
       window.App.toast('ยังไม่มีรายชื่อผู้ตอบรับการเข้ารับรางวัลสำหรับส่งออกไฟล์ Excel', 'info');
       return;
@@ -421,27 +431,28 @@ window.ExcelHelper = (() => {
 
     const appendListSheet = (sheetName, rowsData, mode) => {
       const cols = mode === 'postal'
-        ? ['ลำดับ', 'รหัสใบสมัคร', 'ประเภทรางวัล', 'ชื่อ–สกุล ผู้รับรางวัล', 'ตำแหน่ง', 'สถานศึกษา/หน่วยงาน', 'รายการรางวัลที่ต้องแพ็คส่ง', 'ที่อยู่จัดส่งทางไปรษณีย์', 'เบอร์โทรศัพท์สำหรับจัดส่ง', 'ยอดชำระรวม (บาท)', 'ลิงก์สลิป']
+        ? ['ลำดับ', 'รหัสใบสมัคร', 'ประเภทรางวัล', 'ชื่อ–สกุล ผู้รับรางวัล', 'ข้อความสลักตำแหน่งดีเด่นบนโล่', 'ตำแหน่ง', 'สถานศึกษา/หน่วยงาน', 'รายการรางวัลที่ต้องแพ็คส่ง', 'ที่อยู่จัดส่งทางไปรษณีย์', 'เบอร์โทรศัพท์สำหรับจัดส่ง', 'ยอดชำระรวม (บาท)', 'ลิงก์สลิป']
         : (mode === 'shop'
-            ? ['ลำดับ', 'รหัสใบสมัคร', 'ประเภทรางวัล', 'ผู้ลงนามเกียรติบัตร', 'ชื่อ–สกุล (สำหรับพิมพ์บนเกียรติบัตร/โล่)', 'ตำแหน่ง', 'สถานศึกษา/หน่วยงาน', 'รูปแบบการรับรางวัล', 'เบอร์โทรศัพท์', 'หมายเหตุ']
-            : ['ลำดับ', 'รหัสใบสมัคร', 'ประเภทรางวัล', 'ชื่อ–สกุล ผู้รับรางวัล', 'ตำแหน่ง', 'สถานศึกษา/หน่วยงาน', 'รูปแบบการรับรางวัล', 'ผู้เสนอชื่อมารับแทน', 'รายการที่เลือก', 'ที่อยู่จัดส่งไปรษณีย์', 'เบอร์โทรติดต่อ', 'ค่าเกียรติบัตร', 'ค่าโล่รางวัล', 'ค่าโล่พร้อมกล่อง', 'ค่าจัดส่ง', 'ยอดชำระรวม (บาท)', 'ลิงก์สลิป', 'เวลาตอบรับ']);
+            ? ['ลำดับ', 'รหัสใบสมัคร', 'ประเภทรางวัล', 'ผู้ลงนามเกียรติบัตร', 'ชื่อ–สกุล (สำหรับพิมพ์บนเกียรติบัตร/โล่)', 'ข้อความสลักตำแหน่งดีเด่นบนโล่/เกียรติบัตร', 'ประเภทตามประกาศ', 'กลุ่มสาระ/ตำแหน่งย่อย', 'ตำแหน่ง', 'สถานศึกษา/หน่วยงาน', 'รูปแบบการรับรางวัล', 'เบอร์โทรศัพท์', 'หมายเหตุ']
+            : ['ลำดับ', 'รหัสใบสมัคร', 'ประเภทรางวัล', 'ชื่อ–สกุล ผู้รับรางวัล', 'ข้อความสลักตำแหน่งดีเด่นบนโล่', 'ประเภทตามประกาศ', 'กลุ่มสาระ/ตำแหน่งย่อย', 'ตำแหน่ง', 'สถานศึกษา/หน่วยงาน', 'รูปแบบการรับรางวัล', 'ผู้เสนอชื่อมารับแทน', 'รายการที่เลือก', 'ที่อยู่จัดส่งไปรษณีย์', 'เบอร์โทรติดต่อ', 'ค่าเกียรติบัตร', 'ค่าโล่รางวัล', 'ค่าโล่พร้อมกล่อง', 'ค่าจัดส่ง', 'ยอดชำระรวม (บาท)', 'ลิงก์สลิป', 'เวลาตอบรับ']);
       const aoa = [cols];
       rowsData.forEach((c, idx) => {
         const awInfo = D.getAwardByCode(c.awardCode);
+        const pm = getPlaqueMeta(c);
         if (mode === 'postal') {
           aoa.push([
-            idx + 1, c.appCode, c.awardName, c.confirmedFullName, c.confirmedPosition, c.confirmedOrg,
+            idx + 1, c.appCode, c.awardName, c.confirmedFullName, pm.plaqueTitle, c.confirmedPosition, c.confirmedOrg,
             itemSummary(c), c.shippingAddress || '-', U.formatThaiPhone(c.shippingPhone || c.phone || ''),
             Number(c.totalAmount || c.plaqueAmount || 0), c.slipUrl || ''
           ]);
         } else if (mode === 'shop') {
           aoa.push([
-            idx + 1, c.appCode, c.awardName, awInfo.signer || '', c.confirmedFullName, c.confirmedPosition, c.confirmedOrg,
+            idx + 1, c.appCode, c.awardName, awInfo.signer || '', c.confirmedFullName, pm.plaqueTitle, pm.personnelType, pm.subCategory, c.confirmedPosition, c.confirmedOrg,
             c.attendanceType, U.formatThaiPhone(c.phone || ''), c.note || ''
           ]);
         } else {
           aoa.push([
-            idx + 1, c.appCode, c.awardName, c.confirmedFullName, c.confirmedPosition, c.confirmedOrg,
+            idx + 1, c.appCode, c.awardName, c.confirmedFullName, pm.plaqueTitle, pm.personnelType, pm.subCategory, c.confirmedPosition, c.confirmedOrg,
             c.attendanceType, c.proxyName || '-', itemSummary(c), c.shippingAddress || '-',
             U.formatThaiPhone(c.shippingPhone || c.phone || ''),
             Number(c.certFee || 0), Number(c.plaqueFee || 0), Number(c.plaqueBoxFee || 0), Number(c.shippingFee || 0),
@@ -450,7 +461,7 @@ window.ExcelHelper = (() => {
         }
       });
       const ws = XLSX.utils.aoa_to_sheet(aoa);
-      ws['!cols'] = cols.map((_, i) => ({ wch: i === 0 ? 8 : (i === 2 || i === 4 || i === 5 || i === 7 ? 30 : 20) }));
+      ws['!cols'] = cols.map((_, i) => ({ wch: i === 0 ? 8 : (i === 2 || i === 4 || i === 5 || i === 8 ? 34 : 22) }));
       XLSX.utils.book_append_sheet(wb, ws, sheetName);
     };
 
@@ -471,10 +482,114 @@ window.ExcelHelper = (() => {
     window.App.toast(`ส่งออกไฟล์ Excel แยก 8 ชีต (รวม ${sorted.length} รายการ) เรียบร้อยแล้วครับ`, 'ok');
   }
 
+  /**
+   * ส่งออกไฟล์ Excel (.xlsx) ประกาศรายชื่อผู้ผ่านการประเมิน ที่ได้รับคะแนน 95 คะแนนขึ้นไป (เรียงลำดับตามตัวอักษร ก–ฮ แยกชีต 5 รางวัล)
+   */
+  async function exportAnnouncementExcel(applications) {
+    const allApps = Array.isArray(applications) ? applications : [];
+    const activePassed = allApps.filter(a => a.status !== 'ยกเลิก' && (String(a.published || '').toUpperCase() === 'TRUE' || a.status === 'ผ่านการคัดเลือก'));
+    const list = activePassed.length ? activePassed : allApps.filter(a => a.status !== 'ยกเลิก');
+    if (!list.length) {
+      window.App.toast('ไม่พบรายชื่อสำหรับส่งออกประกาศผล Excel', 'info');
+      return;
+    }
+
+    if (typeof window.XLSX === 'undefined') {
+      window.App.toast('กำลังเตรียมเครื่องมือสร้างไฟล์ประกาศผล Excel (.xlsx)...', 'info');
+      await ensureXlsxLoaded();
+    }
+    if (typeof window.XLSX === 'undefined') {
+      window.App.toast('ไม่สามารถโหลดตัวสร้างไฟล์ .xlsx ได้ กรุณาใช้ปุ่ม Export CSV แทนครับ', 'err');
+      return;
+    }
+
+    const XLSX = window.XLSX;
+    const wb = XLSX.utils.book_new();
+    const dateStamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const awardOrder = { PS: 1, RT: 2, KN: 3, PC: 4, JR: 5 };
+    const sortedAll = list.slice().sort((a, b) => {
+      const oa = awardOrder[a.awardCode] || 99, ob = awardOrder[b.awardCode] || 99;
+      if (oa !== ob) return oa - ob;
+      return U.sortThaiAlphabetical(a, b);
+    });
+
+    // ชีต 1: สรุปจำนวนแยกตาม 5 รางวัล
+    const sumAoa = [
+      ['ประกาศรายชื่อผู้ผ่านการประเมิน ที่ได้รับคะแนน 95 คะแนนขึ้นไป — รางวัลบุคลากรดีเด่น ประจำปี 2569'],
+      ['สำนักงานศึกษาธิการจังหวัดอุบลราชธานี • งานวันครู ครั้งที่ 71 พ.ศ. 2570 • เรียงลำดับตามตัวอักษร (ก–ฮ)'],
+      ['หมายเหตุ: ขอให้ผู้ผ่านการคัดเลือกตรวจสอบความถูกต้องของคำนำหน้า ชื่อ–นามสกุล และประเภทตามประกาศ ภายในวันที่ 3 มกราคม 2570 เพื่อนำไปจัดทำเกียรติบัตรและโล่รางวัล'],
+      [''],
+      ['ลำดับ', 'ประเภทรางวัล', 'จำนวนผู้ผ่านการประเมิน (ราย)', 'ผู้บริหาร', 'ครู', 'บุคลากร', 'ศึกษานิเทศก์', 'ขึ้นประกาศแล้ว']
+    ];
+    D.AWARDS.forEach((aw, i) => {
+      const sub = sortedAll.filter(a => a.awardCode === aw.code);
+      sumAoa.push([
+        i + 1, aw.name, sub.length,
+        sub.filter(a => a.personnelType === 'ประเภทผู้บริหาร').length,
+        sub.filter(a => a.personnelType === 'ประเภทครู').length,
+        sub.filter(a => a.personnelType === 'ประเภทบุคลากร').length,
+        sub.filter(a => a.personnelType === 'ประเภทศึกษานิเทศก์').length,
+        sub.filter(a => String(a.published || '').toUpperCase() === 'TRUE').length
+      ]);
+    });
+    sumAoa.push([
+      '', 'รวมทั้งหมดทุกประเภทรางวัล', sortedAll.length,
+      sortedAll.filter(a => a.personnelType === 'ประเภทผู้บริหาร').length,
+      sortedAll.filter(a => a.personnelType === 'ประเภทครู').length,
+      sortedAll.filter(a => a.personnelType === 'ประเภทบุคลากร').length,
+      sortedAll.filter(a => a.personnelType === 'ประเภทศึกษานิเทศก์').length,
+      sortedAll.filter(a => String(a.published || '').toUpperCase() === 'TRUE').length
+    ]);
+    const wsSum = XLSX.utils.aoa_to_sheet(sumAoa);
+    wsSum['!cols'] = [{ wch: 8 }, { wch: 36 }, { wch: 24 }, { wch: 12 }, { wch: 12 }, { wch: 12 }, { wch: 14 }, { wch: 16 }];
+    XLSX.utils.book_append_sheet(wb, wsSum, 'สรุปยอดประกาศผล');
+
+    const headers = [
+      'ลำดับ', 'รหัสใบสมัคร', 'ประเภทรางวัล', 'คำนำหน้า', 'ชื่อ', 'นามสกุล', 'ชื่อ–สกุลเต็ม',
+      'ประเภทตามประกาศ', 'กลุ่มสาระ / ตำแหน่งย่อย', 'ข้อความสลักตำแหน่งดีเด่นบนโล่',
+      'ตำแหน่ง', 'สถานศึกษา / หน่วยงาน', 'สังกัด', 'ผลการประเมิน', 'สถานะขึ้นประกาศ'
+    ];
+    const buildSheet = (sheetName, rowsData) => {
+      const aoa = [headers];
+      rowsData.forEach((a, idx) => {
+        aoa.push([
+          idx + 1, a.appCode || '', a.awardName || '', a.prefix || '', a.firstName || '', a.lastName || '', a.fullName || '',
+          a.personnelType || '-', a.subCategory || '-', U.buildPlaqueTitleText(a),
+          a.position || '', a.schoolOrOrg || '', a.agency || '',
+          'ผ่านเกณฑ์ประเมิน 95 คะแนนขึ้นไป',
+          String(a.published || '').toUpperCase() === 'TRUE' ? 'ขึ้นประกาศแล้ว' : 'รอขึ้นประกาศ'
+        ]);
+      });
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = [
+        { wch: 8 }, { wch: 18 }, { wch: 30 }, { wch: 14 }, { wch: 18 }, { wch: 20 }, { wch: 28 },
+        { wch: 20 }, { wch: 28 }, { wch: 34 }, { wch: 24 }, { wch: 30 }, { wch: 28 }, { wch: 28 }, { wch: 16 }
+      ];
+      XLSX.utils.book_append_sheet(wb, ws, sheetName);
+    };
+
+    buildSheet('รวมทั้งหมด_เรียง ก-ฮ', sortedAll);
+    const sheetNames = {
+      PS: '1_เพชรเสมา',
+      RT: '2_ราชธานี',
+      KN: '3_คุณูปการ',
+      PC: '4_ปูชนียกร',
+      JR: '5_จริยากร'
+    };
+    D.AWARDS.forEach(aw => {
+      const sub = sortedAll.filter(a => a.awardCode === aw.code);
+      buildSheet(sheetNames[aw.code] || aw.code, sub);
+    });
+
+    XLSX.writeFile(wb, `ประกาศรายชื่อผู้ผ่านการประเมิน_95คะแนนขึ้นไป_เรียงตัวอักษร_${dateStamp}.xlsx`);
+    window.App.toast(`ดาวน์โหลดไฟล์ประกาศผล Excel แยก 7 ชีต (รวม ${sortedAll.length.toLocaleString()} ราย — เรียง ก–ฮ) เรียบร้อยแล้ว`, 'ok');
+  }
+
   return {
     ensureXlsxLoaded,
     downloadPendingTemplate,
     parseUploadedScoreFile,
-    exportConfirmationsExcel
+    exportConfirmationsExcel,
+    exportAnnouncementExcel
   };
 })();

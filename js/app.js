@@ -109,9 +109,13 @@ window.App = (() => {
     const annDateText = U.formatAnnouncementDateLabel(settings.announcementDateText);
     const deadlinePassed = U.isApplicationDeadlinePassed(appCloseIso) || !settings.applicationOpen;
     const heroBannerMode = String(settings.heroBannerMode || 'auto').trim();
-    const showClosedNotice = heroBannerMode === 'closed_thanks' || (heroBannerMode !== 'extension' && deadlinePassed);
-    const isExtendedOpen = !showClosedNotice && (heroBannerMode === 'extension' || (!deadlinePassed && !!settings.applicationExtended));
+    const annFlipIso = U.getAnnouncementHeroFlipIso(settings.announcementUnlockIso);
+    const isResultsReady = settings.announcementPublished && U.isAnnouncementDateReached(settings.announcementUnlockIso) && settings.announcementDateUnlocked !== false;
+    const showAnnouncedNotice = heroBannerMode === 'announced_fireworks' || (heroBannerMode === 'auto' && (isResultsReady || Date.now() >= new Date(annFlipIso).getTime()));
+    const showClosedNotice = !showAnnouncedNotice && (heroBannerMode === 'closed_thanks' || (heroBannerMode !== 'extension' && deadlinePassed));
+    const isExtendedOpen = !showAnnouncedNotice && !showClosedNotice && (heroBannerMode === 'extension' || (!deadlinePassed && !!settings.applicationExtended));
     const statusLine = dialog.querySelector('.entry-status-line span:last-child');
+    const titleEl = dialog.querySelector('#entryNoticeTitle');
     const closingPara = dialog.querySelector('.entry-dialog-prose-closing');
     const applyDateEl = dialog.querySelector('[data-entry-apply-date]');
     const annDateEl = dialog.querySelector('[data-entry-ann-date]');
@@ -119,10 +123,34 @@ window.App = (() => {
     const secButtons = dialog.querySelectorAll('.entry-dialog-secondary-row [data-entry-route]');
 
     if (annDateEl) {
-      annDateEl.innerHTML = `<span class="tw">${U.escapeHtml(annDateText)}</span> <span class="tw">ทางเว็บไซต์นี้</span>`;
+      annDateEl.innerHTML = showAnnouncedNotice
+        ? `<span class="tw">ตรวจสอบความถูกต้องของชื่อ–สกุล และประเภท</span> <span class="tw">ภายใน 3 ม.ค. 2570 เพื่อจัดทำเกียรติบัตรและโล่รางวัล</span>`
+        : `<span class="tw">${U.escapeHtml(annDateText)}</span> <span class="tw">ทางเว็บไซต์นี้</span>`;
     }
 
-    if (isExtendedOpen) {
+    if (showAnnouncedNotice) {
+      if (titleEl) {
+        titleEl.innerHTML = `<span class="tw">ประกาศรายชื่อ</span><wbr><span class="tw">ผู้ผ่านการประเมิน</span>`;
+      }
+      if (statusLine) {
+        statusLine.innerHTML = `<span class="tw">ประกาศรายชื่อผู้ผ่านการประเมิน ที่ได้รับคะแนน 95 คะแนนขึ้นไป</span> • <span class="tw">เปิดตอบรับครบ 5 รางวัลแล้ว</span>`;
+      }
+      if (closingPara) {
+        closingPara.innerHTML = `<span class="tw">รายชื่อเรียงลำดับตามตัวอักษร</span> <span class="tw">ขอให้ผู้ผ่านการคัดเลือกตรวจสอบความถูกต้องของคำนำหน้าชื่อ ชื่อ–นามสกุล และประเภทตามประกาศ</span> <strong><span class="tw">ภายในวันที่ 3 มกราคม 2570</span></strong> <span class="tw">เพื่อนำไปจัดทำเกียรติบัตรและโล่รางวัล</span> <span class="tw">และสามารถยืนยันตอบรับรางวัลได้ทันที</span>`;
+      }
+      if (applyDateEl) {
+        applyDateEl.innerHTML = `<span class="tw">เปิดตอบรับครบ 5 รางวัล</span> (<span class="tw">เกียรติบัตร 100 บ. / โล่ 1,000 บ. / โล่+กล่อง 1,200 บ.</span>)`;
+      }
+      if (primaryBtn) primaryBtn.textContent = 'เข้าสู่หน้าประกาศรายชื่อผู้ผ่านการประเมิน';
+      if (secButtons[0]) {
+        secButtons[0].setAttribute('data-entry-route', 'results');
+        secButtons[0].textContent = 'ตรวจรายชื่อประกาศผล (95 คะแนนขึ้นไป)';
+      }
+      if (secButtons[1]) {
+        secButtons[1].setAttribute('data-entry-route', 'confirm');
+        secButtons[1].textContent = 'ตอบรับรางวัล (ครบ 5 รางวัล)';
+      }
+    } else if (isExtendedOpen) {
       if (statusLine) {
         statusLine.innerHTML = `<span class="tw">ประกาศขยายระยะเวลารับสมัครและส่งเอกสารเพิ่มเติม</span> • <span class="tw">ถึง ${U.escapeHtml(appCloseText)}</span>`;
       }
@@ -812,6 +840,7 @@ window.App = (() => {
 
     initEntryNoticeDialog();
     initLineFloatingWidget();
+    window.Utils?.initGlobalTableHScroll?.();
 
     window.addEventListener('hashchange', renderRoute);
 

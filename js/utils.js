@@ -128,10 +128,21 @@ window.Utils = {
   },
 
   normalizeAnnouncementUnlockIso(customIso) {
-    const raw = String(customIso || (window.APP_ENV && window.APP_ENV.ANNOUNCEMENT_UNLOCK_ISO) || '2027-01-04T00:00:00+07:00').trim();
+    const raw = String(customIso || (window.APP_ENV && window.APP_ENV.ANNOUNCEMENT_UNLOCK_ISO) || '2027-01-01T00:00:00+07:00').trim();
     const m = /^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2})(?::(\d{2}))?/.exec(raw);
     if (m) return `${m[1]}T${m[2]}:${m[3] || '00'}+07:00`;
-    return '2027-01-04T00:00:00+07:00';
+    return '2027-01-01T00:00:00+07:00';
+  },
+
+  getAnnouncementHeroFlipIso(customIso) {
+    const target = '2027-01-01T00:00:00+07:00';
+    if (customIso) {
+      const norm = this.normalizeAnnouncementUnlockIso(customIso);
+      const tNorm = new Date(norm).getTime();
+      const tDef = new Date(target).getTime();
+      if (!isNaN(tNorm) && tNorm <= tDef) return norm;
+    }
+    return target;
   },
 
   formatAnnouncementDateLabel(rawText) {
@@ -142,8 +153,73 @@ window.Utils = {
     return s;
   },
 
+  /**
+   * เรียงรายชื่อตามตัวอักษรภาษาไทย (ก–ฮ) โดยเรียงจากชื่อจริง -> นามสกุล (ตัดคำนำหน้าออก)
+   */
+  extractSortableThaiName(obj) {
+    if (!obj) return '';
+    const fn = String(obj.firstName || '').trim();
+    const ln = String(obj.lastName || '').trim();
+    if (fn) return `${fn} ${ln}`.trim();
+    let full = String(obj.fullName || obj.confirmedFullName || '').trim();
+    full = full.replace(/^(?:ว่าที่ร้อยเอกหญิง|ว่าที่ร้อยโทหญิง|ว่าที่ร้อยตรีหญิง|ว่าที่ร้อยเอก|ว่าที่ร้อยโท|ว่าที่ร้อยตรี|นางสาว|พระครู|พระมหา|นาง|นาย|ดร\.|ผศ\.|รศ\.|ศ\.)\s*/i, '').trim();
+    return full;
+  },
+
+  sortThaiAlphabetical(a, b) {
+    const na = this.extractSortableThaiName(a);
+    const nb = this.extractSortableThaiName(b);
+    const cmp = na.localeCompare(nb, 'th');
+    if (cmp !== 0) return cmp;
+    return String(a?.appCode || '').localeCompare(String(b?.appCode || ''));
+  },
+
+  /**
+   * สร้างข้อความตำแหน่งดีเด่นสำหรับสลักบนโล่/เกียรติบัตร ตามตัวอย่างโล่จริง (วันครู ครั้งที่ 71 พ.ศ. 2570)
+   * - ครู: ดึงกลุ่มสาระการเรียนรู้ -> "เป็นครู[กลุ่มสาระ]ดีเด่น ประจำปี 2569"
+   * - ผู้บริหาร: แยก "เป็นผู้บริหารสถานศึกษาดีเด่น" vs "เป็นผู้บริหารการศึกษาดีเด่น"
+   * - ศึกษานิเทศก์: "เป็นศึกษานิเทศก์ดีเด่น ประจำปี 2569"
+   * - บุคลากร: "เป็นบุคลากรทางการศึกษาดีเด่น ประจำปี 2569"
+   */
+  buildPlaqueTitleText(item) {
+    if (!item) return 'เป็นบุคลากรทางการศึกษาดีเด่น ประจำปี 2569';
+    const pt = String(item.personnelType || '').trim();
+    const subRaw = String(item.subCategory || '').trim();
+    const pos = String(item.position || item.confirmedPosition || '').trim();
+    const cleanSub = subRaw.replace(/^\(\d+\)\s*/, '').trim();
+
+    if (pt === 'ประเภทครู' || (!pt && /^ครู|อาจารย์|ผู้สอน/.test(pos))) {
+      if (!cleanSub) return 'เป็นครูดีเด่น ประจำปี 2569';
+      if (cleanSub.includes('ปฐมวัย')) return 'เป็นครูปฐมวัยดีเด่น ประจำปี 2569';
+      if (cleanSub.includes('ภาษาต่างประเทศ')) return 'เป็นครูภาษาต่างประเทศดีเด่น ประจำปี 2569';
+      if (cleanSub.includes('ภาษาไทย')) return 'เป็นครูภาษาไทยดีเด่น ประจำปี 2569';
+      if (cleanSub.includes('คณิตศาสตร์')) return 'เป็นครูคณิตศาสตร์ดีเด่น ประจำปี 2569';
+      if (cleanSub.includes('วิทยาศาสตร์')) return 'เป็นครูวิทยาศาสตร์และเทคโนโลยีดีเด่น ประจำปี 2569';
+      if (cleanSub.includes('สังคมศึกษา')) return 'เป็นครูสังคมศึกษา ศาสนา และวัฒนธรรมดีเด่น ประจำปี 2569';
+      if (cleanSub.includes('ศิลป')) return 'เป็นครูศิลปศึกษาดีเด่น ประจำปี 2569';
+      if (cleanSub.includes('สุขศึกษา') || cleanSub.includes('พลศึกษา')) return 'เป็นครูสุขศึกษาและพลศึกษาดีเด่น ประจำปี 2569';
+      if (cleanSub.includes('การงานอาชีพ')) return 'เป็นครูการงานอาชีพดีเด่น ประจำปี 2569';
+      if (cleanSub.includes('กิจกรรมพัฒนาผู้เรียน')) return 'เป็นครูกิจกรรมพัฒนาผู้เรียนดีเด่น ประจำปี 2569';
+      return `เป็นครู${cleanSub}ดีเด่น ประจำปี 2569`;
+    }
+
+    if (pt === 'ประเภทผู้บริหาร' || (!pt && /ผู้อำนวยการ|ผู้บริหาร|ศึกษาธิการ|ผู้รับใบอนุญาต|ผู้จัดการ/.test(pos))) {
+      const checkStr = `${cleanSub} ${pos}`;
+      const isEduAdmin = /ศึกษาธิการจังหวัด|เขตพื้นที่การศึกษา|หน่วยงานทางการศึกษา|ผู้อำนวยการกลุ่ม|ผู้อำนวยการหน่วย|ผู้อำนวยการฝ่าย|ผู้อำนวยการกอง|ผู้อำนวยการสำนัก/.test(checkStr);
+      if (isEduAdmin) return 'เป็นผู้บริหารการศึกษาดีเด่น ประจำปี 2569';
+      return 'เป็นผู้บริหารสถานศึกษาดีเด่น ประจำปี 2569';
+    }
+
+    if (pt === 'ประเภทศึกษานิเทศก์' || (!pt && pos.includes('ศึกษานิเทศก์'))) {
+      return 'เป็นศึกษานิเทศก์ดีเด่น ประจำปี 2569';
+    }
+
+    return 'เป็นบุคลากรทางการศึกษาดีเด่น ประจำปี 2569';
+  },
+
   isAnnouncementDateReached(customIso) {
-    const unlockIso = this.normalizeAnnouncementUnlockIso(customIso);
+    const rawIso = (customIso && typeof customIso === 'object') ? customIso.announcementUnlockIso : customIso;
+    const unlockIso = this.normalizeAnnouncementUnlockIso(rawIso);
     return Date.now() >= new Date(unlockIso).getTime();
   },
 
@@ -744,5 +820,148 @@ window.Utils = {
       clock: '<circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>'
     };
     return `<svg class="ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] || ''}</svg>`;
+  },
+
+  // --------------------------------------------------------------------------
+  // ระบบเลื่อนตาราง ซ้าย–ขวา ด้านบนตาราง (Sticky Top Scrollbar + ปุ่มซ้าย/ขวา + ลากเมาส์)
+  // ใช้งานอัตโนมัติกับทุก .table-wrap ทั้งเว็บไซต์ ไม่ต้องเลื่อนลงไปหาสกอร์บาร์ใต้ตาราง
+  // --------------------------------------------------------------------------
+  enhanceTableWrap(wrap) {
+    if (!wrap || wrap.dataset.hscrollInit === '1') return;
+    if (wrap.classList.contains('no-top-hscroll')) return;
+    wrap.dataset.hscrollInit = '1';
+
+    const bar = document.createElement('div');
+    bar.className = 'table-hscroll-bar is-hidden no-print';
+    bar.innerHTML = `
+      <button type="button" class="table-hscroll-btn" data-hdir="-1" aria-label="เลื่อนตารางไปทางซ้าย">◀ ซ้าย</button>
+      <div class="table-hscroll-track" aria-label="แถบเลื่อนตารางซ้าย-ขวา"><div class="table-hscroll-phantom"></div></div>
+      <button type="button" class="table-hscroll-btn" data-hdir="1" aria-label="เลื่อนตารางไปทางขวา">ขวา ▶</button>
+      <span class="table-hscroll-hint">ลากตารางซ้าย–ขวาได้</span>
+    `;
+    if (wrap.parentNode) {
+      wrap.parentNode.insertBefore(bar, wrap);
+    }
+
+    const track = bar.querySelector('.table-hscroll-track');
+    const phantom = bar.querySelector('.table-hscroll-phantom');
+    const btnLeft = bar.querySelector('[data-hdir="-1"]');
+    const btnRight = bar.querySelector('[data-hdir="1"]');
+
+    let syncing = false;
+    const updateButtons = () => {
+      const maxScroll = Math.max(0, wrap.scrollWidth - wrap.clientWidth);
+      if (btnLeft) btnLeft.disabled = wrap.scrollLeft <= 2;
+      if (btnRight) btnRight.disabled = wrap.scrollLeft >= maxScroll - 2;
+    };
+
+    const syncMetrics = () => {
+      if (!document.body.contains(wrap)) return;
+      const overflow = wrap.scrollWidth - wrap.clientWidth;
+      if (overflow > 4) {
+        bar.classList.remove('is-hidden');
+        phantom.style.width = `${wrap.scrollWidth}px`;
+        track.scrollLeft = wrap.scrollLeft;
+        wrap.classList.add('drag-pan-ready');
+        updateButtons();
+      } else {
+        bar.classList.add('is-hidden');
+        wrap.classList.remove('drag-pan-ready');
+      }
+    };
+
+    wrap._syncHScroll = syncMetrics;
+
+    track.addEventListener('scroll', () => {
+      if (syncing) return;
+      syncing = true;
+      wrap.scrollLeft = track.scrollLeft;
+      updateButtons();
+      syncing = false;
+    }, { passive: true });
+
+    wrap.addEventListener('scroll', () => {
+      if (syncing) return;
+      syncing = true;
+      track.scrollLeft = wrap.scrollLeft;
+      updateButtons();
+      syncing = false;
+    }, { passive: true });
+
+    const panStep = (dir) => {
+      const step = Math.max(240, Math.round(wrap.clientWidth * 0.55));
+      wrap.scrollBy({ left: dir * step, behavior: 'smooth' });
+    };
+    btnLeft?.addEventListener('click', () => panStep(-1));
+    btnRight?.addEventListener('click', () => panStep(1));
+
+    // Shift + Mouse Wheel เพื่อเลื่อนซ้าย-ขวาได้สะดวกบนคอมพิวเตอร์
+    wrap.addEventListener('wheel', (e) => {
+      if (e.shiftKey && wrap.scrollWidth > wrap.clientWidth + 4) {
+        e.preventDefault();
+        wrap.scrollLeft += (e.deltaY || e.deltaX);
+      }
+    }, { passive: false });
+
+    // กดค้างแล้วลากเมาส์เลื่อนตาราง ซ้าย–ขวา ได้โดยตรง
+    let dragging = false;
+    let startX = 0;
+    let startScroll = 0;
+    wrap.addEventListener('mousedown', (e) => {
+      if (e.button !== 0 || wrap.scrollWidth <= wrap.clientWidth + 4) return;
+      if (e.target.closest('a, button, input, select, textarea, label, [role="button"]')) return;
+      dragging = true;
+      startX = e.pageX;
+      startScroll = wrap.scrollLeft;
+      wrap.classList.add('is-dragging');
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!dragging) return;
+      const dx = e.pageX - startX;
+      if (Math.abs(dx) > 3) {
+        wrap.scrollLeft = startScroll - dx;
+      }
+    });
+    window.addEventListener('mouseup', () => {
+      if (!dragging) return;
+      dragging = false;
+      wrap.classList.remove('is-dragging');
+    });
+
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => syncMetrics());
+      ro.observe(wrap);
+      const tbl = wrap.querySelector('table');
+      if (tbl) ro.observe(tbl);
+    }
+    requestAnimationFrame(syncMetrics);
+  },
+
+  refreshTableHScrolls(root) {
+    const scope = root || document;
+    scope.querySelectorAll('.table-wrap').forEach(w => {
+      if (w.dataset.hscrollInit !== '1') {
+        this.enhanceTableWrap(w);
+      } else if (typeof w._syncHScroll === 'function') {
+        w._syncHScroll();
+      }
+    });
+  },
+
+  initGlobalTableHScroll() {
+    if (this._tableHScrollBound) return;
+    this._tableHScrollBound = true;
+    let rafId = 0;
+    const scheduleScan = () => {
+      if (rafId) return;
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        this.refreshTableHScrolls(document);
+      });
+    };
+    const mo = new MutationObserver(scheduleScan);
+    mo.observe(document.body, { childList: true, subtree: true });
+    window.addEventListener('resize', scheduleScan, { passive: true });
+    scheduleScan();
   }
 };

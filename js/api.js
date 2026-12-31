@@ -70,12 +70,12 @@ window.ApiClient = (() => {
       'createApplication', 'finalizeApplication', 'uploadDocument', 'uploadSupplementDocument',
       'finalizeSupplementUpload', 'uploadConfirmationSlip', 'bulkSaveEvaluations',
       'adminUpdateSettings', 'adminTestBrevoEmail', 'adminTestEmailRelays', 'adminSendEarlyConfirmBatch',
-      'adminSendResultEmailBatch', 'adminTestLineOaBot', 'adminTestTelegram', 'adminRecalculateAllEvaluations'
+      'adminSendResultEmailBatch', 'adminTestLineOaBot', 'adminTestTelegram', 'adminRecalculateAllEvaluations', 'submitObjection'
     ];
     const noRetryActions = [
       'adminTestBrevoEmail', 'adminTestEmailRelays', 'adminSendEarlyConfirmBatch',
       'adminSendResultEmailBatch', 'adminUpdateConfirmation', 'adminRemoveConfirmationSlip',
-      'adminDeleteConfirmation'
+      'adminDeleteConfirmation', 'adminAddBackofficeApplicant', 'submitObjection'
     ];
     const maxRetries = noRetryActions.includes(action) ? 0 : (action === 'createApplication' ? 1 : retries);
     let lastErr = null;
@@ -482,7 +482,7 @@ window.ApiClient = (() => {
           earlyConfirmEnabled: db.settings.earlyConfirmEnabled !== 'FALSE',
           earlyConfirmAwards: String(db.settings.earlyConfirmAwardsV2 || 'RT,KN,PC,JR').split(',').map(x => x.trim().toUpperCase()).filter(x => x && x !== 'PS'),
           earlyConfirmEmailAutoSend: String(db.settings.earlyConfirmEmailAutoSend || '').toUpperCase() === 'TRUE',
-          certOptionEnabled: String(db.settings.certOptionEnabled || '').toUpperCase() === 'TRUE',
+          certOptionEnabled: String(db.settings.certOptionEnabled || '').toUpperCase() === 'TRUE' || annActive,
           plaqueOrderOpen: true,
           certFeeAmount: Number(db.settings.certFeeAmount || 100),
           plaqueFeeAmount: Number(db.settings.plaqueFeeAmount || 1000),
@@ -512,22 +512,20 @@ window.ApiClient = (() => {
               appCode: a.appCode, awardCode: a.awardCode, awardName: a.awardName,
               originalAwardCode: a.originalAwardCode || '', originalAwardName: a.originalAwardName || '',
               personnelType: a.personnelType, subCategory: a.subCategory,
+              prefix: a.prefix || '', firstName: a.firstName || '', lastName: a.lastName || '',
               fullName: a.fullName, position: a.position, academicRank: a.academicRank,
               schoolOrOrg: a.schoolOrOrg, agency: a.agency,
               serviceYears: Number(a.serviceYears || 0), serviceMonths: Number(a.serviceMonths || 0), serviceDays: Number(a.serviceDays || 0),
               serviceText: a.serviceText || '-',
-              avgScore: a.avgScore !== '' && a.avgScore !== undefined ? Number(a.avgScore) : '',
-              resultText: 'ผ่านเกณฑ์ร้อยละ 95 ขึ้นไป',
+              avgScore: '',
+              resultText: 'ผ่านเกณฑ์ประเมิน 95 คะแนนขึ้นไป',
               signer: info.signer, mustAttendSelf: info.mustAttendSelf,
               publishedAt: a.publishedAt, confirmed: confSet.has(a.appCode)
             };
           }).sort((a, b) => {
             const oa = awardOrder[a.awardCode] || 99, ob = awardOrder[b.awardCode] || 99;
             if (oa !== ob) return oa - ob;
-            const da = a.serviceYears * 365 + a.serviceMonths * 30 + a.serviceDays;
-            const dbDays = b.serviceYears * 365 + b.serviceMonths * 30 + b.serviceDays;
-            if (dbDays !== da) return dbDays - da;
-            return String(a.appCode).localeCompare(String(b.appCode));
+            return window.Utils.sortThaiAlphabetical(a, b);
           })
         : [];
       return {
@@ -564,86 +562,27 @@ window.ApiClient = (() => {
       let evaluationCard = null;
       let psFallbackEligible = false;
       if (isGlobalOpen && (found.status === 'ผ่านการคัดเลือก' || found.status === 'ไม่ผ่านการคัดเลือก')) {
-        if (isWinnerPub) {
+        if (isWinnerPub || found.status === 'ผ่านการคัดเลือก') {
           evaluationCard = {
             displayMode: 'pass_95_plus',
-            resultSummaryText: 'ผ่านเกณฑ์ร้อยละ 95 ขึ้นไป',
+            resultSummaryText: 'ผ่านเกณฑ์ประเมิน 95 คะแนนขึ้นไป',
             awardCode: found.awardCode,
             evaluatedAwardCode: found.originalAwardCode || found.awardCode,
             awardAnnex: window.AWARD_DATA.getAwardByCode(found.originalAwardCode || found.awardCode).annex,
             isPassFailOnly: false,
-            evalCount: Number(found.evalCount || 0),
-            scoredCount: Number(found.evalCount || 0),
+            evalCount: 0,
+            scoredCount: 0,
             avgScore: null,
             passThreshold,
             psFallbackThreshold,
-            committeeResult: 'ผ่านเกณฑ์ร้อยละ 95 ขึ้นไป',
-            passCount: Number(found.evalPassCount || 0),
+            committeeResult: 'ผ่านเกณฑ์ประเมิน 95 คะแนนขึ้นไป',
+            passCount: 0,
             failCount: 0,
             domainAverages: {},
             itemAverages: {},
             hasDetailedItems: false,
             anonymousEvaluations: []
           };
-        } else {
-          const evs = db.evaluations.filter(e => e.appCode === found.appCode);
-          const isJR = found.awardCode === 'JR' || found.originalAwardCode === 'JR';
-          const dSums = {}, dCnts = {}, iSums = {}, iCnts = {};
-          let scoredCount = 0;
-          evs.forEach(ev => {
-            if (ev.evalMode !== 'passfail') {
-              scoredCount++;
-              try {
-                const d = JSON.parse(ev.domainScoresJson || '{}');
-                Object.keys(d).forEach(k => { if (!isNaN(Number(d[k]))) { dSums[k] = (dSums[k] || 0) + Number(d[k]); dCnts[k] = (dCnts[k] || 0) + 1; } });
-              } catch (e) {}
-              try {
-                const it = JSON.parse(ev.scoresJson || '{}');
-                Object.keys(it).forEach(k => { if (!isNaN(Number(it[k]))) { iSums[k] = (iSums[k] || 0) + Number(it[k]); iCnts[k] = (iCnts[k] || 0) + 1; } });
-              } catch (e) {}
-            }
-          });
-          const domainAverages = {};
-          Object.keys(dSums).forEach(k => { domainAverages[k] = Number((dSums[k] / dCnts[k]).toFixed(2)); });
-          const itemAverages = {};
-          Object.keys(iSums).forEach(k => { itemAverages[k] = Number((iSums[k] / iCnts[k]).toFixed(2)); });
-          if (evs.length > 0 || found.avgScore !== '') {
-            evaluationCard = {
-              awardCode: found.awardCode,
-              evaluatedAwardCode: found.originalAwardCode || found.awardCode,
-              awardAnnex: window.AWARD_DATA.getAwardByCode(found.originalAwardCode || found.awardCode).annex,
-              isPassFailOnly: isJR,
-              evalCount: evs.length,
-              scoredCount,
-              avgScore: (!isJR && found.avgScore !== '') ? Number(found.avgScore) : null,
-              passThreshold,
-              psFallbackThreshold,
-              committeeResult: found.committeeResult || '',
-              passCount: Number(found.evalPassCount || 0),
-              failCount: Number(found.evalFailCount || 0),
-              domainAverages,
-              itemAverages,
-              hasDetailedItems: Object.keys(itemAverages).length > 0,
-              anonymousEvaluations: evs.map((ev, idx) => {
-                let dObj = {};
-                try { dObj = JSON.parse(ev.domainScoresJson || '{}'); } catch (e) {}
-                return {
-                  judgeLabel: `กรรมการคนที่ ${idx + 1}`,
-                  evalMode: ev.evalMode || 'domain',
-                  domainScores: dObj,
-                  totalScore: ev.evalMode === 'passfail' ? '' : Number(ev.totalScore || 0),
-                  maxScore: ev.evalMode === 'passfail' ? '' : Number(ev.maxScore || 100),
-                  percentage: ev.evalMode === 'passfail' ? '' : Number(ev.percentage || 0),
-                  decision: ev.decision || '',
-                  comment: ev.comment || ''
-                };
-              })
-            };
-          }
-          const avgNum = found.avgScore !== '' && found.avgScore !== undefined ? Number(found.avgScore) : -1;
-          if (found.awardCode === 'PS' && found.status === 'ไม่ผ่านการคัดเลือก' && avgNum >= psFallbackThreshold && avgNum < passThreshold) {
-            psFallbackEligible = true;
-          }
         }
       }
 
@@ -952,7 +891,7 @@ window.ApiClient = (() => {
     if (action === 'verifyWinnerForConfirmation') {
       const earlyEnabled = db.settings.earlyConfirmEnabled !== 'FALSE';
       const earlyList = String(db.settings.earlyConfirmAwardsV2 || 'RT,KN,PC,JR').split(',').map(x => x.trim().toUpperCase()).filter(x => x && x !== 'PS');
-      const isGlobalOpen = window.Utils.isAnnouncementDateReached() && db.settings.announcementPublished === 'TRUE' && db.settings.confirmationOpen !== 'FALSE';
+      const isGlobalOpen = window.Utils.isAnnouncementDateReached(db.settings.announcementUnlockIso) && db.settings.announcementPublished === 'TRUE' && db.settings.confirmationOpen !== 'FALSE';
       const allowPreOrder = data.allowPreOrder === true || data.allowPreOrder === 'TRUE';
       const annText = db.settings.announcementDateText || 'ภายในวันจันทร์ที่ 4 มกราคม 2570';
       if (!allowPreOrder && !isGlobalOpen && (!earlyEnabled || !earlyList.length)) {
@@ -1144,22 +1083,27 @@ window.ApiClient = (() => {
       const code = String(data.appCode || '').trim().toUpperCase();
       const cid = window.Utils.normalizeIdentityId(data.citizenId);
       const app = db.applications.find(a => a.appCode === code && window.Utils.normalizeIdentityId(a.citizenId) === cid);
-      if (!app) return { ok: false, error: 'ไม่พบใบสมัครหรือเลขประจำตัวประชาชนไม่ตรงกัน' };
+      if (!app) return { ok: false, error: 'ไม่พบใบสมัครหรือเลขประจำตัวประชาชนไม่ตรงกัน (ระบบล็อกป้องกันบุคคลอื่นแก้ไขแทน)' };
       const reqPrefix = String(data.prefix || '').trim();
       const reqFirst = String(data.firstName || '').trim();
       const reqLast = String(data.lastName || '').trim();
+      const reqPType = String(data.personnelType || '').trim();
+      const reqSubCat = String(data.subCategory || '').trim();
       if (!reqPrefix || !reqFirst || !reqLast) return { ok: false, error: 'กรุณากรอกคำนำหน้า ชื่อ และนามสกุลให้ครบถ้วน' };
       const reqFullName = `${reqPrefix}${reqFirst} ${reqLast}`.replace(/\s+/g, ' ').trim();
       const payload = {
         status: 'pending',
         oldPrefix: app.prefix || '', oldFirstName: app.firstName || '', oldLastName: app.lastName || '', oldFullName: app.fullName || '',
+        oldPersonnelType: app.personnelType || '', oldSubCategory: app.subCategory || '',
         requestedPrefix: reqPrefix, requestedFirstName: reqFirst, requestedLastName: reqLast, requestedFullName: reqFullName,
-        reason: String(data.reason || '').trim() || 'ผู้สมัครแจ้งขอแก้ไขตัวสะกดชื่อ–สกุล',
+        requestedPersonnelType: reqPType || app.personnelType || '',
+        requestedSubCategory: reqSubCat !== '' ? reqSubCat : (app.subCategory || ''),
+        reason: String(data.reason || '').trim() || 'ผู้สมัครแจ้งขอแก้ไขคำนำหน้า ชื่อ–สกุล หรือประเภทตามประกาศ',
         requestedAt: nowStr()
       };
       app.nameCorrectionJson = JSON.stringify(payload);
       app.updatedAt = nowStr();
-      addLog(db, app.appCode, 'applicant', 'REQUEST_NAME_CORRECTION', app.appCode, `${app.fullName} -> ${reqFullName}`);
+      addLog(db, app.appCode, 'applicant', 'REQUEST_NAME_CORRECTION', app.appCode, `${app.fullName} -> ${reqFullName} [Telegram Alert]`);
       saveDb(db);
       return { ok: true, appCode: app.appCode, nameCorrection: payload };
     }
@@ -1315,6 +1259,7 @@ window.ApiClient = (() => {
         res.users = db.users.map(sanitizeUser);
         res.surveys = db.surveys;
         res.pastPhetSema = db.pastPhetSema || [];
+        res.objections = (db.objections || []).slice().reverse();
         res.emailQueueStatus = {
           ok: true,
           remainingDailyQuota: 98,
@@ -1767,7 +1712,7 @@ window.ApiClient = (() => {
             a.status = 'ผ่านการคัดเลือก';
             promoted++;
           }
-          a.committeeResult = 'ผ่านเกณฑ์ร้อยละ 95 ขึ้นไป';
+          a.committeeResult = 'ผ่านเกณฑ์ประเมิน 95 คะแนนขึ้นไป';
           a.psFallbackEligible = 'FALSE';
           if (a.published !== 'TRUE') {
             a.published = 'TRUE';
@@ -2082,6 +2027,8 @@ window.ApiClient = (() => {
         app.firstName = req.requestedFirstName;
         app.lastName = req.requestedLastName;
         app.fullName = req.requestedFullName;
+        if (req.requestedPersonnelType) app.personnelType = req.requestedPersonnelType;
+        if (req.requestedSubCategory !== undefined && req.requestedSubCategory !== '') app.subCategory = req.requestedSubCategory;
         const conf = db.confirmations.find(c => c.appCode === code);
         if (conf) { conf.confirmedFullName = req.requestedFullName; conf.updatedAt = now; confirmationSynced = true; }
       }
@@ -2089,6 +2036,92 @@ window.ApiClient = (() => {
       addLog(db, user.username, 'admin', decision === 'approve' ? 'APPROVE_NAME_CORRECTION' : 'REJECT_NAME_CORRECTION', code, `${req.oldFullName} -> ${req.requestedFullName}`);
       saveDb(db);
       return { ok: true, appCode: code, decision, fullName: app.fullName, confirmationSynced, nameCorrection: resolved };
+    }
+
+    if (action === 'adminAddBackofficeApplicant') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      const awardCode = String(data.awardCode || 'KN').trim().toUpperCase();
+      const awInfo = window.AWARD_DATA.getAwardByCode(awardCode);
+      const prefix = String(data.prefix || '').trim();
+      const firstName = String(data.firstName || '').trim();
+      const lastName = String(data.lastName || '').trim();
+      if (!prefix || !firstName || !lastName) return { ok: false, error: 'กรุณากรอกคำนำหน้า ชื่อ และนามสกุลให้ครบถ้วน' };
+      const fullName = `${prefix}${firstName} ${lastName}`.replace(/\s+/g, ' ').trim();
+      const dup = db.applications.find(a => a.status !== 'ยกเลิก' && a.awardCode === awardCode && String(a.fullName || '').replace(/\s+/g, '') === fullName.replace(/\s+/g, ''));
+      if (dup) return { ok: false, error: `พบรายชื่อ “${fullName}” ใน${awInfo.name} อยู่แล้ว (${dup.appCode})` };
+      let maxSeq = 0;
+      const reSeq = new RegExp(`^UBN69-${awardCode}-(\\d+)$`, 'i');
+      db.applications.forEach(a => { const m = reSeq.exec(String(a.appCode || '')); if (m) maxSeq = Math.max(maxSeq, Number(m[1])); });
+      const appCode = `UBN69-${awardCode}-${String(maxSeq + 1).padStart(4, '0')}`;
+      const now = nowStr();
+      const rawCid = window.Utils.normalizeIdentityId(data.citizenId || '');
+      const publishNow = data.publishNow !== false;
+      db.applications.push({
+        appCode, awardCode, awardName: awInfo.name, submissionType: awInfo.submissionType || 'self',
+        personnelType: String(data.personnelType || 'ประเภทบุคลากร').trim(),
+        subCategory: String(data.subCategory || '').trim(),
+        citizenId: rawCid || ('BO' + appCode.replace(/[^A-Z0-9]/g, '')),
+        prefix, firstName, lastName, fullName,
+        position: String(data.position || '').trim(), academicRank: '',
+        schoolOrOrg: String(data.schoolOrOrg || '').trim(),
+        agency: String(data.agency || 'สำนักงานศึกษาธิการจังหวัดอุบลราชธานี').trim(),
+        phone: window.Utils.normalizeIdentityId(data.phone || ''), email: String(data.email || '').trim(),
+        serviceYears: 0, serviceMonths: 0, serviceDays: 0, serviceText: '-',
+        status: 'ผ่านการคัดเลือก', committeeResult: 'ผ่านเกณฑ์ประเมิน 95 คะแนนขึ้นไป',
+        avgScore: '', evalCount: 0, evalPassCount: 0, evalFailCount: 0, psFallbackEligible: 'FALSE',
+        published: publishNow ? 'TRUE' : 'FALSE', publishedAt: publishNow ? now : '',
+        staffNote: String(data.note || 'เพิ่มรายชื่อกรณีพิเศษจากหลังบ้าน').trim(),
+        createdAt: now, updatedAt: now
+      });
+      addLog(db, user.username, 'admin', 'ADMIN_ADD_BACKOFFICE_APP', appCode, fullName);
+      saveDb(db);
+      return { ok: true, appCode, fullName, awardCode, awardName: awInfo.name, published: publishNow ? 'TRUE' : 'FALSE' };
+    }
+
+    if (action === 'submitObjection') {
+      const targetCode = String(data.targetAppCode || '').trim().toUpperCase();
+      const target = db.applications.find(a => a.appCode === targetCode);
+      if (!target) return { ok: false, error: 'ไม่พบรหัสใบสมัครผู้ถูกคัดค้านในระบบ' };
+      const reason = String(data.reason || '').trim();
+      const objName = String(data.objectorName || '').trim();
+      const objPhone = window.Utils.normalizeIdentityId(data.objectorPhone || '');
+      const evs = Array.isArray(data.evidenceFiles) ? data.evidenceFiles.slice(0, 3) : [];
+      if (!data.category) return { ok: false, error: 'กรุณาเลือกประเด็นการคัดค้าน' };
+      if (reason.length < 15) return { ok: false, error: 'กรุณาระบุเหตุผลการคัดค้านอย่างน้อย 15 ตัวอักษร' };
+      if (!objName || objPhone.length < 9) return { ok: false, error: 'กรุณาระบุชื่อ–นามสกุล และเบอร์โทรศัพท์ผู้ยื่นคัดค้าน (ไม่รับบัตรสนเท่ห์)' };
+      if (!data.certifyTruth) return { ok: false, error: 'กรุณาติ๊กยืนยันคำรับรองความจริง' };
+      if (!evs.length) return { ok: false, error: 'กรุณาแนบพยานหลักฐานอย่างน้อย 1 ไฟล์' };
+      db.objections = db.objections || [];
+      const objectionId = 'OBJ69-' + String(db.objections.length + 1).padStart(4, '0');
+      const now = nowStr();
+      db.objections.push({
+        objectionId, submittedAt: now,
+        targetAppCode: targetCode, targetFullName: target.fullName, targetAwardName: target.awardName, targetOrg: target.schoolOrOrg || '',
+        category: String(data.category || ''), reason,
+        objectorName: objName, objectorPosition: String(data.objectorPosition || ''), objectorOrg: String(data.objectorOrg || ''),
+        objectorPhone: objPhone, objectorEmail: String(data.objectorEmail || ''),
+        evidence1Name: evs[0]?.fileName || '', evidence1Url: evs[0] ? '#demo-evidence-1' : '',
+        evidence2Name: evs[1]?.fileName || '', evidence2Url: evs[1] ? '#demo-evidence-2' : '',
+        evidence3Name: evs[2]?.fileName || '', evidence3Url: evs[2] ? '#demo-evidence-3' : '',
+        status: 'รอตรวจสอบ', adminNote: '', resolvedBy: '', resolvedAt: ''
+      });
+      addLog(db, objName, 'public', 'SUBMIT_OBJECTION', targetCode, `${objectionId} | ${data.category}`);
+      saveDb(db);
+      return { ok: true, objectionId, submittedAt: now, evidenceCount: evs.length };
+    }
+
+    if (action === 'adminResolveObjection') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      db.objections = db.objections || [];
+      const item = db.objections.find(o => o.objectionId === String(data.objectionId || '').trim().toUpperCase());
+      if (!item) return { ok: false, error: 'ไม่พบคำร้องคัดค้าน' };
+      item.status = String(data.status || 'รอตรวจสอบ');
+      item.adminNote = String(data.adminNote || '').trim();
+      item.resolvedBy = user.fullName;
+      item.resolvedAt = nowStr();
+      addLog(db, user.username, 'admin', 'RESOLVE_OBJECTION', item.objectionId, item.status);
+      saveDb(db);
+      return { ok: true, objectionId: item.objectionId, status: item.status, resolvedBy: item.resolvedBy, resolvedAt: item.resolvedAt };
     }
 
     if (action === 'adminGetAuditLogs') {
