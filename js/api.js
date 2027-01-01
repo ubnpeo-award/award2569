@@ -75,7 +75,7 @@ window.ApiClient = (() => {
     const noRetryActions = [
       'adminTestBrevoEmail', 'adminTestEmailRelays', 'adminSendEarlyConfirmBatch',
       'adminSendResultEmailBatch', 'adminUpdateConfirmation', 'adminUploadConfirmationSlip',
-      'adminRemoveConfirmationSlip', 'adminSendPsIncompleteConfirmEmail',
+      'adminUpdateConfirmationSlipAmount', 'adminRemoveConfirmationSlip', 'adminSendPsIncompleteConfirmEmail',
       'adminDeleteConfirmation', 'adminAddBackofficeApplicant', 'submitObjection'
     ];
     const maxRetries = noRetryActions.includes(action) ? 0 : (action === 'createApplication' ? 1 : retries);
@@ -959,7 +959,7 @@ window.ApiClient = (() => {
           plaqueBoxFee: Number(db.settings.plaqueBoxFeeAmount || 1200),
           shippingFee: Number(db.settings.shippingFeeAmount || 100),
           allowShipping,
-          allowOfficePickup: allowShipping,
+          allowOfficePickup: false,
           announcementDateText: annText,
           paymentInfo: db.settings.plaquePaymentInfo || ''
         },
@@ -993,6 +993,7 @@ window.ApiClient = (() => {
       }
       if ((w.awardCode === 'PS' || w.awardCode === 'JR') && (isPostal || isOffice || isNom)) return { ok: false, error: `ผู้ได้รับ${w.awardName} ต้องเข้ารับรางวัลด้วยตนเองเท่านั้น` };
       if (w.awardCode === 'PC' && (isPostal || isOffice)) return { ok: false, error: 'รางวัลอุบลเสมาปูชนียกร ผู้รับรางวัลหรือผู้เสนอชื่อต้องเข้ารับด้วยตนเอง' };
+      if (isOffice) return { ok: false, error: 'กรุณาเลือกรูปแบบการรับรางวัล (เข้ารับด้วยตนเองในงานวันครู ครั้งที่ 71 หรือ จัดส่งทางไปรษณีย์)' };
       if (isPostal && !String(data.shippingAddress || '').trim()) return { ok: false, error: 'กรุณาระบุที่อยู่จัดส่งทางไปรษณีย์' };
       if (isPostal && !String(data.shippingPhone || data.phone || '').trim()) return { ok: false, error: 'กรุณาระบุเบอร์โทรศัพท์สำหรับจัดส่งทางไปรษณีย์' };
       const certFee = wantCertBool ? f.certFee : 0;
@@ -1933,6 +1934,30 @@ window.ApiClient = (() => {
       addLog(db, user.username, user.role, 'ADMIN_UPLOAD_SLIP', code, `แอดมินแนบสลิป #${newSlip.slipNo} (${amt} บ.)`);
       saveDb(db);
       return { ok: true, appCode: code, slip: newSlip, slips, slipTotalAmount, slipCount: slips.length, payerAccountSummary: c.payerAccountSummary };
+    }
+
+    if (action === 'adminUpdateConfirmationSlipAmount') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      const code = String(data.appCode || '').trim().toUpperCase();
+      const slipIdx = Number(data.slipIndex);
+      const newAmt = Number(String(data.amount || '').replace(/,/g, '').trim());
+      const c = db.confirmations.find(x => String(x.appCode || '').toUpperCase() === code);
+      if (!c) return { ok: false, error: `ไม่พบรายการจองรหัส ${code}` };
+      let slips = [];
+      try { if (c.slipsJson) slips = JSON.parse(c.slipsJson); } catch (e) {}
+      if (!Array.isArray(slips) || slipIdx < 0 || slipIdx >= slips.length) return { ok: false, error: 'ลำดับสลิปไม่ถูกต้อง' };
+      if (!(newAmt > 0)) return { ok: false, error: 'กรุณาระบุยอดเงินที่ถูกต้อง' };
+      slips[slipIdx].amount = Math.round(newAmt * 100) / 100;
+      slips[slipIdx].legacy = false;
+      const slipTotalAmount = slips.reduce((s, x) => s + Number(x.amount || 0), 0);
+      c.slipsJson = JSON.stringify(slips);
+      c.slipTotalAmount = slipTotalAmount;
+      c.slipCount = slips.length;
+      c.payerAccountSummary = slips.map(s => `#${s.slipNo} ${s.payerName} (${s.bankName} = ${Number(s.amount || 0).toLocaleString()} บ.)`).join(' | ');
+      c.updatedAt = nowStr();
+      addLog(db, user.username, user.role, 'ADMIN_EDIT_SLIP_AMOUNT', code, `แก้ยอดสลิป #${slipIdx + 1} เป็น ${newAmt} บ.`);
+      saveDb(db);
+      return { ok: true, appCode: code, slips, slipTotalAmount, slipCount: slips.length, payerAccountSummary: c.payerAccountSummary };
     }
 
     if (action === 'adminSendPsIncompleteConfirmEmail') {

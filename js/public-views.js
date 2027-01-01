@@ -4009,7 +4009,7 @@ window.PublicViews = (() => {
             ? '<div style="margin-top:4px;"><span class="badge badge-gold">มารับด้วยตนเองเท่านั้น</span></div>'
             : (awInfo.attendanceRule === 'self_or_nominator'
                 ? '<div style="margin-top:4px;"><span class="badge badge-purple">ผู้รับรางวัลหรือผู้เสนอชื่อมารับ</span></div>'
-                : '<div style="margin-top:4px;"><span class="badge badge-indigo">รับเอง / รับที่ ศธจ. / จัดส่งไปรษณีย์</span></div>');
+                : '<div style="margin-top:4px;"><span class="badge badge-indigo">รับเองในงานวันครู / จัดส่งไปรษณีย์</span></div>');
           return `
             <tr>
               <td class="tabular" style="font-weight:700; text-align:center; color:var(--purple-900);">${seqNo}</td>
@@ -4409,7 +4409,7 @@ window.PublicViews = (() => {
                   <ul style="margin:6px 0 0; padding-left:18px; display:flex; flex-direction:column; gap:5px;">
                     <li><strong><span class="nowrap">รางวัลอุบลคุรุคุณากรเพชรเสมา</span></strong> และ <strong><span class="nowrap">รางวัลอุบลเสมาจริยากร</span>:</strong> ต้อง<span class="nowrap">เข้ารับรางวัลด้วยตนเองเท่านั้น</span> (เลือกได้: ${feeItemsShort})</li>
                     <li><strong><span class="nowrap">รางวัลอุบลเสมาปูชนียกร</span>:</strong> ผู้ได้รับรางวัลหรือผู้ที่เสนอชื่อต้อง<span class="nowrap">เข้ารับรางวัลด้วยตนเอง</span> (${feeItemsShort})</li>
-                    <li><strong><span class="nowrap">รางวัลอุบลคุรุคุณากรราชธานี</span></strong> และ <strong><span class="nowrap">รางวัลอุบลเสมาคุณูปการ</span>:</strong> เลือกได้ 3 ช่องทาง คือ <span class="nowrap">(1) เข้ารับด้วยตนเองในงานวันครู ครั้งที่ 71</span> <span class="nowrap">(2) รับรางวัลที่สำนักงานศึกษาธิการจังหวัดอุบลราชธานี</span> หรือ <span class="nowrap">(3) จัดส่งทางไปรษณีย์</span> (<span class="nowrap">+ ค่าจัดส่ง 100 บาท</span>) พร้อมเลือก ${feeItemsShort}</li>
+                    <li><strong><span class="nowrap">รางวัลอุบลคุรุคุณากรราชธานี</span></strong> และ <strong><span class="nowrap">รางวัลอุบลเสมาคุณูปการ</span>:</strong> เลือกได้ 2 ช่องทาง คือ <span class="nowrap">(1) เข้ารับด้วยตนเองในงานวันครู ครั้งที่ 71</span> หรือ <span class="nowrap">(2) จัดส่งทางไปรษณีย์</span> (<span class="nowrap">+ ค่าจัดส่ง 100 บาท</span>) พร้อมเลือก ${feeItemsShort}</li>
                     <li><strong>การชำระเงิน:</strong> ระบบคำนวณยอดอัตโนมัติ พร้อมแสดง <span class="nowrap">QR Code พร้อมเพย์</span> และช่อง<span class="nowrap">อัปโหลดสลิป</span>ในหน้านี้ทันทีเมื่อเปิดระบบ</li>
                   </ul>
                 </div>
@@ -4622,7 +4622,7 @@ window.PublicViews = (() => {
       attendanceOptionsHtml = `
         <div class="notice gold" style="margin-bottom:10px;">
           ${U.icon('alertCircle', 18)}
-          <div><strong>ข้อกำหนดตามประกาศและผู้จัดงาน:</strong> ผู้ได้รับ<strong>${esc(winner.awardName)}</strong> <strong>ต้องเข้ารับรางวัลด้วยตนเองเท่านั้น</strong> ในงานวันครู ครั้งที่ 71 (ไม่สามารถรับที่ ศธจ. จัดส่งทางไปรษณีย์ หรือมอบผู้อื่นรับแทนได้)</div>
+          <div><strong>ข้อกำหนดตามประกาศและผู้จัดงาน:</strong> ผู้ได้รับ<strong>${esc(winner.awardName)}</strong> <strong>ต้องเข้ารับรางวัลด้วยตนเองเท่านั้น</strong> ในงานวันครู ครั้งที่ 71 (ไม่สามารถจัดส่งทางไปรษณีย์หรือมอบผู้อื่นรับแทนได้)</div>
         </div>
         <label class="check-box-row" style="background:var(--purple-50); border-color:var(--purple-600);">
           <input type="radio" name="attendanceType" value="ประสงค์เข้ารับรางวัลด้วยตนเอง (งานวันครู ครั้งที่ 71)" checked>
@@ -4646,16 +4646,11 @@ window.PublicViews = (() => {
         </label>
       `;
     } else {
-      const isOfficeChecked = normAtt === 'ประสงค์รับรางวัลที่สำนักงานศึกษาธิการจังหวัดอุบลราชธานี';
       const isPostalChecked = normAtt === 'ประสงค์ให้จัดส่งรางวัลทางไปรษณีย์';
       attendanceOptionsHtml = `
         <label class="check-box-row">
-          <input type="radio" name="attendanceType" value="ประสงค์เข้ารับรางวัลด้วยตนเอง (งานวันครู ครั้งที่ 71)" ${!isOfficeChecked && !isPostalChecked ? 'checked' : ''}>
+          <input type="radio" name="attendanceType" value="ประสงค์เข้ารับรางวัลด้วยตนเอง (งานวันครู ครั้งที่ 71)" ${!isPostalChecked ? 'checked' : ''}>
           <span><strong>ประสงค์เข้ารับรางวัลด้วยตนเอง (งานวันครู ครั้งที่ 71)</strong> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span> <span class="nowrap">จังหวัดอุบลราชธานี</span> (<span class="nowrap">วันเสาร์ที่ 16 มกราคม 2570</span>) — <em>ไม่มีค่าจัดส่ง</em></span>
-        </label>
-        <label class="check-box-row" style="background:var(--purple-50); border-color:var(--purple-100);">
-          <input type="radio" name="attendanceType" value="ประสงค์รับรางวัลที่สำนักงานศึกษาธิการจังหวัดอุบลราชธานี" ${isOfficeChecked ? 'checked' : ''}>
-          <span><strong>ประสงค์รับรางวัลที่สำนักงานศึกษาธิการจังหวัดอุบลราชธานี</strong> — <em>ไม่มีค่าจัดส่ง (ติดต่อรับตามกำหนดการที่สำนักงานฯ)</em></span>
         </label>
         <label class="check-box-row" style="background:var(--info-bg); border-color:var(--info-border);">
           <input type="radio" name="attendanceType" value="ประสงค์ให้จัดส่งรางวัลทางไปรษณีย์" ${isPostalChecked ? 'checked' : ''}>
@@ -4979,7 +4974,7 @@ window.PublicViews = (() => {
       });
     };
 
-    const addNewSlipRow = (defaultAmount = '') => {
+    const addNewSlipRow = (defaultAmount = '', isAutoSync = false) => {
       if (getTotalSlipCount() >= 5) {
         window.App.toast('แนบสลิปได้สูงสุด 5 ใบต่อรายการ', 'warn');
         return;
@@ -5010,7 +5005,7 @@ window.PublicViews = (() => {
           </div>
           <div class="field">
             <label for="${rid}_amount">ยอดเงินในสลิป (บาท) <span class="req">*</span></label>
-            <input type="text" id="${rid}_amount" data-sl-amount inputmode="decimal" value="${defaultAmount !== '' ? esc(String(defaultAmount)) : ''}" placeholder="เช่น 1200 หรือ 100" required>
+            <input type="text" id="${rid}_amount" data-sl-amount data-sl-auto="${isAutoSync ? '1' : '0'}" inputmode="decimal" value="${defaultAmount !== '' ? esc(String(defaultAmount)) : ''}" placeholder="เช่น 1200 หรือ 100" required>
           </div>
           <div class="field">
             <label for="${rid}_date">วันที่โอนเงิน <span class="req">*</span></label>
@@ -5034,7 +5029,10 @@ window.PublicViews = (() => {
         syncAddSlipButtonState();
         calcAndRenderFees();
       });
-      div.querySelector('[data-sl-amount]')?.addEventListener('input', () => calcAndRenderFees());
+      div.querySelector('[data-sl-amount]')?.addEventListener('input', (ev) => {
+        if (ev.target) ev.target.dataset.slAuto = '0';
+        calcAndRenderFees();
+      });
       div.querySelector('[data-sl-file]')?.addEventListener('change', (ev) => {
         const f = ev.target.files?.[0];
         const prevWrap = div.querySelector('[data-sl-preview]');
@@ -5077,6 +5075,16 @@ window.PublicViews = (() => {
       if (listEl) listEl.innerHTML = lines.join('');
       if (totalEl) totalEl.textContent = `${total.toLocaleString()} บาท`;
 
+      // อัปเดตยอดเงินในช่องสลิปใบแรกอัตโนมัติตามรายการที่ผู้สมัครติ๊กเลือก (ป้องกันลืมแก้เลข 100 เป็น 1,100 / 1,300 / 1,400!)
+      const cardsNow = getNewSlipCards();
+      if (cardsNow.length === 1) {
+        const autoAmtEl = cardsNow[0].querySelector('[data-sl-amount]');
+        if (autoAmtEl && autoAmtEl.dataset.slAuto === '1') {
+          const autoTarget = Math.max(0, total - existingSlipsSum);
+          autoAmtEl.value = autoTarget > 0 ? String(autoTarget) : '';
+        }
+      }
+
       const draftListNow = readNewSlipsDraft();
       const draftSum = draftListNow.reduce((s, x) => s + (x.amount > 0 ? x.amount : 0), 0);
       const combinedSlipSum = Math.round((existingSlipsSum + draftSum) * 100) / 100;
@@ -5108,12 +5116,12 @@ window.PublicViews = (() => {
       return { att, isPostal, isNom, wantCert, wantPlaque, wantPlaqueBox, cFee, pFee, pbFee, sFee, total, combinedSlipSum, diff };
     };
 
-    // สร้างช่องสลิปเริ่มต้น 1 ใบเมื่อยังไม่มีสลิปเดิม (หรือเมื่อสลิปเดิมยังไม่ครบยอดจอง)
+    // สร้างช่องสลิปเริ่มต้น 1 ใบพร้อมเปิด auto-sync ยอดตามรายการที่เลือก
     const initState = calcAndRenderFees();
     if (existingSlips.length === 0) {
-      addNewSlipRow(initState.total > 0 ? initState.total : '');
+      addNewSlipRow(initState.total > 0 ? initState.total : '', true);
     } else if (initState.total > existingSlipsSum && existingSlips.length < 5) {
-      addNewSlipRow(initState.total - existingSlipsSum);
+      addNewSlipRow(initState.total - existingSlipsSum, true);
     } else {
       syncAddSlipButtonState();
     }
@@ -5216,6 +5224,21 @@ window.PublicViews = (() => {
       if (!isPreview && existingSlips.length === 0 && newSlips.length === 0) {
         window.App.toast('กรุณากดปุ่ม "เพิ่มสลิปการโอนเงิน" และแนบหลักฐานอย่างน้อย 1 ใบ', 'err');
         return;
+      }
+      if (!isPreview && state.total > 0 && state.combinedSlipSum > 0 && state.combinedSlipSum < state.total) {
+        const shortfall = Math.round((state.total - state.combinedSlipSum) * 100) / 100;
+        const okShort = window.confirm(
+          `แจ้งเตือนยอดเงินในช่องสลิปไม่ตรงกับยอดจอง:\n` +
+          `• ยอดจองรวมของคุณ: ${state.total.toLocaleString()} บาท\n` +
+          `• ยอดเงินที่กรอกในช่องสลิป: ${state.combinedSlipSum.toLocaleString()} บาท (น้อยกว่า ${shortfall.toLocaleString()} บาท)\n\n` +
+          `หากในสลิปจริงคุณโอนครบ ${state.total.toLocaleString()} บาทแล้ว กรุณากด "ยกเลิก" เพื่อแก้ตัวเลขในช่อง "ยอดเงินในสลิป (บาท)" ให้ตรงกับสลิปจริงก่อนกดยืนยัน\n` +
+          `(กด "ตกลง" เฉพาะกรณีโอนแบ่งจ่ายบางส่วนจริงเท่านั้น)`
+        );
+        if (!okShort) {
+          host.querySelector('[data-sl-amount]')?.focus();
+          host.querySelector('[data-sl-amount]')?.select?.();
+          return;
+        }
       }
 
       // ตรวจสอบความครบถ้วนของข้อมูลสลิปทุกใบที่เพิ่มเข้ามาใหม่

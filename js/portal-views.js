@@ -4880,7 +4880,7 @@ window.PortalViews = (() => {
     drawTextLeft('แยกตามช่องทางการรับรางวัล', 588, 301, 430);
     ctx.font = `700 19px ${FONT}`;
     ctx.fillStyle = '#250C54';
-    drawTextLeft(`งานวันครูฯ ${fmtInt(selfCount)} ราย  •  ศธจ. ${fmtInt(officeCount)} ราย  •  ไปรษณีย์ ${fmtInt(postalCount)} ราย`, 588, 333, 430);
+    drawTextLeft(`งานวันครูฯ ${fmtInt(selfCount + officeCount)} ราย  •  จัดส่งไปรษณีย์ ${fmtInt(postalCount)} ราย`, 588, 333, 430);
 
     // กล่องขวาล่าง: ยอดจำนวนจัดทำส่งร้าน
     fillRoundRect(564, 366, 472, 78, 14, '#FFFFFF', '#DDD3EF', 1.5);
@@ -5100,7 +5100,7 @@ window.PortalViews = (() => {
       summaryCaption: [
         `📊 รายงานสรุปยอดตอบรับการเข้ารับรางวัล งานวันครู ครั้งที่ 71`,
         `🕒 ${fullTimestamp}`,
-        `✅ ผู้ตอบรับทั้งหมด: ${fmtInt(list.length)} ราย (วันครูฯ ${fmtInt(selfCount)} / ศธจ. ${fmtInt(officeCount)} / ไปรษณีย์ ${fmtInt(postalCount)})`,
+        `✅ ผู้ตอบรับทั้งหมด: ${fmtInt(list.length)} ราย (งานวันครูฯ ${fmtInt(selfCount + officeCount)} / จัดส่งไปรษณีย์ ${fmtInt(postalCount)})`,
         `🏅 รายการจัดทำ: เกียรติบัตร ${fmtInt(certCount)} ใบ • โล่รางวัล ${fmtInt(plaqueCount)} ชิ้น • โล่พร้อมกล่อง ${fmtInt(plaqueBoxCount)} ชิ้น`,
         `💰 ยอดบัญชีรับโอนรวมทั้งสิ้น: ${fmtBaht(grandTotal)} บาท`
       ].join('\n')
@@ -5198,9 +5198,8 @@ window.PortalViews = (() => {
       : (backupRelayCount > 0
           ? `Gmail สำรอง ${backupRelayCount} บัญชี (พร้อมส่งฟรี +${backupRelayCount * 100} ฉบับ/วัน)`
           : (brevoActive ? 'Brevo API: พร้อมส่ง (ฟรี 300 ฉบับ/วัน)' : 'ยังไม่ได้ตั้งค่าท่อส่งสำรอง/Brevo (ตั้งค่าในแท็บตั้งค่าระบบ)'));
-    const selfCount = list.filter(c => !String(c.attendanceType || '').includes('ไปรษณีย์') && !String(c.attendanceType || '').includes('สำนักงานศึกษาธิการจังหวัด')).length;
-    const officeCount = list.filter(c => String(c.attendanceType || '').includes('สำนักงานศึกษาธิการจังหวัด')).length;
     const postalCount = list.filter(c => String(c.attendanceType || '').includes('ไปรษณีย์')).length;
+    const selfCount = list.length - postalCount;
     const certCount = list.filter(c => String(c.wantCertificate || '').includes('ประสงค์รับเกียรติบัตร') || Number(c.certFee || 0) > 0).length;
     const plaqueCount = list.filter(c => String(c.wantPlaque || '').includes('ประสงค์รับโล่รางวัล') || Number(c.plaqueFee || 0) > 0).length;
     const plaqueBoxCount = list.filter(c => String(c.wantPlaqueBox || '').includes('ประสงค์รับโล่รางวัลพร้อมกล่อง') || Number(c.plaqueBoxFee || 0) > 0).length;
@@ -5232,7 +5231,7 @@ window.PortalViews = (() => {
 
         <div class="summary-strip" style="grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin-bottom:16px;">
           <div class="summary-cell"><span class="s-label">ตอบรับทั้งหมด</span><strong class="tabular">${list.length.toLocaleString()} ราย</strong></div>
-          <div class="summary-cell"><span class="s-label">วันครู / ศธจ. / ไปรษณีย์</span><strong class="tabular">${selfCount} / ${officeCount} / ${postalCount}</strong></div>
+          <div class="summary-cell"><span class="s-label">งานวันครูฯ / ไปรษณีย์</span><strong class="tabular">${selfCount} / ${postalCount}</strong></div>
           <div class="summary-cell"><span class="s-label">เกียรติบัตร (${certFeeShow} บ.)</span><strong class="tabular">${certCount} ใบ</strong></div>
           <div class="summary-cell"><span class="s-label">โล่ ${plaqueFeeShow.toLocaleString()} / โล่+กล่อง ${plaqueBoxFeeShow.toLocaleString()}</span><strong class="tabular">${plaqueCount} / ${plaqueBoxCount}</strong></div>
           <div class="summary-cell" style="background:var(--gold-50);"><span class="s-label">ยอดชำระรวมทั้งหมด</span><strong class="tabular" style="color:var(--purple-900);">${totalRevenue.toLocaleString()} บาท</strong></div>
@@ -5327,7 +5326,6 @@ window.PortalViews = (() => {
           <select id="confChannelFilter">
             <option value="ALL" ${portalState.confFilter.channel === 'ALL' ? 'selected' : ''}>ทุกช่องทางการรับรางวัล</option>
             <option value="SELF" ${portalState.confFilter.channel === 'SELF' ? 'selected' : ''}>งานวันครู ครั้งที่ 71</option>
-            <option value="OFFICE" ${portalState.confFilter.channel === 'OFFICE' ? 'selected' : ''}>รับที่สำนักงานศึกษาธิการจังหวัดอุบลราชธานี</option>
             <option value="POSTAL" ${portalState.confFilter.channel === 'POSTAL' ? 'selected' : ''}>จัดส่งทางไปรษณีย์</option>
           </select>
           <select id="confReconcileFilter">
@@ -5370,10 +5368,8 @@ window.PortalViews = (() => {
         if (itemF === 'ANY_PLAQUE' && (!hasPlaque && !hasPlaqueBox)) return false;
         const att = String(c.attendanceType || '');
         const isPost = att.includes('ไปรษณีย์');
-        const isOff = att.includes('สำนักงานศึกษาธิการจังหวัด');
         if (ch === 'POSTAL' && !isPost) return false;
-        if (ch === 'OFFICE' && !isOff) return false;
-        if (ch === 'SELF' && (isPost || isOff)) return false;
+        if (ch === 'SELF' && isPost) return false;
         if (recF === 'match' && recon.status !== 'match') return false;
         if (recF === 'short' && recon.status !== 'short') return false;
         if (recF === 'over' && recon.status !== 'over') return false;
@@ -5473,6 +5469,7 @@ window.PortalViews = (() => {
                       <td style="text-align:center; white-space:nowrap;">
                         <div style="display:flex; flex-direction:column; gap:5px; align-items:stretch;">
                           <button type="button" class="btn btn-secondary btn-sm btn-table-action" data-adm-edit-conf="${esc(c.appCode)}">${U.icon('edit', 14)}<span>จัดการ</span></button>
+                          ${(recon.status === 'short' && recon.slipCount === 1 && recon.booked > 0) ? `<button type="button" class="btn btn-line-green btn-sm" data-adm-quick-fix-amt="${esc(c.appCode)}" data-adm-quick-amt="${recon.booked}" style="font-size:0.74rem; padding:4px 8px;">✓ แก้ยอดสลิปเป็น ${recon.booked.toLocaleString()}</button>` : ''}
                           ${(String(c.awardCode || '').toUpperCase() === 'PS' && !String(c.wantPlaque || '').includes('ประสงค์รับ') && !String(c.wantPlaqueBox || '').includes('ประสงค์รับ') && !(Number(c.plaqueFee || 0) > 0) && !(Number(c.plaqueBoxFee || 0) > 0)) ? `<button type="button" class="btn btn-danger btn-sm" data-adm-email-ps-inc="${esc(c.appCode)}" style="font-size:0.75rem; padding:4px 8px;">${U.icon('send', 12)} แจ้งตอบรับใหม่</button>` : ''}
                         </div>
                       </td>
@@ -5553,6 +5550,30 @@ window.PortalViews = (() => {
           const code = b.getAttribute('data-adm-edit-conf');
           const found = list.find(x => String(x.appCode || '').toUpperCase() === String(code || '').toUpperCase());
           if (found) openAdminEditConfirmationModal(found, root || host.closest('main') || document.getElementById('appRoot'));
+        });
+      });
+      tblHost.querySelectorAll('[data-adm-quick-fix-amt]').forEach(b => {
+        b.addEventListener('click', async () => {
+          const code = b.getAttribute('data-adm-quick-fix-amt');
+          const targetAmt = Number(b.getAttribute('data-adm-quick-amt') || 0);
+          const found = list.find(x => String(x.appCode || '').toUpperCase() === String(code || '').toUpperCase());
+          if (!targetAmt || !confirm(`ยืนยันว่าตรวจภาพสลิปของ ${found?.confirmedFullName || code} (${code}) แล้วว่าโอนจริง ${targetAmt.toLocaleString()} บาท และต้องการปรับยอดสลิป #1 เป็น ${targetAmt.toLocaleString()} บาท ใช่หรือไม่?`)) return;
+          b.disabled = true;
+          b.textContent = 'กำลังปรับยอด...';
+          const r = await window.ApiClient.call('adminUpdateConfirmationSlipAmount', {
+            appCode: code,
+            slipIndex: 0,
+            amount: targetAmt,
+            reason: 'แอดมินตรวจภาพสลิปจริงแล้วตรงตามยอดจอง (ผู้สมัครลืมแก้ตัวเลขในช่องยอดเงิน)'
+          });
+          if (!r || !r.ok) {
+            window.App.toast(r?.error || 'ปรับยอดสลิปไม่สำเร็จ', 'err');
+            b.disabled = false;
+            b.textContent = `✓ แก้ยอดสลิปเป็น ${targetAmt.toLocaleString()}`;
+            return;
+          }
+          window.App.toast(`ปรับยอดสลิป #1 ของ ${code} เป็น ${targetAmt.toLocaleString()} บาท (ตรงยอดครบถ้วน) เรียบร้อยแล้ว`, 'ok');
+          renderPortal(root || host.closest('main') || document.getElementById('appRoot'), { forceNetwork: true });
         });
       });
       tblHost.querySelectorAll('[data-adm-email-ps-inc]').forEach(b => {
@@ -5814,7 +5835,6 @@ window.PortalViews = (() => {
     const attOptions = [
       'ประสงค์เข้ารับรางวัลด้วยตนเอง (งานวันครู ครั้งที่ 71)',
       'ผู้ที่เสนอชื่อเข้ารับรางวัลแทนด้วยตนเอง (งานวันครู ครั้งที่ 71)',
-      'ประสงค์รับรางวัลที่สำนักงานศึกษาธิการจังหวัดอุบลราชธานี',
       'ประสงค์ให้จัดส่งรางวัลทางไปรษณีย์'
     ];
     const curAtt = String(confObj.attendanceType || attOptions[0]).trim();
@@ -5822,6 +5842,7 @@ window.PortalViews = (() => {
 
     const renderSlipsListHtml = (slipsArr) => {
       const sum = slipsArr.reduce((s, x) => s + Number(x.amount || 0), 0);
+      const bookedNow = Number(confObj.totalAmount || confObj.plaqueAmount || 0);
       if (!slipsArr.length) {
         return '<div class="notice warn" style="margin:0;"><div>ไม่พบไฟล์สลิปในรายการจองนี้ (0 ใบ • 0 บาท)</div></div>';
       }
@@ -5831,15 +5852,23 @@ window.PortalViews = (() => {
           <span class="badge badge-purple tabular">รวมยอดสลิป ${sum.toLocaleString()} บาท</span>
         </div>
         ${slipsArr.map((sl, idx) => `
-          <div class="slip-ledger-item" style="background:#FFFFFF; border:1px solid var(--border-subtle); border-radius:var(--radius-sm); padding:10px 12px; margin-bottom:8px;">
-            <div style="font-size:0.84rem; line-height:1.5;">
-              <strong>สลิปใบที่ ${sl.slipNo || (idx + 1)}</strong> ${sl.legacy ? '<span class="badge badge-muted" style="font-size:0.7rem;">สลิปเดิม</span>' : ''}<br>
-              บัญชี: <strong>${esc(sl.payerName || '-')}</strong> • ${esc(sl.bankName || '-')}<br>
-              ${sl.transferDate || sl.transferTime ? `เวลาโอน: <span class="tabular">${esc(sl.transferDate || '')} ${sl.transferTime ? esc(sl.transferTime) + ' น.' : ''}</span> • ` : ''}ยอด: <strong class="tabular" style="color:var(--purple-900);">${Number(sl.amount || 0).toLocaleString()} บาท</strong>
+          <div class="slip-ledger-item" style="background:#FFFFFF; border:1px solid var(--border-subtle); border-radius:var(--radius-sm); padding:10px 12px; margin-bottom:8px; flex-direction:column; align-items:stretch; gap:8px;">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:10px; flex-wrap:wrap;">
+              <div style="font-size:0.84rem; line-height:1.5;">
+                <strong>สลิปใบที่ ${sl.slipNo || (idx + 1)}</strong> ${sl.legacy ? '<span class="badge badge-muted" style="font-size:0.7rem;">สลิปเดิม</span>' : ''}<br>
+                บัญชี: <strong>${esc(sl.payerName || '-')}</strong> • ${esc(sl.bankName || '-')}<br>
+                ${sl.transferDate || sl.transferTime ? `เวลาโอน: <span class="tabular">${esc(sl.transferDate || '')} ${sl.transferTime ? esc(sl.transferTime) + ' น.' : ''}</span> • ` : ''}ยอดที่กรอกไว้: <strong class="tabular" style="color:var(--purple-900);">${Number(sl.amount || 0).toLocaleString()} บาท</strong>
+              </div>
+              <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+                ${sl.url && !String(sl.url).startsWith('#demo') ? `<a href="${esc(sl.url)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">ดูสลิป ↗</a>` : ''}
+                <button type="button" class="btn btn-danger btn-sm" data-adm-del-slip="${idx}">${U.icon('x', 13)} ลบสลิปใบนี้</button>
+              </div>
             </div>
-            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
-              ${sl.url && !String(sl.url).startsWith('#demo') ? `<a href="${esc(sl.url)}" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">ดูสลิป ↗</a>` : ''}
-              <button type="button" class="btn btn-danger btn-sm" data-adm-del-slip="${idx}">${U.icon('x', 13)} ลบสลิปใบนี้</button>
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap; padding-top:8px; border-top:1px dashed #E5DDF5;">
+              <span style="font-size:0.78rem; color:var(--ink-secondary); font-weight:600;">แก้ยอดสลิปจริง (บาท):</span>
+              <input type="text" inputmode="decimal" data-adm-slip-amt-inp="${idx}" value="${Number(sl.amount || 0)}" style="width:110px; padding:5px 8px; border:1px solid var(--border-strong); border-radius:7px; font-family:inherit; font-size:0.84rem; font-weight:700;">
+              <button type="button" class="btn btn-primary btn-sm" data-adm-save-slip-amt="${idx}">บันทึกยอดใหม่</button>
+              ${(slipsArr.length === 1 && bookedNow > 0 && Math.abs(Number(sl.amount || 0) - bookedNow) > 0.01) ? `<button type="button" class="btn btn-line-green btn-sm" data-adm-match-slip-amt="${idx}" data-match-val="${bookedNow}">✓ ปรับตรงยอดจอง (${bookedNow.toLocaleString()} บ.)</button>` : ''}
             </div>
           </div>
         `).join('')}
@@ -6196,6 +6225,55 @@ window.PortalViews = (() => {
             targetInState.payerAccountSummary = r.payerAccountSummary || '';
           }
           renderPortal(root || document.getElementById('appRoot'), { forceNetwork: true });
+        });
+      });
+
+      const handleUpdateSlipAmt = async (sIdx, targetAmt, triggerBtn) => {
+        if (!(targetAmt > 0)) { window.App.toast('กรุณาระบุยอดเงินในสลิปที่ถูกต้อง', 'err'); return; }
+        triggerBtn.disabled = true;
+        const oldTxt = triggerBtn.textContent;
+        triggerBtn.textContent = 'กำลังบันทึก...';
+        const r = await window.ApiClient.call('adminUpdateConfirmationSlipAmount', {
+          appCode: curCode,
+          slipIndex: sIdx,
+          amount: targetAmt,
+          reason: 'แอดมินปรับยอดสลิปให้ตรงตามหลักฐานสลิปจริง'
+        });
+        if (!r || !r.ok) {
+          window.App.toast(r?.error || 'ปรับยอดสลิปไม่สำเร็จ', 'err');
+          triggerBtn.disabled = false;
+          triggerBtn.textContent = oldTxt;
+          return;
+        }
+        currentSlips = Array.isArray(r.slips) ? r.slips : currentSlips;
+        const slipsHost = modal.querySelector('#admConfSlipsHost');
+        if (slipsHost) {
+          slipsHost.innerHTML = renderSlipsListHtml(currentSlips);
+          bindSlipDeleteButtons();
+        }
+        const targetInState = (portalState.data.confirmations || []).find(x => String(x.appCode || '').toUpperCase() === curCode);
+        if (targetInState) {
+          targetInState.slipsJson = currentSlips.length ? JSON.stringify(currentSlips) : '';
+          targetInState.slipTotalAmount = Number(r.slipTotalAmount || 0);
+          targetInState.payerAccountSummary = r.payerAccountSummary || '';
+        }
+        window.App.toast(`ปรับยอดสลิปใบที่ ${sIdx + 1} เป็น ${targetAmt.toLocaleString()} บาทเรียบร้อยแล้ว (รวม ${Number(r.slipTotalAmount || 0).toLocaleString()} บาท)`, 'ok');
+        renderPortal(root || document.getElementById('appRoot'), { forceNetwork: true });
+      };
+
+      modal.querySelectorAll('[data-adm-save-slip-amt]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const sIdx = Number(btn.getAttribute('data-adm-save-slip-amt'));
+          const inp = modal.querySelector(`[data-adm-slip-amt-inp="${sIdx}"]`);
+          const val = Number(String(inp?.value || '').replace(/,/g, '').trim());
+          handleUpdateSlipAmt(sIdx, val, btn);
+        });
+      });
+      modal.querySelectorAll('[data-adm-match-slip-amt]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const sIdx = Number(btn.getAttribute('data-adm-match-slip-amt'));
+          const val = Number(btn.getAttribute('data-match-val') || 0);
+          handleUpdateSlipAmt(sIdx, val, btn);
         });
       });
     };

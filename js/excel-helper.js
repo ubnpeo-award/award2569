@@ -393,8 +393,7 @@ window.ExcelHelper = (() => {
     const hasPlaque = c => String(c.wantPlaque || '').includes('ประสงค์รับโล่รางวัล') || Number(c.plaqueFee || 0) > 0;
     const hasPlaqueBox = c => String(c.wantPlaqueBox || '').includes('ประสงค์รับโล่รางวัลพร้อมกล่อง') || Number(c.plaqueBoxFee || 0) > 0;
     const isPostal = c => String(c.attendanceType || '').includes('ไปรษณีย์');
-    const isOffice = c => String(c.attendanceType || '').includes('สำนักงานศึกษาธิการจังหวัด');
-    const isSelf = c => !isPostal(c) && !isOffice(c);
+    const isSelf = c => !isPostal(c);
 
     const itemSummary = c => {
       const arr = [];
@@ -409,24 +408,23 @@ window.ExcelHelper = (() => {
       ['สรุปยอดจัดทำเกียรติบัตร โล่รางวัล และรูปแบบการรับรางวัล — งานวันครู ครั้งที่ 71 พ.ศ. 2570'],
       ['สำนักงานศึกษาธิการจังหวัดอุบลราชธานี • ข้อมูล ณ วันที่:', new Date().toLocaleString('th-TH')],
       [''],
-      ['ประเภทรางวัล (ชื่อเต็ม)', 'ผู้ตอบรับทั้งหมด (ราย)', 'เกียรติบัตร 100 บ. (ใบ)', 'โล่รางวัล 1,000 บ. (อัน)', 'โล่รางวัลพร้อมกล่อง 1,200 บ. (ชุด)', 'รับเองในงานวันครู (ราย)', 'รับที่ ศธจ.อุบลฯ (ราย)', 'จัดส่งไปรษณีย์ (ราย)', 'ยอดชำระรวม (บาท)']
+      ['ประเภทรางวัล (ชื่อเต็ม)', 'ผู้ตอบรับทั้งหมด (ราย)', 'เกียรติบัตร 100 บ. (ใบ)', 'โล่รางวัล 1,000 บ. (อัน)', 'โล่รางวัลพร้อมกล่อง 1,200 บ. (ชุด)', 'รับเองในงานวันครู (ราย)', 'จัดส่งไปรษณีย์ (ราย)', 'ยอดชำระรวม (บาท)']
     ];
-    let gTotal = 0, gCert = 0, gPlq = 0, gBox = 0, gSelf = 0, gOff = 0, gPost = 0, gMoney = 0;
+    let gTotal = 0, gCert = 0, gPlq = 0, gBox = 0, gSelf = 0, gPost = 0, gMoney = 0;
     D.AWARDS.forEach(aw => {
       const sub = sorted.filter(c => c.awardCode === aw.code);
       const nCert = sub.filter(hasCert).length;
       const nPlq = sub.filter(hasPlaque).length;
       const nBox = sub.filter(hasPlaqueBox).length;
       const nSelf = sub.filter(isSelf).length;
-      const nOff = sub.filter(isOffice).length;
       const nPost = sub.filter(isPostal).length;
       const nMoney = sub.reduce((s, c) => s + Number(c.totalAmount || c.plaqueAmount || 0), 0);
-      gTotal += sub.length; gCert += nCert; gPlq += nPlq; gBox += nBox; gSelf += nSelf; gOff += nOff; gPost += nPost; gMoney += nMoney;
-      sumAoa.push([aw.name, sub.length, nCert, nPlq, nBox, nSelf, nOff, nPost, nMoney]);
+      gTotal += sub.length; gCert += nCert; gPlq += nPlq; gBox += nBox; gSelf += nSelf; gPost += nPost; gMoney += nMoney;
+      sumAoa.push([aw.name, sub.length, nCert, nPlq, nBox, nSelf, nPost, nMoney]);
     });
-    sumAoa.push(['รวมทั้งหมดทุกประเภทรางวัล', gTotal, gCert, gPlq, gBox, gSelf, gOff, gPost, gMoney]);
+    sumAoa.push(['รวมทั้งหมดทุกประเภทรางวัล', gTotal, gCert, gPlq, gBox, gSelf, gPost, gMoney]);
     const wsSum = XLSX.utils.aoa_to_sheet(sumAoa);
-    wsSum['!cols'] = [{ wch: 36 }, { wch: 18 }, { wch: 20 }, { wch: 20 }, { wch: 26 }, { wch: 20 }, { wch: 18 }, { wch: 18 }, { wch: 18 }];
+    wsSum['!cols'] = [{ wch: 36 }, { wch: 18 }, { wch: 20 }, { wch: 20 }, { wch: 26 }, { wch: 20 }, { wch: 18 }, { wch: 18 }];
     XLSX.utils.book_append_sheet(wb, wsSum, 'สรุปยอดรวมจัดทำรางวัล');
 
     const appendListSheet = (sheetName, rowsData, mode) => {
@@ -470,16 +468,15 @@ window.ExcelHelper = (() => {
     appendListSheet('2_ร้านทำโล่รางวัล_1000', sorted.filter(hasPlaque), 'shop');
     appendListSheet('3_ร้านทำโล่พร้อมกล่อง_1200', sorted.filter(hasPlaqueBox), 'shop');
 
-    // ชีต 5–7: แยกตามช่องทางการรับรางวัล
+    // ชีต 5–6: แยกตามช่องทางการรับรางวัล (งานวันครู / จัดส่งไปรษณีย์)
     appendListSheet('4_รับเอง_งานวันครู71', sorted.filter(isSelf), 'full');
-    appendListSheet('5_รับที่_ศธจ_อุบลฯ', sorted.filter(isOffice), 'full');
-    appendListSheet('6_จัดส่งทางไปรษณีย์', sorted.filter(isPostal), 'postal');
+    appendListSheet('5_จัดส่งทางไปรษณีย์', sorted.filter(isPostal), 'postal');
 
-    // ชีต 8: ตารางรวมทั้งหมดสำหรับงานการเงิน
-    appendListSheet('7_รวมทั้งหมดและการเงิน', sorted, 'full');
+    // ชีต 7: ตารางรวมทั้งหมดสำหรับงานการเงิน
+    appendListSheet('6_รวมทั้งหมดและการเงิน', sorted, 'full');
 
     XLSX.writeFile(wb, `รายงานตอบรับแยกประเภทจัดทำรางวัล_วันครู71_${dateStamp}.xlsx`);
-    window.App.toast(`ส่งออกไฟล์ Excel แยก 8 ชีต (รวม ${sorted.length} รายการ) เรียบร้อยแล้วครับ`, 'ok');
+    window.App.toast(`ส่งออกไฟล์ Excel แยก 7 ชีต (รวม ${sorted.length} รายการ) เรียบร้อยแล้ว`, 'ok');
   }
 
   /**
