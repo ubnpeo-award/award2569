@@ -644,7 +644,7 @@ window.PublicViews = (() => {
                   </div>
 
                   <p class="hero-plaque-disclaimer">
-                    <strong class="tw">*หมายเหตุ: เป็นเพียงภาพจำลอง อาจคลาดเคลื่อนจากโล่รางวัลจริง 90%</strong>
+                    <strong><span class="tw">*หมายเหตุ: เป็นเพียงภาพจำลองเพื่อประกอบการพิจารณา</span> <span class="tw">ลักษณะ สี และรายละเอียดอาจแตกต่างจากโล่รางวัลจริง</span></strong>
                     <span class="tw">(ตัวอย่างชื่อสมมติ “นางสาวสมหญิง รักเรียน” •</span>
                     <span class="tw">รูปแบบจริงจัดพิมพ์ตามประเภทรางวัลและชื่อผู้ได้รับรางวัล)</span>
                   </p>
@@ -875,8 +875,8 @@ window.PublicViews = (() => {
               <div style="background:#FFFFFF; border:1px solid var(--border-hairline); border-radius:var(--radius-sm); padding:16px;">
                 <strong style="color:var(--purple-900); display:block; margin-bottom:8px;">หมายเหตุ แนบท้ายประกาศ 1 (<span class="nowrap">รางวัลอุบลคุรุคุณากรเพชรเสมา</span> / <span class="nowrap">รางวัลอุบลคุรุคุณากรราชธานี</span> / <span class="nowrap">รางวัลอุบลเสมาคุณูปการ</span>)</strong>
                 <ol style="margin:0; padding-left:18px; display:flex; flex-direction:column; gap:6px; color:var(--ink-secondary);">
-                  <li>ผู้ได้รับรางวัล “<span class="nowrap">อุบลคุรุคุณากรเพชรเสมา</span>” จะได้รับเกียรติบัตรซึ่งลงนามโดยผู้ว่าราชการจังหวัดอุบลราชธานี และเข้ารับรางวัลจากผู้ว่าราชการจังหวัดอุบลราชธานี <strong>โดยจะต้องมารับรางวัลด้วยตนเอง</strong></li>
-                  <li>ผู้ได้รับรางวัล <span class="nowrap">อุบลคุรุคุณากรราชธานี</span>และ<span class="nowrap">อุบลเสมาคุณูปการ</span> จะได้รับเกียรติบัตรซึ่งลงนามศึกษาธิการจังหวัดอุบลราชธานี</li>
+                  <li>ผู้ได้รับรางวัล “<span class="nowrap">อุบลคุรุคุณากรเพชรเสมา</span>” จะได้รับโล่เชิดชูเกียรติ และเข้ารับรางวัลจากผู้ว่าราชการจังหวัดอุบลราชธานี <strong>โดยจะต้องมารับรางวัลด้วยตนเอง</strong></li>
+                  <li>ผู้ได้รับรางวัล <span class="nowrap">อุบลคุรุคุณากรราชธานี</span>และ<span class="nowrap">อุบลเสมาคุณูปการ</span> จะได้รับเกียรติบัตรตามที่สำนักงานศึกษาธิการจังหวัดอุบลราชธานีกำหนด</li>
                   <li>ผู้ได้รับรางวัล (หรือหน่วยงานต้นสังกัด) เป็นผู้รับผิดชอบค่าใช้จ่ายในการจัดทำเกียรติบัตร และหากประสงค์รับโล่รางวัลเพิ่มเติม ผู้ได้รับรางวัล (หรือหน่วยงานต้นสังกัด) เป็นผู้รับผิดชอบค่าใช้จ่ายในการจัดทำโล่รางวัลตามอัตราและวิธีการที่สำนักงานศึกษาธิการจังหวัดอุบลราชธานีกำหนด</li>
                 </ol>
                 <p style="margin:8px 0 0; font-size:0.84rem; color:var(--ink-muted);">ทั้งนี้ การรับรางวัลในงานวันครู ครั้งที่ 71 พ.ศ. 2570 ใน<span class="nowrap">วันเสาร์ที่ 16 มกราคม 2570</span> ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span> <span class="nowrap">จังหวัดอุบลราชธานี</span> ขอให้แจ้งความประสงค์ตามช่องทางที่สำนักงานศึกษาธิการจังหวัดอุบลราชธานีกำหนด</p>
@@ -4668,7 +4668,7 @@ window.PublicViews = (() => {
           ${U.icon('award', 20)}
           <div>
             <strong>${isPreview ? '[จำลองทดสอบแอดมิน]' : (isPreOrder ? 'แบบสั่งจองจัดทำโล่รางวัลเกียรติยศล่วงหน้า' : (winner.isEarlyConfirm ? 'ตรวจสอบสิทธิ์รอบตอบรับล่วงหน้าผ่านเรียบร้อย' : 'ตรวจสอบสิทธิ์ผ่านเรียบร้อย'))}</strong> — ${esc(winner.awardName)}<br>
-            รหัสใบสมัคร: <span class="code-chip">${esc(winner.appCode)}</span>${!isPreOrder && winner.signer ? ` • ลงนามโดย: ${esc(winner.signer)}` : ''}
+            รหัสใบสมัคร: <span class="code-chip">${esc(winner.appCode)}</span>
             ${winner.originalAwardName ? `<br><span class="badge badge-gold" style="margin-top:4px;">โอนสิทธิ์จาก ${esc(winner.originalAwardName)}</span>` : ''}
           </div>
         </div>
@@ -5615,8 +5615,8 @@ window.PublicViews = (() => {
           <div><strong>ตำแหน่งดีเด่นบนโล่:</strong> <span style="color:#065F46; font-weight:700;">${esc(rawPlaqueTitle)}</span></div>
           <div><strong>ประเภทรางวัล:</strong> ${esc(rawAwardName)}</div>
           <div style="margin-top:8px; padding:8px 10px; background:#FFFBEB; border:1px solid #FCD34D; border-radius:8px; color:#92400E; font-size:0.82rem; font-weight:600;">
-            ⚠️ หมายเหตุ: เป็นเพียงภาพจำลอง อาจคลาดเคลื่อนจากโล่รางวัลจริง 90%
-            <div style="font-weight:400; color:#78350F; margin-top:2px;">(ใช้เพื่อตรวจสอบความถูกต้องของคำนำหน้า ชื่อ–นามสกุล และตำแหน่งเบื้องต้นเท่านั้น รูปแบบและผู้ลงนามจริงจัดพิมพ์ตามประเภทรางวัลที่ท่านได้รับ)</div>
+            ⚠️ หมายเหตุ: ภาพนี้เป็นเพียงภาพจำลองเบื้องต้น ลักษณะ สี และรายละเอียดอาจแตกต่างจากโล่รางวัลจริง
+            <div style="font-weight:400; color:#78350F; margin-top:2px;">(ใช้เพื่อตรวจสอบความถูกต้องของคำนำหน้า ชื่อ–นามสกุล และตำแหน่งเบื้องต้นเท่านั้น รูปแบบจริงจัดพิมพ์ตามประเภทรางวัลที่ท่านได้รับ)</div>
           </div>
         </div>
       </div>
@@ -5669,7 +5669,7 @@ window.PublicViews = (() => {
         ctx.fill();
         ctx.stroke();
         ctx.restore();
-        drawCenteredCanvasText(ctx, '* เป็นเพียงภาพจำลอง อาจคลาดเคลื่อนจากโล่รางวัลจริง 90%', 346, 904, 520, 13, 10, '#92400E', fontNote);
+        drawCenteredCanvasText(ctx, '* ภาพจำลองเบื้องต้น ลักษณะ สี และรายละเอียดอาจแตกต่างจากโล่รางวัลจริง', 346, 904, 520, 13, 10, '#92400E', fontNote);
       };
       img.onerror = () => {
         if (loadMsg) loadMsg.textContent = 'ไม่สามารถโหลดภาพต้นแบบโล่รางวัลได้ กรุณาลองใหม่อีกครั้ง';
