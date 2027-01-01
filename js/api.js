@@ -232,7 +232,7 @@ window.ApiClient = (() => {
         {
           appCode: 'UBN69-KN-0001', createdAt: '2026-12-14 10:20:00', updatedAt: '2026-12-15 16:40:00',
           awardCode: 'KN', awardName: 'รางวัลอุบลเสมาคุณูปการ',
-          personnelType: 'ประเภทบุคลากร', subCategory: 'บุคลากรทางการศึกษา (38 ค.(2))',
+          personnelType: 'ประเภทบุคลากร', subCategory: 'บุคลากรทางการศึกษาอื่น 38ค.(2)',
           agency: 'สำนักงานศึกษาธิการจังหวัดอุบลราชธานี', schoolOrOrg: 'กลุ่มพัฒนาการศึกษา สนง.ศธจ.อุบลราชธานี',
           prefix: 'นางสาว', firstName: 'ปิยะพร', lastName: 'แก้วมณี', fullName: 'นางสาวปิยะพร แก้วมณี',
           citizenId: '1340100345676', position: 'นักวิชาการศึกษา', academicRank: 'ชำนาญการ',

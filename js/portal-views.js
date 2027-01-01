@@ -4309,7 +4309,7 @@ window.PortalViews = (() => {
                   ${nomineeStatusBadge(app)}
                 </div>
                 <div style="font-size:0.86rem; color:var(--ink-secondary); line-height:1.55;">
-                  <strong>ตำแหน่ง/วิทยฐานะ:</strong> ${esc(app.position || '-')} ${esc(app.academicRank || '')} • ${esc(app.personnelType || '')} ${app.subCategory ? `(${esc(app.subCategory)})` : ''}<br>
+                  <strong>ตำแหน่ง/วิทยฐานะ:</strong> ${esc(app.position || '-')} ${esc(app.academicRank || '')} • ${esc(app.personnelType || '')} ${app.subCategory ? `(${esc(U.formatSubCategoryLabel(app.subCategory))})` : ''}<br>
                   <strong>สถานศึกษา/สังกัด:</strong> ${esc(app.schoolOrOrg || '-')} (${esc(app.agency || '-')})<br>
                   <strong>อายุงานถึง 25 ธ.ค. 2569:</strong> <strong class="tabular">${esc(app.serviceText || '-')}</strong> ${app.startDate ? `(บรรจุ ${U.formatThaiDate(app.startDate)})` : ''}
                   ${app.positionStartDate ? ` • ดำรงตำแหน่งปัจจุบัน ${U.formatThaiDate(app.positionStartDate)}` : ''}<br>
@@ -5482,7 +5482,7 @@ window.PortalViews = (() => {
                       <td><strong>${esc(c.confirmedFullName)}</strong><div style="font-size:0.8rem; color:var(--ink-muted);">${esc(c.confirmedPosition)}</div></td>
                       <td style="font-size:0.83rem;">
                         <strong style="color:var(--purple-900);">${esc(plaqueTitle)}</strong>
-                        ${linkedApp.personnelType ? `<div style="font-size:0.78rem; color:var(--ink-muted); margin-top:2px;">${esc(linkedApp.personnelType)}${linkedApp.subCategory ? ' • ' + esc(linkedApp.subCategory) : ''}</div>` : ''}
+                        ${linkedApp.personnelType ? `<div style="font-size:0.78rem; color:var(--ink-muted); margin-top:2px;">${esc(linkedApp.personnelType)}${linkedApp.subCategory ? ' • ' + esc(U.formatSubCategoryLabel(linkedApp.subCategory)) : ''}</div>` : ''}
                       </td>
                       <td>${esc(c.confirmedOrg)}<div style="font-size:0.8rem; color:var(--ink-muted);">${esc(U.formatThaiPhone(c.phone))}</div></td>
                       <td>
@@ -5677,7 +5677,7 @@ window.PortalViews = (() => {
       const rows = list.map(c => {
         const a = appMapCsv.get(String(c.appCode || '').trim().toUpperCase()) || {};
         return [
-          c.appCode, c.awardName, c.confirmedFullName, U.buildPlaqueTitleText(Object.assign({}, a, c)), a.personnelType || '', a.subCategory || '',
+          c.appCode, c.awardName, c.confirmedFullName, U.buildPlaqueTitleText(Object.assign({}, a, c)), a.personnelType || '', U.formatSubCategoryLabel(a.subCategory || ''),
           c.confirmedPosition, c.confirmedOrg, c.phone,
           c.attendanceType, c.proxyName || '', c.shippingAddress || '', c.shippingPhone || '',
           c.wantCertificate, c.wantPlaque, c.wantPlaqueBox || 'ไม่รับโล่รางวัลพร้อมกล่อง',

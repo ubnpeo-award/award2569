@@ -1168,7 +1168,7 @@ window.PublicViews = (() => {
     const curPrefixSel = isKnownPrefix ? curPrefix : 'อื่นๆ';
     const curPrefixOther = isKnownPrefix ? '' : curPrefix;
     const curPType = info.personnelType || '';
-    const curSubCat = info.subCategory || '';
+    const curSubCat = U.formatSubCategoryLabel(info.subCategory || '');
     const pTypeDef = D.PERSONNEL_TYPES.find(x => x.value === curPType) || D.PERSONNEL_TYPES[0];
     const hasPrefillCid = !!(prefillCitizenId && U.isValidApplicantId(U.normalizeIdentityId(prefillCitizenId), true));
     const plaqueTitleNow = U.buildPlaqueTitleText(info);
@@ -1199,7 +1199,7 @@ window.PublicViews = (() => {
             ${U.icon('clock', 17)}
             <div>
               <strong>ส่งคำขอแก้ไขข้อมูลเรียบร้อยแล้ว (แจ้งเจ้าหน้าที่ทาง Telegram แล้ว — รออนุมัติ):</strong>
-              ขอแก้ไขเป็น <strong>“${esc(nc.requestedFullName)}”</strong>${nc.requestedPersonnelType ? ` • ประเภท: <strong>${esc(nc.requestedPersonnelType)}${nc.requestedSubCategory ? ` (${esc(nc.requestedSubCategory)})` : ''}</strong>` : ''} (แจ้งเมื่อ ${U.formatThaiDateTime(nc.requestedAt)})
+              ขอแก้ไขเป็น <strong>“${esc(nc.requestedFullName)}”</strong>${nc.requestedPersonnelType ? ` • ประเภท: <strong>${esc(nc.requestedPersonnelType)}${nc.requestedSubCategory ? ` (${esc(U.formatSubCategoryLabel(nc.requestedSubCategory))})` : ''}</strong>` : ''} (แจ้งเมื่อ ${U.formatThaiDateTime(nc.requestedAt)})
             </div>
           </div>
         ` : (isApproved ? `
@@ -3413,7 +3413,7 @@ window.PublicViews = (() => {
           <div class="table-wrap" style="margin-bottom:16px;">
             <table class="data-table">
               <tbody>
-                <tr><th style="width:34%;">ประเภทบุคลากร / กลุ่มสาระฯ</th><td>${esc(app.personnelType)} ${app.subCategory ? '— ' + esc(app.subCategory) : ''}</td></tr>
+                <tr><th style="width:34%;">ประเภทบุคลากร / กลุ่มสาระฯ</th><td>${esc(app.personnelType)} ${app.subCategory ? '— ' + esc(U.formatSubCategoryLabel(app.subCategory)) : ''}</td></tr>
                 <tr><th>ตำแหน่ง / สถานศึกษา</th><td>${esc(app.position)} • ${esc(app.schoolOrOrg)}</td></tr>
                 <tr><th>หน่วยงานต้นสังกัด</th><td>${esc(app.agency)}</td></tr>
                 <tr><th>อายุงาน (ถึง 25 ธ.ค. 2569)</th><td class="tabular">${esc(app.serviceText || '-')}</td></tr>
@@ -3998,7 +3998,7 @@ window.PublicViews = (() => {
               </td>
               <td style="font-size:0.84rem;">
                 <strong>${esc(w.personnelType || '-')}</strong>
-                ${w.subCategory ? `<div style="font-size:0.8rem; color:var(--ink-muted);">${esc(w.subCategory)}</div>` : ''}
+                ${w.subCategory ? `<div style="font-size:0.8rem; color:var(--ink-muted);">${esc(U.formatSubCategoryLabel(w.subCategory))}</div>` : ''}
               </td>
               <td>
                 <div>${esc(w.schoolOrOrg)}</div>
