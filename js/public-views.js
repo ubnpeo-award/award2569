@@ -551,7 +551,7 @@ window.PublicViews = (() => {
                   >
                   <div class="hero-plaque-3d-wrap">
                     <img
-                      src="assets/plaque-3d-cutout.png?v=25700101g"
+                      src="assets/plaque-3d-cutout.png?v=25700101p"
                       alt="ภาพจำลองโล่รางวัลเกียรติยศทรงเสมา (ตัวอย่างชื่อสมมติ นางสาวสมหญิง รักเรียน)"
                       class="hero-plaque-cutout-img"
                       width="346"
@@ -1193,6 +1193,14 @@ window.PublicViews = (() => {
             <div class="plaque-specimen-award">${esc(info.awardName || '')}${curPType ? ` • ${esc(curPType)}${curSubCat ? ` (${esc(curSubCat)})` : ''}` : ''}</div>
           </div>
         </div>
+        ${(curPType === 'ประเภทครู' && curSubCat.includes('ภาษาต่างประเทศ') && !/ภาษา(จีน|ญี่ปุ่น|ฝรั่งเศส|เกาหลี|เยอรมัน|เวียดนาม|เขมร|กัมพูชา|ลาว|พม่า|เมียนมา|มลายู|สเปน|อาหรับ|รัสเซีย)/.test(curSubCat)) ? `
+          <div class="notice gold" style="margin:0 0 10px; font-size:0.84rem;">
+            ${U.icon('alertCircle', 17)}
+            <div>
+              <strong>หมายเหตุสำหรับครูกลุ่มสาระภาษาต่างประเทศ:</strong> ระบบตั้งค่าข้อความบนโล่เริ่มต้นเป็น <strong>“เป็นครูภาษาอังกฤษดีเด่น ประจำปี 2569”</strong> — หากท่านสอนภาษาอื่น (เช่น ภาษาจีน, ภาษาญี่ปุ่น, ภาษาฝรั่งเศส, ภาษาเกาหลี ฯลฯ) กรุณากดปุ่ม <strong>“แจ้งขอแก้ไขคำนำหน้า / ชื่อ–สกุล / ประเภท”</strong> ด้านบนแล้วเลือกภาษาที่ถูกต้องได้เลย
+            </div>
+          </div>
+        ` : ''}
 
         ${isPending ? `
           <div class="notice warn" style="margin:8px 0 0;">
@@ -1265,6 +1273,9 @@ window.PublicViews = (() => {
                   <option value="">-- คงเดิม (${esc(curSubCat || 'ไม่ระบุ')}) --</option>
                   ${(pTypeDef?.subCategories || []).map(sc => `<option value="${esc(sc)}" ${curSubCat === sc ? 'selected' : ''}>${esc(sc)}</option>`).join('')}
                 </select>
+                <div id="${idPrefix}_fxSubCatOtherWrap" class="hidden" style="margin-top:8px;">
+                  <input type="text" id="${idPrefix}_fxSubCatOther" placeholder="ระบุภาษาที่สอน เช่น ภาษาสเปน, ภาษาพม่า, ภาษามลายู, ภาษาอาหรับ" ${hasPrefillCid ? '' : 'disabled'}>
+                </div>
               </div>
             </div>
 
@@ -1299,6 +1310,8 @@ window.PublicViews = (() => {
     const lInp = form.querySelector(`#${idPrefix}_fxLast`);
     const ptSel = form.querySelector(`#${idPrefix}_fxPType`);
     const scSel = form.querySelector(`#${idPrefix}_fxSubCat`);
+    const scOtherWrap = form.querySelector(`#${idPrefix}_fxSubCatOtherWrap`);
+    const scOther = form.querySelector(`#${idPrefix}_fxSubCatOther`);
     const reasonInp = form.querySelector(`#${idPrefix}_fxReason`);
     const cidInp = form.querySelector(`#${idPrefix}_fxCid`);
     const unlockBtn = form.querySelector(`#${idPrefix}_btnUnlockFix`);
@@ -1317,7 +1330,7 @@ window.PublicViews = (() => {
         editZone.classList.toggle('is-unlocked', unlocked);
         editZone.classList.toggle('is-locked', !unlocked);
       }
-      [pSel, pOther, fInp, lInp, ptSel, scSel, reasonInp, submitBtn].forEach(el => {
+      [pSel, pOther, fInp, lInp, ptSel, scSel, scOther, reasonInp, submitBtn].forEach(el => {
         if (el) el.disabled = !unlocked;
       });
       if (unlockSt && statusMsg) {
@@ -1336,8 +1349,17 @@ window.PublicViews = (() => {
     };
 
     const readP = () => (pSel.value === 'อื่นๆ' ? (pOther.value || '').trim() : (pSel.value || '').trim());
+    const isCustomForeignSelected = () => String(scSel?.value || '').includes('อื่นๆ โปรดระบุ');
+    const resolveSubCatValue = () => {
+      if (isCustomForeignSelected()) {
+        const rawCustom = String(scOther?.value || '').trim().replace(/^ภาษา/, '').trim();
+        return rawCustom ? `(9) ภาษาต่างประเทศ (ภาษา${rawCustom})` : '(9) ภาษาต่างประเทศ (อื่นๆ โปรดระบุ)';
+      }
+      return scSel?.value || info.subCategory || '';
+    };
     const syncFixPreview = () => {
       pOtherWrap.classList.toggle('hidden', pSel.value !== 'อื่นๆ');
+      scOtherWrap?.classList.toggle('hidden', !isCustomForeignSelected());
       const p = readP();
       const f = fInp.value.trim();
       const l = lInp.value.trim();
@@ -1357,7 +1379,7 @@ window.PublicViews = (() => {
       if (plaquePrevEl) {
         plaquePrevEl.textContent = U.buildPlaqueTitleText({
           personnelType: ptSel?.value || info.personnelType || '',
-          subCategory: scSel?.value || info.subCategory || '',
+          subCategory: resolveSubCatValue(),
           position: info.position || ''
         });
       }
@@ -1405,7 +1427,7 @@ window.PublicViews = (() => {
       refillSubCats('');
       syncFixPreview();
     });
-    [pSel, pOther, fInp, lInp, scSel].forEach(el => el?.addEventListener('input', syncFixPreview));
+    [pSel, pOther, fInp, lInp, scSel, scOther].forEach(el => el?.addEventListener('input', syncFixPreview));
     [pSel, scSel].forEach(el => el?.addEventListener('change', syncFixPreview));
 
     form.addEventListener('submit', async (ev) => {
@@ -1420,7 +1442,12 @@ window.PublicViews = (() => {
       const l = lInp.value.trim();
       const cid = U.normalizeIdentityId(cidInp.value);
       const reqPType = ptSel?.value || info.personnelType || '';
-      const reqSubCat = scSel?.value || info.subCategory || '';
+      if (isCustomForeignSelected() && !String(scOther?.value || '').trim()) {
+        window.App.toast('กรุณาระบุชื่อภาษาต่างประเทศที่ท่านสอน (เช่น ภาษาสเปน, ภาษาพม่า, ภาษามลายู)', 'err');
+        scOther?.focus();
+        return;
+      }
+      const reqSubCat = resolveSubCatValue();
       const reason = reasonInp?.value.trim() || '';
 
       if (!p || !f || !l) {
@@ -4661,13 +4688,22 @@ window.PublicViews = (() => {
           </div>
         ` : ''}
 
-        ${existing ? `
+        ${existing ? ((isPS && !prevWantPlaque && !prevWantPlaqueBox) ? `
+          <div class="notice err" style="margin-bottom:12px;">
+            ${U.icon('alertCircle', 20)}
+            <div>
+              <strong>⚠️ การตอบรับรางวัลอุบลคุรุคุณากรเพชรเสมาของท่านยังไม่สมบูรณ์ (ตอบรับไม่สำเร็จ):</strong><br>
+              ข้อมูลเดิมในระบบเลือกไว้เฉพาะ <strong>เกียรติบัตร (${Number(existing.totalAmount || existing.plaqueAmount || 100).toLocaleString()} บาท)</strong> เพียงอย่างเดียว ตามข้อกำหนดผู้ได้รับรางวัลอุบลคุรุคุณากรเพชรเสมาจะต้องเลือก <strong>“โล่รางวัลเกียรติยศ (${plaqueFeeVal.toLocaleString()} บาท)”</strong> หรือ <strong>“โล่รางวัลพร้อมกล่อง (${plaqueBoxFeeVal.toLocaleString()} บาท)”</strong> ด้วยเสมอ<br>
+              <strong>ไม่ต้องกังวลเรื่องยอดเงินเดิม:</strong> สลิปเดิมของท่าน (${existingSlips.length} ใบ รวม ${existingSlipsSum.toLocaleString()} บาท) ยังอยู่ในระบบครบถ้วน กรุณาติ๊กเลือกโล่รางวัลด้านล่าง โอนชำระส่วนต่างเพิ่ม และแนบสลิปใบถัดไป แล้วกดปุ่มยืนยันใหม่ได้เลย
+            </div>
+          </div>
+        ` : `
           <div class="notice ok" style="margin-bottom:10px;">
             ${U.icon('checkCircle', 18)}
             <div>ท่านได้บันทึกการตอบรับไว้แล้วเมื่อ ${U.formatThaiDateTime(existing.updatedAt)} (ยอดจอง ${Number(existing.totalAmount || existing.plaqueAmount || 0).toLocaleString()} บาท • แนบสลิปแล้ว ${existingSlips.length} ใบ) — ตรวจสอบการ์ดใบจองด้านล่างได้เลย หากต้องการเพิ่มรายการหรือแนบสลิปเพิ่มสามารถแก้ไขในแบบฟอร์มถัดลงไปโดยสลิปเดิมจะไม่ถูกลบ</div>
           </div>
           <div id="existingVipTicketHost"></div>
-        ` : ''}
+        `) : ''}
 
         ${(!isPreview && !isPreOrder) ? renderNameEngravingVerificationCardHtml(winner, 'cnfNameFix', citizenId) : ''}
 
@@ -5591,9 +5627,9 @@ window.PublicViews = (() => {
 
         // ใช้ drawCenteredCanvasText แบบ manual left-anchor + DOM width measurement
         // เพื่อป้องกันบั๊ก iOS Safari WebKit ที่ ctx.textAlign='center' เลื่อนข้อความภาษาไทยไปทางขวา
-        drawCenteredCanvasText(ctx, fullName, 341, 433, 232, 20, 12, '#3B114A', fontSans);
-        drawCenteredCanvasText(ctx, thaiPlaqueTitle, 346, 478, 296, 17, 11, '#3B1846', fontTitle);
-        drawCenteredCanvasText(ctx, ribbonAward, 345, 545, 224, 21, 12, '#FFFFFF', fontSans);
+        drawCenteredCanvasText(ctx, fullName, 341, 432, 224, 20, 12, '#3B114A', fontSans);
+        drawCenteredCanvasText(ctx, thaiPlaqueTitle, 345, 478, 286, 17, 11, '#3B1846', fontTitle);
+        drawCenteredCanvasText(ctx, ribbonAward, 345, 544, 214, 20, 12, '#FFFFFF', fontSans);
         // แถบหมายเหตุพื้นสว่างคมชัดอ่านง่ายทั้งบนพื้นหลังสีเข้มและเมื่อดาวน์โหลดภาพ .png (ใช้ arcTo รองรับ iOS ทุกรุ่น)
         ctx.save();
         ctx.fillStyle = 'rgba(255, 251, 235, 0.94)';
@@ -5615,7 +5651,7 @@ window.PublicViews = (() => {
       img.onerror = () => {
         if (loadMsg) loadMsg.textContent = 'ไม่สามารถโหลดภาพต้นแบบโล่รางวัลได้ กรุณาลองใหม่อีกครั้ง';
       };
-      img.src = 'assets/plaque-blank-template.png?v=25700101g';
+      img.src = 'assets/plaque-blank-template.png?v=25700101p';
     }
 
     document.getElementById('btnDownloadMyPlaquePng')?.addEventListener('click', () => {
@@ -5637,52 +5673,79 @@ window.PublicViews = (() => {
   }
 
   /**
-   * วัดความกว้างข้อความภาษาไทยด้วย DOM layout จริง + วาดจัดกึ่งกลางแบบ left-anchor
-   * (ป้องกันบั๊ก iOS Safari WebKit ที่ ctx.textAlign='center' เลื่อนข้อความภาษาไทยไปทางขวา)
+   * วาดข้อความภาษาไทยจัดกึ่งกลางบน Canvas แบบแม่นยำ 100% ด้วยการสแกนขอบพิกเซลจริง (Offscreen Pixel-Bounds Centering)
+   * แก้บั๊ก iOS Safari / Facebook In-App Browser / LINE In-App Browser อย่างถาวร
+   * เพราะวัดจากพิกเซลซ้ายสุด–ขวาสุดที่เครื่องนั้นวาดจริง (ไม่พึ่ง ctx.textAlign='center' หรือ measureText ที่คลาดเคลื่อนบน iOS)
    */
-  function measureThaiCanvasWidth(ctx, text, fontStr) {
-    let domW = 0;
-    try {
-      if (document && document.body) {
-        let probe = document.getElementById('__ubnCanvasTextProbe');
-        if (!probe) {
-          probe = document.createElement('span');
-          probe.id = '__ubnCanvasTextProbe';
-          probe.setAttribute('aria-hidden', 'true');
-          probe.style.cssText = 'position:fixed;left:-99999px;top:-99999px;visibility:hidden;white-space:nowrap;pointer-events:none;padding:0;margin:0;border:0;letter-spacing:0;line-height:1;';
-          document.body.appendChild(probe);
-        }
-        probe.style.font = fontStr;
-        probe.textContent = text;
-        domW = probe.getBoundingClientRect().width || 0;
-      }
-    } catch (e) {}
-    ctx.font = fontStr;
-    const m = ctx.measureText(text);
-    const canvasW = m ? m.width : 0;
-    return domW > 0 ? domW : canvasW;
-  }
-
   function drawCenteredCanvasText(ctx, text, cx, cy, maxW, startPx, minPx, color, makeFont, baseline = 'middle') {
-    const str = String(text || '');
+    const str = String(text || '').trim();
+    if (!str) return { fs: startPx, width: 0 };
+
+    const minInt = Math.max(8, Math.round(minPx));
+    let fs = Math.round(startPx);
+    const padX = 48;
+    const tmpH = Math.max(96, Math.ceil(fs * 3.4));
+    const tmpW = Math.max(760, Math.ceil((maxW || 600) * 1.8) + padX * 2);
+
+    const tmp = document.createElement('canvas');
+    tmp.width = tmpW;
+    tmp.height = tmpH;
+    const tctx = tmp.getContext('2d', { willReadFrequently: true });
+    const baseY = Math.round(tmpH / 2);
+
+    const renderAndScan = (fontSize) => {
+      tctx.clearRect(0, 0, tmpW, tmpH);
+      tctx.direction = 'ltr';
+      tctx.textAlign = 'left';
+      tctx.textBaseline = 'middle';
+      tctx.fillStyle = color;
+      tctx.font = makeFont(fontSize);
+      tctx.fillText(str, padX, baseY);
+
+      const data = tctx.getImageData(0, 0, tmpW, tmpH).data;
+      let minX = tmpW, maxX = -1, minY = tmpH, maxY = -1;
+      for (let y = 0; y < tmpH; y++) {
+        const rowOff = y * tmpW * 4;
+        for (let x = 0; x < tmpW; x++) {
+          if (data[rowOff + x * 4 + 3] > 18) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      if (maxX < minX) return { ok: false, minX: 0, maxX: 0, w: 0, minY: 0, maxY: 0 };
+      return { ok: true, minX, maxX, w: (maxX - minX + 1), minY, maxY };
+    };
+
+    let scan = renderAndScan(fs);
+    while (maxW > 0 && scan.ok && scan.w > maxW && fs > minInt) {
+      fs -= 1;
+      scan = renderAndScan(fs);
+    }
+
+    if (scan.ok && scan.w > 0) {
+      const destX = Math.round(cx - scan.w / 2);
+      const destY = baseline === 'top'
+        ? Math.round(cy - scan.minY)
+        : Math.round(cy - baseY);
+      ctx.save();
+      ctx.drawImage(tmp, scan.minX, 0, scan.w, tmpH, destX, destY, scan.w, tmpH);
+      ctx.restore();
+      return { fs, width: scan.w };
+    }
+
+    // Fallback กรณีสภาพแวดล้อมจำกัดการอ่าน getImageData
     ctx.save();
     ctx.direction = 'ltr';
-    ctx.textAlign = 'left';
+    ctx.textAlign = 'center';
     ctx.textBaseline = baseline;
     ctx.fillStyle = color;
-    let fs = Math.round(startPx);
-    const minInt = Math.max(8, Math.round(minPx));
-    let fontStr = makeFont(fs);
-    let w = measureThaiCanvasWidth(ctx, str, fontStr);
-    while (maxW > 0 && w > maxW && fs > minInt) {
-      fs -= 1;
-      fontStr = makeFont(fs);
-      w = measureThaiCanvasWidth(ctx, str, fontStr);
-    }
-    ctx.font = fontStr;
-    ctx.fillText(str, Math.round(cx - w / 2), Math.round(cy));
+    ctx.font = makeFont(fs);
+    ctx.fillText(str, Math.round(cx), Math.round(cy));
     ctx.restore();
-    return { fs, width: w };
+    return { fs, width: 0 };
   }
 
   /**

@@ -74,7 +74,8 @@ window.ApiClient = (() => {
     ];
     const noRetryActions = [
       'adminTestBrevoEmail', 'adminTestEmailRelays', 'adminSendEarlyConfirmBatch',
-      'adminSendResultEmailBatch', 'adminUpdateConfirmation', 'adminRemoveConfirmationSlip',
+      'adminSendResultEmailBatch', 'adminUpdateConfirmation', 'adminUploadConfirmationSlip',
+      'adminRemoveConfirmationSlip', 'adminSendPsIncompleteConfirmEmail',
       'adminDeleteConfirmation', 'adminAddBackofficeApplicant', 'submitObjection'
     ];
     const maxRetries = noRetryActions.includes(action) ? 0 : (action === 'createApplication' ? 1 : retries);
@@ -1893,6 +1894,68 @@ window.ApiClient = (() => {
       addLog(db, user.username, user.role, 'ADMIN_REMOVE_SLIP', code, `ลบสลิป #${removed.slipNo || (slipIdx + 1)} (${removed.amount} บ.) | ${data.reason || ''}`);
       saveDb(db);
       return { ok: true, appCode: code, removedSlip: removed, slips, slipTotalAmount, slipCount: slips.length };
+    }
+
+    if (action === 'adminUploadConfirmationSlip') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      const code = String(data.appCode || '').trim().toUpperCase();
+      const c = db.confirmations.find(x => String(x.appCode || '').toUpperCase() === code);
+      if (!c) return { ok: false, error: `ไม่พบรายการจองรหัส ${code}` };
+      const amt = Number(data.slipAmount || 0);
+      if (!data.payerName || !data.bankName || !data.transferDate || !data.transferTime || !(amt > 0)) {
+        return { ok: false, error: 'กรุณากรอกข้อมูลสลิปให้ครบถ้วน' };
+      }
+      let slips = [];
+      try { if (c.slipsJson) slips = JSON.parse(c.slipsJson); } catch (e) {}
+      if (!Array.isArray(slips)) slips = [];
+      const newSlip = {
+        slipNo: slips.length + 1,
+        url: '#demo-admin-slip-' + Date.now(),
+        fileName: data.fileName || 'admin_slip.jpg',
+        payerName: String(data.payerName).trim(),
+        bankName: String(data.bankName).trim(),
+        transferDate: String(data.transferDate).trim(),
+        transferTime: String(data.transferTime).trim(),
+        amount: amt,
+        note: String(data.slipNote || 'แอดมินแนบสลิปแทนผู้สมัคร').trim(),
+        uploadedAt: nowStr(),
+        uploadedBy: user.username,
+        legacy: false
+      };
+      slips.push(newSlip);
+      const slipTotalAmount = slips.reduce((s, x) => s + Number(x.amount || 0), 0);
+      c.slipUrl = newSlip.url;
+      c.slipsJson = JSON.stringify(slips);
+      c.slipTotalAmount = slipTotalAmount;
+      c.slipCount = slips.length;
+      c.payerAccountSummary = slips.map(s => `#${s.slipNo} ${s.payerName} (${s.bankName} = ${Number(s.amount || 0).toLocaleString()} บ.)`).join(' | ');
+      c.updatedAt = nowStr();
+      addLog(db, user.username, user.role, 'ADMIN_UPLOAD_SLIP', code, `แอดมินแนบสลิป #${newSlip.slipNo} (${amt} บ.)`);
+      saveDb(db);
+      return { ok: true, appCode: code, slip: newSlip, slips, slipTotalAmount, slipCount: slips.length, payerAccountSummary: c.payerAccountSummary };
+    }
+
+    if (action === 'adminSendPsIncompleteConfirmEmail') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      const targetCode = String(data.appCode || '').trim().toUpperCase();
+      const targets = db.confirmations.filter(c => {
+        const aw = String(c.awardCode || '').toUpperCase();
+        const hasP = String(c.wantPlaque || '').includes('ประสงค์รับ') || Number(c.plaqueFee || 0) > 0;
+        const hasPB = String(c.wantPlaqueBox || '').includes('ประสงค์รับ') || Number(c.plaqueBoxFee || 0) > 0;
+        if (targetCode === 'ALL_PS_CERT_ONLY') return aw === 'PS' && !hasP && !hasPB;
+        return String(c.appCode || '').toUpperCase() === targetCode;
+      });
+      if (!targets.length) return { ok: false, error: 'ไม่พบรายการเพชรเสมาที่จองเฉพาะเกียรติบัตร' };
+      const now = nowStr();
+      const sentDetails = targets.map(c => {
+        const stamp = `[แจ้งอีเมลตอบรับเพชรเสมาไม่สมบูรณ์แล้ว ${now}]`;
+        c.note = c.note ? `${c.note} | ${stamp}` : stamp;
+        c.updatedAt = now;
+        return `${c.appCode} → demo@ubnpeo.go.th (Demo Relay)`;
+      });
+      addLog(db, user.username, user.role, 'ADMIN_SEND_PS_INCOMPLETE_EMAIL', targetCode, `ส่งอีเมลแจ้งเพชรเสมาตอบรับไม่สมบูรณ์ ${targets.length} ราย (Demo)`);
+      saveDb(db);
+      return { ok: true, sentCount: targets.length, totalTargets: targets.length, sentDetails, failedList: [] };
     }
 
     if (action === 'adminDeleteConfirmation') {

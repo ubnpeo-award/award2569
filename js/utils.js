@@ -203,7 +203,16 @@ window.Utils = {
     if (pt === 'ประเภทครู' || (!pt && /^ครู|อาจารย์|ผู้สอน/.test(pos))) {
       if (!cleanSub) return 'เป็นครูดีเด่น ประจำปี 2569';
       if (cleanSub.includes('ปฐมวัย')) return 'เป็นครูปฐมวัยดีเด่น ประจำปี 2569';
-      if (cleanSub.includes('ภาษาต่างประเทศ')) return 'เป็นครูภาษาต่างประเทศดีเด่น ประจำปี 2569';
+      if (cleanSub.includes('ภาษาต่างประเทศ') || /ภาษา(?:อังกฤษ|จีน|ญี่ปุ่น|ฝรั่งเศส|เกาหลี|เยอรมัน|เวียดนาม|เขมร|กัมพูชา|ลาว|พม่า|เมียนมา|มลายู|สเปน|อาหรับ|รัสเซีย|บาลี|สันสกฤต)/.test(cleanSub)) {
+        const langMatch = cleanSub.match(/ภาษา(อังกฤษ|จีน|ญี่ปุ่น|ฝรั่งเศส|เกาหลี|เยอรมัน|เวียดนาม|เขมร|กัมพูชา|ลาว|พม่า|เมียนมา|มลายู|สเปน|อาหรับ|รัสเซีย|บาลี|สันสกฤต)/);
+        if (langMatch) return `เป็นครูภาษา${langMatch[1]}ดีเด่น ประจำปี 2569`;
+        const parenMatch = cleanSub.match(/ภาษาต่างประเทศ\s*\(([^)]+)\)/);
+        if (parenMatch && parenMatch[1]) {
+          const customLang = parenMatch[1].trim().replace(/^ภาษา/, '').trim();
+          if (customLang && !customLang.includes('อื่นๆ')) return `เป็นครูภาษา${customLang}ดีเด่น ประจำปี 2569`;
+        }
+        return 'เป็นครูภาษาอังกฤษดีเด่น ประจำปี 2569';
+      }
       if (cleanSub.includes('ภาษาไทย')) return 'เป็นครูภาษาไทยดีเด่น ประจำปี 2569';
       if (cleanSub.includes('คณิตศาสตร์')) return 'เป็นครูคณิตศาสตร์ดีเด่น ประจำปี 2569';
       if (cleanSub.includes('วิทยาศาสตร์')) return 'เป็นครูวิทยาศาสตร์และเทคโนโลยีดีเด่น ประจำปี 2569';
