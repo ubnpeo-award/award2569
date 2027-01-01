@@ -2437,6 +2437,8 @@ a {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .field.full {
@@ -2458,11 +2460,17 @@ a {
 .field input[type="email"],
 .field input[type="tel"],
 .field input[type="date"],
+.field input[type="time"],
 .field input[type="number"],
 .field input[type="password"],
+.field input[type="search"],
 .field select,
 .field textarea {
+  display: block;
   width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   font-family: var(--font-main);
   font-size: 0.95rem;
   color: var(--ink-primary);
@@ -2471,6 +2479,27 @@ a {
   border-radius: var(--radius-sm);
   padding: 10px 13px;
   transition: border-color 0.18s, box-shadow 0.18s;
+}
+
+/* iOS Safari fix: ป้องกันช่อง date / time / file กางทะลุกรอบการ์ดและจัดข้อความชิดซ้ายเป็นระเบียบ */
+.field input[type="date"],
+.field input[type="time"] {
+  -webkit-appearance: none;
+  appearance: none;
+  min-height: 44px;
+  line-height: 1.3;
+  text-align: left;
+}
+
+.field input[type="file"] {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 0.88rem;
 }
 
 .field input:focus,
@@ -3154,7 +3183,7 @@ a {
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 200;
+  z-index: 1200;
   background: rgba(20, 8, 44, 0.62);
   backdrop-filter: blur(4px);
   display: flex;
@@ -3168,9 +3197,11 @@ a {
   background: #FFFFFF;
   border-radius: var(--radius-lg);
   width: 100%;
-  max-width: 960px;
+  max-width: min(960px, 100%);
+  min-width: 0;
   max-height: 90vh;
   overflow-y: auto;
+  overflow-x: hidden;
   box-shadow: var(--shadow-lg);
   border: 1px solid var(--border-hairline);
 }
@@ -3271,7 +3302,7 @@ a {
   position: fixed;
   right: 20px;
   bottom: 92px;
-  z-index: 960;
+  z-index: 1300;
   display: flex;
   flex-direction: column;
   gap: 10px;
@@ -3945,13 +3976,13 @@ a {
  * ---------------------------------------------------------------------------- */
 @media (max-width: 1040px) {
   .award-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .schedule-grid { grid-template-columns: repeat(2, 1fr); }
+  .schedule-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .schedule-step { border-bottom: 1px solid var(--border-hairline); }
-  .summary-strip, .summary-strip.summary-strip-6 { grid-template-columns: repeat(3, 1fr); }
+  .summary-strip, .summary-strip.summary-strip-6 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .summary-cell { border-bottom: 1px solid var(--border-hairline); }
-  .two-col-info { grid-template-columns: 1fr; }
-  .detail-card-grid { grid-template-columns: 1fr; }
-  .bento-top-row { grid-template-columns: 1fr; }
+  .two-col-info { grid-template-columns: minmax(0, 1fr); }
+  .detail-card-grid { grid-template-columns: minmax(0, 1fr); }
+  .bento-top-row { grid-template-columns: minmax(0, 1fr); }
   .bento-awards-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
@@ -3996,24 +4027,24 @@ a {
   }
   .hero-logo-divider { display: none; }
 
-  .award-row { grid-template-columns: 1fr; }
-  .award-rules { grid-template-columns: 1fr; }
+  .award-row { grid-template-columns: minmax(0, 1fr); }
+  .award-rules { grid-template-columns: minmax(0, 1fr); }
   .award-meta-actions { align-items: flex-start; min-width: 0; }
-  .form-grid, .form-grid-3 { grid-template-columns: 1fr; }
-  .agency-grid { grid-template-columns: 1fr; }
-  .footer-grid { grid-template-columns: 1fr; gap: 24px; }
+  .form-grid, .form-grid-3 { grid-template-columns: minmax(0, 1fr); }
+  .agency-grid { grid-template-columns: minmax(0, 1fr); }
+  .footer-grid { grid-template-columns: minmax(0, 1fr); gap: 24px; }
 }
 
 @media (max-width: 560px) {
   .brand-sub { display: none; }
   .brand-title { font-size: 0.9rem; }
   .header-logo { width: 30px; height: 30px; }
-  .schedule-grid { grid-template-columns: 1fr; }
+  .schedule-grid { grid-template-columns: minmax(0, 1fr); }
   .schedule-step { border-right: none; }
-  .award-picker { grid-template-columns: 1fr; }
-  .summary-strip, .summary-strip.summary-strip-6 { grid-template-columns: repeat(2, 1fr); }
+  .award-picker { grid-template-columns: minmax(0, 1fr); }
+  .summary-strip, .summary-strip.summary-strip-6 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .panel { padding: 18px 16px; }
-  .rubric-item { grid-template-columns: 1fr; }
+  .rubric-item { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Staff Verification Checklist & Supplement Upload Card */
@@ -4451,7 +4482,7 @@ a {
   position: fixed;
   right: 22px;
   bottom: 22px;
-  z-index: 900;
+  z-index: 150;
   display: inline-flex;
   align-items: center;
   touch-action: none;
@@ -4474,7 +4505,7 @@ a {
   position: absolute;
   top: -8px;
   right: -6px;
-  z-index: 905;
+  z-index: 155;
   width: 24px;
   height: 24px;
   border-radius: 50%;
@@ -4589,7 +4620,7 @@ input, select, textarea {
 /* ช่องเลือก วัน / เดือน / ปี พ.ศ. ในหน้าต่างแก้ไขข้อมูล */
 .be-date-row {
   display: grid;
-  grid-template-columns: 82px 1fr 102px;
+  grid-template-columns: 82px minmax(0, 1fr) 102px;
   gap: 8px;
   align-items: center;
 }
@@ -4597,11 +4628,22 @@ input, select, textarea {
 .be-date-row select {
   width: 100% !important;
   min-width: 0 !important;
+  max-width: 100% !important;
+}
+.form-grid > *,
+.form-grid-3 > *,
+.slip-entry-grid > *,
+.preorder-options-grid > *,
+.be-date-row > *,
+.upload-box {
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 @media (max-width: 768px) {
   .be-date-row {
-    grid-template-columns: 76px 1fr 94px;
+    grid-template-columns: 70px minmax(0, 1fr) 86px;
     gap: 6px;
   }
   .badge {
@@ -4820,6 +4862,32 @@ input, select, textarea {
     padding: 8px 14px 8px 10px;
   }
   .line-float-text small { display: none; }
+  .modal-backdrop {
+    padding: 10px;
+    align-items: flex-start;
+  }
+  .modal-panel {
+    max-height: calc(100dvh - 20px);
+    border-radius: 16px;
+  }
+  .modal-header {
+    padding: 14px 16px;
+  }
+  .modal-header h3 {
+    font-size: 1rem;
+    line-height: 1.35;
+  }
+  .modal-body {
+    padding: 16px 14px;
+  }
+  .modal-footer {
+    padding: 12px 14px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .modal-footer .btn {
+    flex: 1 1 auto;
+  }
 }
 
 /* ----------------------------------------------------------------------------
@@ -7908,13 +7976,18 @@ button.bento-ag-row:disabled .bento-ag-drill-tag { color: #CBD5E1; font-weight: 
   border-radius: 12px;
   padding: 14px 16px;
   margin-bottom: 12px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow: hidden;
 }
 
 .slip-entry-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 8px 10px;
   margin-bottom: 10px;
   padding-bottom: 8px;
   border-bottom: 1px solid #EDE7F6;
@@ -7924,12 +7997,23 @@ button.bento-ag-row:disabled .bento-ag-drill-tag { color: #CBD5E1; font-weight: 
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.slip-entry-grid > .field {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .slip-entry-grid .field input,
 .slip-entry-grid .field select {
   font-size: max(1rem, 0.94rem);
   min-height: 44px;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
 }
 
 /* Admin Treasurer View & Auto-Audit Pills */
@@ -7980,12 +8064,15 @@ button.bento-ag-row:disabled .bento-ag-drill-tag { color: #CBD5E1; font-weight: 
 @media (max-width: 720px) {
   .preorder-options-grid,
   .slip-entry-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .slip-entry-card {
+    padding: 13px 12px;
   }
   .plaque-guard-box,
   .preorder-service-head,
   .preorder-service-body {
-    padding: 16px;
+    padding: 16px 14px;
   }
 }
 

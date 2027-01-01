@@ -457,7 +457,7 @@ window.PublicViews = (() => {
 
                   <p class="hero-ubon-reason">
                     ${isAnnouncedHero
-                      ? `<span class="tw">ขอแสดงความยินดีกับผู้บริหาร ครู</span> <span class="tw">และบุคลากรทางการศึกษาทุกสังกัด</span> <strong class="hero-em-underline tw">เปิดตอบรับครบ 5 รางวัลแล้ว</strong>`
+                      ? `<span class="tw">ขอแสดงความยินดีกับผู้บริหาร ครู</span> <span class="tw">และบุคลากรทางการศึกษาทุกสังกัด</span> <strong class="hero-em-underline tw">เปิดตอบรับครบ 5 รางวัล ภายในวันที่ 3 มกราคม 2570</strong>`
                       : (showClosedThankYou
                         ? `<span class="tw">ขอขอบพระคุณผู้บริหาร ครู</span> <span class="tw">และบุคลากรทางการศึกษาทุกสังกัด</span> <span class="tw">ที่ให้ความสนใจสมัคร</span><span class="tw">และเสนอชื่อเข้ารับการคัดเลือก</span> <strong class="hero-em-underline tw">เป็นจำนวนมาก</strong>`
                         : (isExtendedOpen
@@ -467,7 +467,7 @@ window.PublicViews = (() => {
 
                   ${isAnnouncedHero ? `
                     <p class="hero-announced-notice">
-                      <strong class="tw">หมายเหตุ:</strong> <span class="tw">รายชื่อเรียงลำดับตามตัวอักษร</span> • <span class="tw">ขอให้ผู้ผ่านการคัดเลือก</span><span class="tw">ตรวจสอบความถูกต้องของ</span><strong class="tw">คำนำหน้าชื่อ ชื่อ–นามสกุล และประเภทตามประกาศ</strong> <strong class="tw">ภายในวันที่ 3 มกราคม 2570</strong> <span class="tw">เพื่อนำไปจัดทำเกียรติบัตรและโล่รางวัล</span>
+                      <strong class="tw">หมายเหตุ:</strong> <span class="tw">รายชื่อเรียงลำดับตามตัวอักษร</span> • <span class="tw">ขอให้ผู้ผ่านการคัดเลือก</span><span class="tw">ตรวจสอบความถูกต้องของ</span><strong class="tw">คำนำหน้าชื่อ ชื่อ–นามสกุล ประเภทตามประกาศ</strong> <span class="tw">และ</span><strong class="tw">ตอบรับการเข้ารับรางวัล ภายในวันที่ 3 มกราคม 2570</strong> <span class="tw">เพื่อนำไปจัดทำเกียรติบัตรและโล่รางวัล</span>
                     </p>
                   ` : (showClosedThankYou ? `
                     <p class="hero-ubon-subnote">
@@ -591,7 +591,7 @@ window.PublicViews = (() => {
                 <div class="hero-plaque-copy">
                   <h2 class="hero-plaque-title">
                     <span class="tw">ตัวอย่างโล่รางวัลเกียรติยศ</span>
-                    <strong class="hero-plaque-sub tabular">${isAnnouncedHero ? '<span class="tw">เปิดตอบรับครบทั้ง 5 ประเภทรางวัลแล้ว</span> • <span class="tw">งานวันครู ครั้งที่ 71</span>' : '<span class="tw">เปิดลงทะเบียนจองโล่ล่วงหน้า</span> • <span class="tw">งานวันครู ครั้งที่ 71</span>'}</strong>
+                    <strong class="hero-plaque-sub tabular">${isAnnouncedHero ? '<span class="tw">เปิดตอบรับครบ 5 รางวัล ภายใน 3 ม.ค. 2570</span> • <span class="tw">งานวันครู ครั้งที่ 71</span>' : '<span class="tw">เปิดลงทะเบียนจองโล่ล่วงหน้า</span> • <span class="tw">งานวันครู ครั้งที่ 71</span>'}</strong>
                   </h2>
 
                   <div class="hero-preorder-brief">
@@ -599,9 +599,11 @@ window.PublicViews = (() => {
                       <p class="hero-preorder-main">
                         <span class="tw">ผู้ผ่านการประเมิน (95 คะแนนขึ้นไป)</span>
                         <strong class="hero-key-gold tw">ครบทั้ง 5 ประเภทรางวัล</strong>
-                        <span class="tw">สามารถตอบรับการเข้ารับรางวัลและเลือกสั่งทำ</span>
+                        <span class="tw">โปรดตอบรับการเข้ารับรางวัล</span>
+                        <strong class="hero-key-gold tw">ภายในวันที่ 3 มกราคม 2570</strong>
+                        <span class="tw">พร้อมเลือกสั่งทำ</span>
                         <strong class="hero-key-white tw">เกียรติบัตร / โล่รางวัล / โล่รางวัลพร้อมกล่อง</strong>
-                        <span class="tw">พร้อม</span><strong class="hero-key-gold tw">กดดูตัวอย่างโล่ชื่อของท่านเอง</strong><span class="tw">ได้ทันทีในหน้าตอบรับรางวัล</span>
+                        <span class="tw">และกดดูตัวอย่างโล่ชื่อของท่านเองได้ทันที</span>
                       </p>
                       <p class="hero-preorder-except">
                         <span class="tw">สำหรับ</span>
@@ -682,7 +684,7 @@ window.PublicViews = (() => {
                   ${U.icon('award', 17)}<span>ตรวจรายชื่อประกาศผล (95+)</span>
                 </a>
                 <a href="#confirm" class="btn btn-line-green hero-eq-btn" data-route="confirm">
-                  ${U.icon('checkCircle', 17)}<span>ตอบรับรางวัล (ครบ 5 รางวัล)</span>
+                  ${U.icon('checkCircle', 17)}<span>ตอบรับรางวัล (ภายใน 3 ม.ค. 70)</span>
                 </a>
                 <a href="#status" class="btn btn-ghost-light hero-eq-btn" data-route="status">
                   ${U.icon('search', 17)}<span>ตรวจสถานะ / แจ้งแก้ไขชื่อ</span>
@@ -733,7 +735,7 @@ window.PublicViews = (() => {
             <div class="hero-sub-links">
               <a href="${pdfAnn.url}" target="_blank" rel="noopener">${U.icon('fileText', 14)}<span>อ่านประกาศหลักเกณฑ์ฉบับเต็ม (PDF 14 หน้า)</span></a>
               <span class="hero-sub-sep" aria-hidden="true">•</span>
-              <a href="#results" data-route="results">${U.icon('calendar', 14)}<span>${isAnnouncedHero ? 'ประกาศรายชื่อผู้ผ่านการประเมินแล้ว • ตรวจความถูกต้องชื่อ–สกุล ภายใน 3 ม.ค. 2570' : `กำหนดประกาศผล ${esc(annShortText)}`}</span></a>
+              <a href="#results" data-route="results">${U.icon('calendar', 14)}<span>${isAnnouncedHero ? 'ประกาศรายชื่อแล้ว • ตรวจชื่อ–สกุล และตอบรับการเข้ารับรางวัล ภายในวันที่ 3 ม.ค. 2570' : `กำหนดประกาศผล ${esc(annShortText)}`}</span></a>
             </div>
           </div>
         </div>
@@ -767,7 +769,7 @@ window.PublicViews = (() => {
               <span class="schedule-badge tabular">4</span>
               <div class="schedule-body">
                 <strong>ตอบรับและเข้ารับรางวัล</strong>
-                <span class="schedule-desc"><span class="nowrap">วันเสาร์ที่ 16 มกราคม 2570</span><br>ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span> <span class="nowrap">จ.อุบลราชธานี</span></span>
+                <span class="schedule-desc"><span class="nowrap">ตอบรับภายใน 3 ม.ค. 2570</span> • <span class="nowrap">พิธีรับรางวัล 16 ม.ค. 2570</span><br>ณ <span class="nowrap">โรงแรมสุนีย์แกรนด์</span> <span class="nowrap">จ.อุบลราชธานี</span></span>
               </div>
             </div>
           </div>
@@ -3802,10 +3804,14 @@ window.PublicViews = (() => {
 
     const awardCounts = { PS: 0, RT: 0, KN: 0, PC: 0, JR: 0 };
     const ptCounts = { 'ประเภทผู้บริหาร': 0, 'ประเภทครู': 0, 'ประเภทบุคลากร': 0, 'ประเภทศึกษานิเทศก์': 0 };
+    let confirmedWinnersCount = 0;
+    let pendingWinnersCount = 0;
     winners.forEach(w => {
       if (awardCounts[w.awardCode] !== undefined) awardCounts[w.awardCode]++;
       const ptKey = String(w.personnelType || '').trim();
       if (ptCounts[ptKey] !== undefined) ptCounts[ptKey]++;
+      if (w.confirmed) confirmedWinnersCount++;
+      else pendingWinnersCount++;
     });
     const bentoMeta = {
       PS: { accent: '#B45309', soft: '#FEF3C7', cls: 'is-ps', shortTag: 'รางวัลเกียรติยศสูงสุด' },
@@ -3822,7 +3828,7 @@ window.PublicViews = (() => {
         <ul>
           <li><strong>หมายเหตุการจัดเรียงรายชื่อ:</strong> รายชื่อที่ประกาศนี้<strong>จัดเรียงลำดับตามตัวอักษร (ก–ฮ)</strong> แยกตามประเภทรางวัล</li>
           <li><strong>ขอให้ผู้ผ่านการคัดเลือกตรวจสอบความถูกต้อง:</strong> โปรดตรวจสอบ <strong>คำนำหน้าชื่อ ชื่อ–นามสกุล และประเภทตามประกาศ</strong> <strong>ภายในวันที่ 3 มกราคม 2570 เพื่อนำไปจัดทำเกียรติบัตรและโล่รางวัล</strong> หากพบไม่ถูกต้อง กรุณากดปุ่ม <strong>“แจ้งขอแก้ไขคำนำหน้า / ชื่อ–สกุล / ประเภท”</strong> ด้านล่าง (ต้องยืนยันตัวตนด้วยรหัสใบสมัครหรือเลขประจำตัวประชาชน 13 หลักเพื่อปลดล็อก)</li>
-          <li><strong>เปิดตอบรับการเข้ารับรางวัลครบทั้ง 5 ประเภทรางวัลแล้ว:</strong> สามารถกดยืนยันการเข้ารับรางวัล พร้อมเลือกรับ <strong>เกียรติบัตร (100 บาท)</strong> / <strong>โล่รางวัล (1,000 บาท)</strong> / <strong>โล่รางวัลพร้อมกล่อง (1,200 บาท)</strong> ได้ทันที</li>
+          <li><strong>เปิดตอบรับการเข้ารับรางวัลครบทั้ง 5 ประเภทรางวัล (ภายในวันที่ 3 มกราคม 2570):</strong> สามารถกดยืนยันการเข้ารับรางวัล พร้อมเลือกรับ <strong>เกียรติบัตร (100 บาท)</strong> / <strong>โล่รางวัล (1,000 บาท)</strong> / <strong>โล่รางวัลพร้อมกล่อง (1,200 บาท)</strong> ได้ทันที</li>
         </ul>
       </div>
 
@@ -3888,6 +3894,11 @@ window.PublicViews = (() => {
             <option value="ALL">ทุกหน่วยงาน (16 หน่วยงาน)</option>
             ${D.AGENCIES.map(ag => `<option value="${esc(ag)}">${esc(ag)}</option>`).join('')}
           </select>
+          <select id="resConfirmFilter" aria-label="กรองตามสถานะการตอบรับรางวัล">
+            <option value="ALL">ทุกสถานะการตอบรับ (${totalWinners.toLocaleString()} ราย)</option>
+            <option value="CONFIRMED">ตอบรับแล้ว (${confirmedWinnersCount.toLocaleString()} ราย)</option>
+            <option value="PENDING">รอการตอบรับ (${pendingWinnersCount.toLocaleString()} ราย)</option>
+          </select>
         </div>
 
         <div id="resCountBar" style="font-size:0.85rem; color:var(--ink-secondary); margin-bottom:10px; display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px;"></div>
@@ -3923,10 +3934,13 @@ window.PublicViews = (() => {
       const aw = body.querySelector('#resAwardFilter').value;
       const pt = body.querySelector('#resPTypeFilter').value;
       const ag = body.querySelector('#resAgencyFilter').value;
+      const cf = body.querySelector('#resConfirmFilter')?.value || 'ALL';
       const filtered = winners.filter(w => {
         if (aw !== 'ALL' && w.awardCode !== aw) return false;
         if (pt !== 'ALL' && w.personnelType !== pt) return false;
         if (ag !== 'ALL' && w.agency !== ag) return false;
+        if (cf === 'CONFIRMED' && !w.confirmed) return false;
+        if (cf === 'PENDING' && w.confirmed) return false;
         if (q) {
           const hay = `${w.appCode} ${w.fullName} ${w.schoolOrOrg} ${w.position} ${w.agency} ${w.personnelType || ''} ${w.subCategory || ''}`.toLowerCase();
           if (!hay.includes(q)) return false;
@@ -3946,8 +3960,10 @@ window.PublicViews = (() => {
 
       const countBar = body.querySelector('#resCountBar');
       if (countBar) {
+        const filtConfirmed = indexed.filter(x => x.w.confirmed).length;
+        const filtPending = indexed.length - filtConfirmed;
         countBar.innerHTML = `
-          <span>พบรายชื่อ <strong>${indexed.length.toLocaleString()}</strong> รายการ${!showAllRows && indexed.length > RES_PAGE_SIZE ? ` (กำลังแสดงหน้าที่ ${resPage}/${totalPages})` : ''} • เรียงลำดับตามตัวอักษร (ก–ฮ)</span>
+          <span>พบรายชื่อ <strong>${indexed.length.toLocaleString()}</strong> รายการ (<span style="color:var(--ok-ink); font-weight:700;">ตอบรับแล้ว ${filtConfirmed.toLocaleString()}</span> • <span style="color:#92400E; font-weight:700;">รอการตอบรับ ${filtPending.toLocaleString()}</span>)${!showAllRows && indexed.length > RES_PAGE_SIZE ? ` • หน้าที่ ${resPage}/${totalPages}` : ''} • เรียงตามตัวอักษร (ก–ฮ)</span>
           ${indexed.length > RES_PAGE_SIZE ? `<button type="button" class="btn btn-secondary btn-sm" id="btnToggleResShowAll">${showAllRows ? 'แสดงทีละ 100 รายการ' : `แสดงทั้งหมด ${indexed.length.toLocaleString()} รายการ`}</button>` : ''}
         `;
         countBar.querySelector('#btnToggleResShowAll')?.addEventListener('click', () => {
@@ -3991,8 +4007,8 @@ window.PublicViews = (() => {
               <td style="white-space:nowrap;"><span class="badge badge-green">✓ ผ่านเกณฑ์ประเมิน 95 คะแนนขึ้นไป</span></td>
               <td style="white-space:nowrap;">
                 ${w.confirmed
-                  ? '<span class="badge badge-green">ตอบรับแล้ว</span>'
-                  : '<span class="badge badge-muted">รอตอบรับ</span>'}
+                  ? '<span class="badge badge-green">✓ ตอบรับแล้ว</span>'
+                  : '<span class="badge badge-amber">รอการตอบรับ</span>'}
               </td>
             </tr>
           `;
@@ -4051,6 +4067,7 @@ window.PublicViews = (() => {
     body.querySelector('#resAwardFilter').addEventListener('change', () => { resPage = 1; renderTable(); });
     body.querySelector('#resPTypeFilter').addEventListener('change', () => { resPage = 1; renderTable(); });
     body.querySelector('#resAgencyFilter').addEventListener('change', () => { resPage = 1; renderTable(); });
+    body.querySelector('#resConfirmFilter')?.addEventListener('change', () => { resPage = 1; renderTable(); });
     body.querySelector('#btnOpenPublicCorrectionModal')?.addEventListener('click', () => openPublicIdentityLockedCorrectionModal(''));
     body.querySelector('#btnOpenObjectionModal')?.addEventListener('click', () => openPublicObjectionModal(winners));
   }
@@ -5558,37 +5575,42 @@ window.PublicViews = (() => {
     if (canvas) {
       const ctx = canvas.getContext('2d');
       const img = new Image();
-      img.onload = () => {
+      img.onload = async () => {
+        try {
+          if (document.fonts && document.fonts.ready) {
+            await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 900))]);
+          }
+        } catch (e) {}
         if (loadMsg) loadMsg.style.display = 'none';
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.drawImage(img, 0, 0, 693, 919);
 
-        const drawFitText = (text, cx, cy, maxW, startPx, minPx, color, fontSpec) => {
-          ctx.save();
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillStyle = color;
-          let fs = startPx;
-          ctx.font = fontSpec(fs);
-          while (ctx.measureText(text).width > maxW && fs > minPx) {
-            fs -= 0.5;
-            ctx.font = fontSpec(fs);
-          }
-          ctx.fillText(text, cx, cy);
-          ctx.restore();
-        };
-
         const fontSans = (px) => `700 ${px}px "Noto Sans Thai", "Sarabun", "Tahoma", sans-serif`;
         const fontTitle = (px) => `italic 700 ${px}px "Noto Sans Thai", "Sarabun", "Tahoma", sans-serif`;
+        const fontNote = (px) => `600 ${px}px "Noto Sans Thai", "Sarabun", "Tahoma", sans-serif`;
 
-        // 1. ชื่อ–นามสกุลของเจ้าตัวบนแถบสีชมพู
-        drawFitText(fullName, 341, 433, 232, 20.5, 12, '#3B114A', fontSans);
-        // 2. ตำแหน่งดีเด่นบนโล่ (ตัวเลขไทย ๒๕๖๙ ตามต้นแบบโล่จริง)
-        drawFitText(thaiPlaqueTitle, 346, 478, 296, 17, 11.5, '#3B1846', fontTitle);
-        // 3. ชื่อประเภทรางวัลบนแถบม่วง
-        drawFitText(ribbonAward, 345.5, 544.5, 224, 21, 12.5, '#FFFFFF', fontSans);
-        // 4. หมายเหตุภาพจำลองใต้ฐานโล่ (ติดไปกับภาพเมื่อดาวน์โหลด .png)
-        drawFitText('* เป็นเพียงภาพจำลอง อาจคลาดเคลื่อนจากโล่รางวัลจริง 90%', 346.5, 908, 620, 14.5, 11, '#4C1D95', (px) => `600 ${px}px "Noto Sans Thai", "Sarabun", sans-serif`);
+        // ใช้ drawCenteredCanvasText แบบ manual left-anchor + DOM width measurement
+        // เพื่อป้องกันบั๊ก iOS Safari WebKit ที่ ctx.textAlign='center' เลื่อนข้อความภาษาไทยไปทางขวา
+        drawCenteredCanvasText(ctx, fullName, 341, 433, 232, 20, 12, '#3B114A', fontSans);
+        drawCenteredCanvasText(ctx, thaiPlaqueTitle, 346, 478, 296, 17, 11, '#3B1846', fontTitle);
+        drawCenteredCanvasText(ctx, ribbonAward, 345, 545, 224, 21, 12, '#FFFFFF', fontSans);
+        // แถบหมายเหตุพื้นสว่างคมชัดอ่านง่ายทั้งบนพื้นหลังสีเข้มและเมื่อดาวน์โหลดภาพ .png (ใช้ arcTo รองรับ iOS ทุกรุ่น)
+        ctx.save();
+        ctx.fillStyle = 'rgba(255, 251, 235, 0.94)';
+        ctx.strokeStyle = 'rgba(217, 119, 6, 0.45)';
+        ctx.lineWidth = 1.5;
+        const bx = 76, by = 892, bw = 541, bh = 24, br = 12;
+        ctx.beginPath();
+        ctx.moveTo(bx + br, by);
+        ctx.arcTo(bx + bw, by, bx + bw, by + bh, br);
+        ctx.arcTo(bx + bw, by + bh, bx, by + bh, br);
+        ctx.arcTo(bx, by + bh, bx, by, br);
+        ctx.arcTo(bx, by, bx + bw, by, br);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+        drawCenteredCanvasText(ctx, '* เป็นเพียงภาพจำลอง อาจคลาดเคลื่อนจากโล่รางวัลจริง 90%', 346, 904, 520, 13, 10, '#92400E', fontNote);
       };
       img.onerror = () => {
         if (loadMsg) loadMsg.textContent = 'ไม่สามารถโหลดภาพต้นแบบโล่รางวัลได้ กรุณาลองใหม่อีกครั้ง';
@@ -5612,6 +5634,55 @@ window.PublicViews = (() => {
       if (typeof onQuickPickPlaqueBox === 'function') onQuickPickPlaqueBox();
       window.App.closeModal();
     });
+  }
+
+  /**
+   * วัดความกว้างข้อความภาษาไทยด้วย DOM layout จริง + วาดจัดกึ่งกลางแบบ left-anchor
+   * (ป้องกันบั๊ก iOS Safari WebKit ที่ ctx.textAlign='center' เลื่อนข้อความภาษาไทยไปทางขวา)
+   */
+  function measureThaiCanvasWidth(ctx, text, fontStr) {
+    let domW = 0;
+    try {
+      if (document && document.body) {
+        let probe = document.getElementById('__ubnCanvasTextProbe');
+        if (!probe) {
+          probe = document.createElement('span');
+          probe.id = '__ubnCanvasTextProbe';
+          probe.setAttribute('aria-hidden', 'true');
+          probe.style.cssText = 'position:fixed;left:-99999px;top:-99999px;visibility:hidden;white-space:nowrap;pointer-events:none;padding:0;margin:0;border:0;letter-spacing:0;line-height:1;';
+          document.body.appendChild(probe);
+        }
+        probe.style.font = fontStr;
+        probe.textContent = text;
+        domW = probe.getBoundingClientRect().width || 0;
+      }
+    } catch (e) {}
+    ctx.font = fontStr;
+    const m = ctx.measureText(text);
+    const canvasW = m ? m.width : 0;
+    return domW > 0 ? domW : canvasW;
+  }
+
+  function drawCenteredCanvasText(ctx, text, cx, cy, maxW, startPx, minPx, color, makeFont, baseline = 'middle') {
+    const str = String(text || '');
+    ctx.save();
+    ctx.direction = 'ltr';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = baseline;
+    ctx.fillStyle = color;
+    let fs = Math.round(startPx);
+    const minInt = Math.max(8, Math.round(minPx));
+    let fontStr = makeFont(fs);
+    let w = measureThaiCanvasWidth(ctx, str, fontStr);
+    while (maxW > 0 && w > maxW && fs > minInt) {
+      fs -= 1;
+      fontStr = makeFont(fs);
+      w = measureThaiCanvasWidth(ctx, str, fontStr);
+    }
+    ctx.font = fontStr;
+    ctx.fillText(str, Math.round(cx - w / 2), Math.round(cy));
+    ctx.restore();
+    return { fs, width: w };
   }
 
   /**
@@ -5834,6 +5905,11 @@ window.PublicViews = (() => {
    * วาดการ์ดใบจองสไตล์ตั๋วคอนเสิร์ต VIP ความละเอียดสูง (1320 × 620 px) แล้วดาวน์โหลดเป็นไฟล์ .png
    */
   async function downloadVipConcertTicketPng(t) {
+    try {
+      if (document.fonts && document.fonts.ready) {
+        await Promise.race([document.fonts.ready, new Promise(r => setTimeout(r, 900))]);
+      }
+    } catch (e) {}
     const W = 1320, H = 620, STUB_X = 930, R = 28, NR = 24;
     const canvas = document.createElement('canvas');
     canvas.width = W; canvas.height = H;
@@ -6019,17 +6095,15 @@ window.PublicViews = (() => {
     drawFitLeft('หมายเหตุ: โปรดตรวจสอบชื่อ–สกุลและตำแหน่งให้ครบถ้วน หากข้อมูลบนโล่/เกียรติบัตรจริงผิดพลาดจากข้อมูลที่ยืนยันไว้', 42, 526, 15.5, 12, '600', '#FDE68A');
     drawFitLeft('ผู้ได้รับรางวัลจะต้องเป็นผู้รับผิดชอบค่าใช้จ่ายในการจัดทำโล่รางวัลหรือเกียรติบัตรใหม่ด้วยตนเอง (แจ้งแก้ไขภายใน 3 ม.ค. 2570)', 42, 550, 15.5, 12, '700', '#FEF08A');
 
-    // RIGHT STUB (x = STUB_X..W)
+    // RIGHT STUB (x = STUB_X..W) — ใช้ drawCenteredCanvasText ทั้งหมดเพื่อให้จัดกึ่งกลางเป๊ะบน iOS Safari และทุกอุปกรณ์
     const scx = STUB_X + (W - STUB_X) / 2;
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#FDE047'; ctx.font = '800 14px ' + FONT;
-    ctx.fillText('ADMIT ONE • VIP RECIPIENT', scx, 36);
+    const mkFont = (w) => (px) => `${w} ${px}px ${FONT}`;
+    drawCenteredCanvasText(ctx, 'ADMIT ONE • VIP RECIPIENT', scx, 43, W - STUB_X - 40, 14, 11, '#FDE047', mkFont('800'));
 
     drawRR(STUB_X + 36, 66, W - STUB_X - 72, 46, 11);
     ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill();
     ctx.strokeStyle = 'rgba(253,224,71,0.55)'; ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = '#FFFFFF'; ctx.font = '800 22px ' + FONT; ctx.textBaseline = 'middle';
-    ctx.fillText(t.appCode, scx, 89);
+    drawCenteredCanvasText(ctx, t.appCode, scx, 89, W - STUB_X - 92, 22, 14, '#FFFFFF', mkFont('800'));
 
     // ZONE & SEAT BOXES (2-column VIP concert seat strip)
     const sbGap = 10, sbTotalW = W - STUB_X - 72, sbW = Math.floor((sbTotalW - sbGap) / 2), sbY = 124, sbH = 68;
@@ -6040,14 +6114,8 @@ window.PublicViews = (() => {
       drawRR(b.x, sbY, sbW, sbH, 10);
       ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fill();
       ctx.strokeStyle = 'rgba(253,224,71,0.45)'; ctx.lineWidth = 1.5; ctx.stroke();
-      ctx.fillStyle = '#DDD0F8'; ctx.font = '700 12px ' + FONT; ctx.textBaseline = 'top';
-      ctx.fillText(b.lbl, b.x + sbW / 2, sbY + 10);
-      ctx.fillStyle = '#FDE047';
-      let vPx = 17;
-      ctx.font = `800 ${vPx}px ${FONT}`;
-      while (ctx.measureText(b.val).width > sbW - 12 && vPx > 11.5) { vPx -= 0.5; ctx.font = `800 ${vPx}px ${FONT}`; }
-      ctx.textBaseline = 'middle';
-      ctx.fillText(b.val, b.x + sbW / 2, sbY + 46);
+      drawCenteredCanvasText(ctx, b.lbl, b.x + sbW / 2, sbY + 18, sbW - 10, 12, 10, '#DDD0F8', mkFont('700'));
+      drawCenteredCanvasText(ctx, b.val, b.x + sbW / 2, sbY + 46, sbW - 12, 17, 11, '#FDE047', mkFont('800'));
     });
 
     // White barcode box
@@ -6060,13 +6128,10 @@ window.PublicViews = (() => {
     bc.bars.forEach(b => {
       ctx.fillRect(bcX + 14 + b.x * scaleX, bcY + 12, Math.max(1.5, b.w * scaleX), 50);
     });
-    ctx.fillStyle = '#1E0845'; ctx.font = '700 14px ' + FONT; ctx.textBaseline = 'top';
-    ctx.fillText(t.appCode, scx, bcY + 68);
+    drawCenteredCanvasText(ctx, t.appCode, scx, bcY + 76, bcBoxW - 20, 14, 11, '#1E0845', mkFont('700'));
 
-    ctx.fillStyle = '#DDD0F8'; ctx.font = '600 17px ' + FONT;
-    ctx.fillText('ยอดจองรวมทั้งสิ้น', scx, 320);
-    ctx.fillStyle = '#FDE047'; ctx.font = '800 42px ' + FONT;
-    ctx.fillText(`${Number(t.totalAmt || 0).toLocaleString()} บาท`, scx, 348);
+    drawCenteredCanvasText(ctx, 'ยอดจองรวมทั้งสิ้น', scx, 328, W - STUB_X - 48, 17, 13, '#DDD0F8', mkFont('600'));
+    drawCenteredCanvasText(ctx, `${Number(t.totalAmt || 0).toLocaleString()} บาท`, scx, 370, W - STUB_X - 44, 42, 26, '#FDE047', mkFont('800'));
 
     // Verification Stamp Pill on Stub
     const badgeW = 314, badgeH = 46, badgeX = scx - badgeW / 2, badgeY = 434;
@@ -6075,12 +6140,9 @@ window.PublicViews = (() => {
     ctx.fill();
     ctx.strokeStyle = t.isVerified ? '#6EE7B7' : '#FDE047';
     ctx.lineWidth = 2; ctx.stroke();
-    ctx.fillStyle = t.isVerified ? '#A7F3D0' : '#FEF08A';
-    ctx.font = '700 17.5px ' + FONT; ctx.textBaseline = 'middle';
-    ctx.fillText(t.isVerified ? '✓ เจ้าตัวยืนยันตัวสะกดถูกต้องแล้ว' : 'โปรดตรวจยืนยันตัวสะกดในระบบ', scx, badgeY + badgeH / 2);
+    drawCenteredCanvasText(ctx, t.isVerified ? '✓ เจ้าตัวยืนยันตัวสะกดถูกต้องแล้ว' : 'โปรดตรวจยืนยันตัวสะกดในระบบ', scx, badgeY + badgeH / 2, badgeW - 24, 17, 12, t.isVerified ? '#A7F3D0' : '#FEF08A', mkFont('700'));
 
-    ctx.fillStyle = 'rgba(233,213,255,0.75)'; ctx.font = '500 13.5px ' + FONT;
-    ctx.fillText('เลขที่นั่งจะอัปเดตอัตโนมัติเมื่อประกาศผังที่นั่ง', scx, 530);
+    drawCenteredCanvasText(ctx, 'เลขที่นั่งจะอัปเดตอัตโนมัติเมื่อประกาศผังที่นั่ง', scx, 530, W - STUB_X - 36, 14, 11, 'rgba(233,213,255,0.82)', mkFont('500'));
     ctx.restore();
 
     try {

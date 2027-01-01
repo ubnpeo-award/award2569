@@ -129,10 +129,10 @@ window.App = (() => {
 
     if (annDateEl) {
       annDateEl.innerHTML = showAnnouncedNotice
-        ? `ตรวจสอบความถูกต้องของชื่อ–สกุล และประเภท <strong>ภายใน 3 ม.ค. 2570</strong> เพื่อจัดทำเกียรติบัตรและโล่รางวัล`
+        ? `ตรวจสอบชื่อ–สกุล ประเภท และ<strong>ตอบรับการเข้ารับรางวัล ภายในวันที่ 3 มกราคม 2570</strong> เพื่อจัดทำเกียรติบัตรและโล่รางวัล`
         : `<span class="tw">${U.escapeHtml(annDateText)}</span> <span class="tw">ทางเว็บไซต์นี้</span>`;
       const annLabel = annDateEl.closest('.entry-tl-copy')?.querySelector('strong');
-      if (annLabel && showAnnouncedNotice) annLabel.textContent = 'ตรวจสอบความถูกต้องรายชื่อ';
+      if (annLabel && showAnnouncedNotice) annLabel.textContent = 'ตรวจรายชื่อ & ตอบรับภายใน 3 ม.ค. 2570';
     }
 
     if (showAnnouncedNotice) {
@@ -145,16 +145,16 @@ window.App = (() => {
       const firstProse = dialog.querySelector('.entry-dialog-prose:not(.entry-dialog-prose-closing)');
       if (spotLead) spotLead.textContent = 'ผลการประเมิน';
       if (spotDisplay) spotDisplay.textContent = '95 คะแนนขึ้นไป';
-      if (spotSub) spotSub.textContent = 'เปิดตอบรับครบทั้ง 5 ประเภทรางวัลแล้ว';
+      if (spotSub) spotSub.textContent = 'เปิดตอบรับครบ 5 รางวัล ภายใน 3 ม.ค. 2570';
       if (firstProse) firstProse.textContent = 'สำนักงานศึกษาธิการจังหวัดอุบลราชธานี ขอแสดงความยินดีกับผู้ผ่านการประเมินทุกท่าน';
       if (statusLine) {
-        statusLine.innerHTML = `ประกาศรายชื่อผู้ผ่านการประเมิน ที่ได้รับคะแนน 95 คะแนนขึ้นไป • เปิดตอบรับครบ 5 รางวัลแล้ว`;
+        statusLine.innerHTML = `ประกาศรายชื่อผู้ผ่านการประเมิน ที่ได้รับคะแนน 95 คะแนนขึ้นไป • ตอบรับภายในวันที่ 3 มกราคม 2570`;
       }
       if (closingPara) {
-        closingPara.innerHTML = `รายชื่อเรียงลำดับตามตัวอักษร ขอให้ผู้ผ่านการคัดเลือกตรวจสอบความถูกต้องของคำนำหน้าชื่อ ชื่อ–นามสกุล และประเภทตามประกาศ <strong>ภายในวันที่ 3 มกราคม 2570</strong> เพื่อนำไปจัดทำเกียรติบัตรและโล่รางวัล และสามารถยืนยันตอบรับรางวัลได้ทันที`;
+        closingPara.innerHTML = `รายชื่อเรียงลำดับตามตัวอักษร ขอให้ผู้ผ่านการคัดเลือกตรวจสอบความถูกต้องของคำนำหน้าชื่อ ชื่อ–นามสกุล ประเภทตามประกาศ และ<strong>ยืนยันการตอบรับการเข้ารับรางวัล ภายในวันที่ 3 มกราคม 2570</strong> เพื่อนำไปจัดทำเกียรติบัตรและโล่รางวัล`;
       }
       if (applyDateEl) {
-        applyDateEl.innerHTML = `เปิดตอบรับครบ 5 รางวัล (เกียรติบัตร 100 บ. / โล่ 1,000 บ. / โล่+กล่อง 1,200 บ.)`;
+        applyDateEl.innerHTML = `เปิดตอบรับครบ 5 รางวัล <strong>ภายในวันที่ 3 มกราคม 2570</strong> (เกียรติบัตร 100 บ. / โล่ 1,000 บ. / โล่+กล่อง 1,200 บ.)`;
         const applyLabel = applyDateEl.closest('.entry-tl-copy')?.querySelector('strong');
         if (applyLabel) applyLabel.textContent = 'การตอบรับการเข้ารับรางวัล';
       }
@@ -165,7 +165,7 @@ window.App = (() => {
       }
       if (secButtons[1]) {
         secButtons[1].setAttribute('data-entry-route', 'confirm');
-        secButtons[1].textContent = 'ตอบรับรางวัล (ครบ 5 รางวัล)';
+        secButtons[1].textContent = 'ตอบรับรางวัล (ภายใน 3 ม.ค. 70)';
       }
     } else if (isExtendedOpen) {
       if (statusLine) {
