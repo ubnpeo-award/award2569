@@ -551,7 +551,7 @@ window.PublicViews = (() => {
                   >
                   <div class="hero-plaque-3d-wrap">
                     <img
-                      src="assets/plaque-3d-cutout.png?v=25691229d"
+                      src="assets/plaque-3d-cutout.png?v=25700101g"
                       alt="ภาพจำลองโล่รางวัลเกียรติยศทรงเสมา (ตัวอย่างชื่อสมมติ นางสาวสมหญิง รักเรียน)"
                       class="hero-plaque-cutout-img"
                       width="346"
@@ -591,27 +591,43 @@ window.PublicViews = (() => {
                 <div class="hero-plaque-copy">
                   <h2 class="hero-plaque-title">
                     <span class="tw">ตัวอย่างโล่รางวัลเกียรติยศ</span>
-                    <strong class="hero-plaque-sub tabular"><span class="tw">เปิดลงทะเบียนจองโล่ล่วงหน้า</span> • <span class="tw">งานวันครู ครั้งที่ 71</span></strong>
+                    <strong class="hero-plaque-sub tabular">${isAnnouncedHero ? '<span class="tw">เปิดตอบรับครบทั้ง 5 ประเภทรางวัลแล้ว</span> • <span class="tw">งานวันครู ครั้งที่ 71</span>' : '<span class="tw">เปิดลงทะเบียนจองโล่ล่วงหน้า</span> • <span class="tw">งานวันครู ครั้งที่ 71</span>'}</strong>
                   </h2>
 
                   <div class="hero-preorder-brief">
-                    <p class="hero-preorder-main">
-                      <span class="tw">เปิดให้ผู้ผ่านการตรวจเอกสารเบื้องต้น</span>
-                      <strong class="hero-key-gold tw">ลงทะเบียนตอบรับล่วงหน้า</strong>
-                      <span class="tw">เฉพาะผู้ประสงค์สั่งทำ</span>
-                      <strong class="hero-key-white tw">“โล่รางวัล”</strong>
-                      <span class="tw">และ</span>
-                      <strong class="hero-key-white tw">“โล่รางวัลพร้อมกล่อง”</strong>
-                      <span class="tw">เพื่อความรวดเร็ว</span><span class="tw">ในการจัดเตรียม</span><span class="tw">และผลิตให้ทันพิธีมอบรางวัล</span>
-                      <strong class="hero-key-gold tw">งานวันครู ครั้งที่ 71</strong>
-                    </p>
-                    <p class="hero-preorder-except">
-                      <span class="tw">ยกเว้น</span>
-                      <strong class="hero-key-gold tw">รางวัลอุบลคุรุคุณากรเพชรเสมา</strong>
-                      <span class="tw">เปิดลงทะเบียนในระบบได้ทันที</span>
-                      <span class="tw">หลังประกาศรายชื่ออย่างเป็นทางการ</span>
-                      <strong class="hero-key-white tw">${esc(annDateText)}</strong>
-                    </p>
+                    ${isAnnouncedHero ? `
+                      <p class="hero-preorder-main">
+                        <span class="tw">ผู้ผ่านการประเมิน (95 คะแนนขึ้นไป)</span>
+                        <strong class="hero-key-gold tw">ครบทั้ง 5 ประเภทรางวัล</strong>
+                        <span class="tw">สามารถตอบรับการเข้ารับรางวัลและเลือกสั่งทำ</span>
+                        <strong class="hero-key-white tw">เกียรติบัตร / โล่รางวัล / โล่รางวัลพร้อมกล่อง</strong>
+                        <span class="tw">พร้อม</span><strong class="hero-key-gold tw">กดดูตัวอย่างโล่ชื่อของท่านเอง</strong><span class="tw">ได้ทันทีในหน้าตอบรับรางวัล</span>
+                      </p>
+                      <p class="hero-preorder-except">
+                        <span class="tw">สำหรับ</span>
+                        <strong class="hero-key-gold tw">รางวัลอุบลคุรุคุณากรเพชรเสมา</strong>
+                        <span class="tw">เลือกสั่งทำโล่รางวัล (1,000 บาท) หรือโล่พร้อมกล่อง (1,200 บาท)</span>
+                        <span class="tw">และสามารถเลือกเกียรติบัตร (100 บาท) เพิ่มเติมคู่กันได้</span>
+                      </p>
+                    ` : `
+                      <p class="hero-preorder-main">
+                        <span class="tw">เปิดให้ผู้ผ่านการตรวจเอกสารเบื้องต้น</span>
+                        <strong class="hero-key-gold tw">ลงทะเบียนตอบรับล่วงหน้า</strong>
+                        <span class="tw">เฉพาะผู้ประสงค์สั่งทำ</span>
+                        <strong class="hero-key-white tw">“โล่รางวัล”</strong>
+                        <span class="tw">และ</span>
+                        <strong class="hero-key-white tw">“โล่รางวัลพร้อมกล่อง”</strong>
+                        <span class="tw">เพื่อความรวดเร็ว</span><span class="tw">ในการจัดเตรียม</span><span class="tw">และผลิตให้ทันพิธีมอบรางวัล</span>
+                        <strong class="hero-key-gold tw">งานวันครู ครั้งที่ 71</strong>
+                      </p>
+                      <p class="hero-preorder-except">
+                        <span class="tw">ยกเว้น</span>
+                        <strong class="hero-key-gold tw">รางวัลอุบลคุรุคุณากรเพชรเสมา</strong>
+                        <span class="tw">เปิดลงทะเบียนในระบบได้ทันที</span>
+                        <span class="tw">หลังประกาศรายชื่ออย่างเป็นทางการ</span>
+                        <strong class="hero-key-white tw">${esc(annDateText)}</strong>
+                      </p>
+                    `}
                   </div>
 
                   <div class="hero-plaque-price-grid">
@@ -626,7 +642,7 @@ window.PublicViews = (() => {
                   </div>
 
                   <p class="hero-plaque-disclaimer">
-                    <strong class="tw">*ภาพจำลองโล่รางวัลเกียรติยศ</strong>
+                    <strong class="tw">*หมายเหตุ: เป็นเพียงภาพจำลอง อาจคลาดเคลื่อนจากโล่รางวัลจริง 90%</strong>
                     <span class="tw">(ตัวอย่างชื่อสมมติ “นางสาวสมหญิง รักเรียน” •</span>
                     <span class="tw">รูปแบบจริงจัดพิมพ์ตามประเภทรางวัลและชื่อผู้ได้รับรางวัล)</span>
                   </p>
@@ -663,13 +679,13 @@ window.PublicViews = (() => {
             <div class="hero-actions-grid">
               ${isAnnouncedHero ? `
                 <a href="#results" class="btn btn-gold hero-eq-btn" data-route="results">
-                  ${U.icon('award', 17)}<span>ตรวจรายชื่อประกาศผล (95+ คะแนน)</span>
+                  ${U.icon('award', 17)}<span>ตรวจรายชื่อประกาศผล (95+)</span>
                 </a>
                 <a href="#confirm" class="btn btn-line-green hero-eq-btn" data-route="confirm">
-                  ${U.icon('checkCircle', 17)}<span>ตอบรับรางวัล (ครบ 5 รางวัล + เกียรติบัตร/โล่)</span>
+                  ${U.icon('checkCircle', 17)}<span>ตอบรับรางวัล (ครบ 5 รางวัล)</span>
                 </a>
                 <a href="#status" class="btn btn-ghost-light hero-eq-btn" data-route="status">
-                  ${U.icon('search', 17)}<span>ตรวจสถานะ / แจ้งแก้ไขชื่อ–ประเภท</span>
+                  ${U.icon('search', 17)}<span>ตรวจสถานะ / แจ้งแก้ไขชื่อ</span>
                 </a>
                 <a href="${pdfAnn.url}" target="_blank" rel="noopener" class="btn btn-ghost-light hero-eq-btn">
                   ${U.icon('fileText', 17)}<span>อ่านประกาศหลักเกณฑ์ (PDF)</span>
@@ -717,7 +733,7 @@ window.PublicViews = (() => {
             <div class="hero-sub-links">
               <a href="${pdfAnn.url}" target="_blank" rel="noopener">${U.icon('fileText', 14)}<span>อ่านประกาศหลักเกณฑ์ฉบับเต็ม (PDF 14 หน้า)</span></a>
               <span class="hero-sub-sep" aria-hidden="true">•</span>
-              <a href="#results" data-route="results">${U.icon('calendar', 14)}<span>${isAnnouncedHero ? 'ประกาศรายชื่อผู้ผ่านการประเมินแล้ว • คัดค้านได้ภายใน 3 ม.ค. 2570' : `กำหนดประกาศผล ${esc(annShortText)}`}</span></a>
+              <a href="#results" data-route="results">${U.icon('calendar', 14)}<span>${isAnnouncedHero ? 'ประกาศรายชื่อผู้ผ่านการประเมินแล้ว • ตรวจความถูกต้องชื่อ–สกุล ภายใน 3 ม.ค. 2570' : `กำหนดประกาศผล ${esc(annShortText)}`}</span></a>
             </div>
           </div>
         </div>
@@ -4496,6 +4512,8 @@ window.PublicViews = (() => {
         awardCode: aw.code,
         awardName: aw.name,
         fullName: 'นายตัวอย่าง ทดสอบระบบ',
+        personnelType: 'ประเภทครู',
+        subCategory: '(9) ภาษาต่างประเทศ',
         position: 'ครูชำนาญการพิเศษ',
         schoolOrOrg: 'โรงเรียนตัวอย่างอุบลราชธานี',
         agency: 'สพป.อุบลราชธานี เขต 1',
@@ -4546,13 +4564,14 @@ window.PublicViews = (() => {
     const normAtt = (prevAtt === 'มารับด้วยตนเอง' || prevAtt === 'ประสงค์เข้ารับรางวัลด้วยตนเอง')
       ? 'ประสงค์เข้ารับรางวัลด้วยตนเอง (งานวันครู ครั้งที่ 71)'
       : prevAtt;
-    const prevWantCert = certEnabled && (existing ? String(existing.wantCertificate || '').includes('ประสงค์รับเกียรติบัตร') : true);
+    const isPS = code === 'PS';
+    const prevWantCert = certEnabled && (existing ? String(existing.wantCertificate || '').includes('ประสงค์รับเกียรติบัตร') : !isPS);
     const prevWantPlaque = existing
       ? String(existing.wantPlaque || '').includes('ประสงค์รับโล่รางวัล')
       : (feeCfg.preselectPlaque === 'plaque');
     const prevWantPlaqueBox = existing
       ? String(existing.wantPlaqueBox || '').includes('ประสงค์รับโล่รางวัลพร้อมกล่อง')
-      : (feeCfg.preselectPlaque === 'plaqueBox');
+      : (feeCfg.preselectPlaque === 'plaqueBox' || (!existing && isPS));
 
     let attendanceOptionsHtml = '';
     if (isSelfOnly) {
@@ -4625,12 +4644,23 @@ window.PublicViews = (() => {
           </div>
         ` : ''}
 
-        ${existing ? `<div class="notice info">${U.icon('checkCircle', 18)}<div>ท่านได้บันทึกการตอบรับไว้แล้วเมื่อ ${U.formatThaiDateTime(existing.updatedAt)} (ยอดจอง ${Number(existing.totalAmount || existing.plaqueAmount || 0).toLocaleString()} บาท • แนบสลิปแล้ว ${existingSlips.length} ใบ) — สามารถตรวจสอบ แก้ไขรายการ หรือแนบสลิปโอนเงินเพิ่มเติมได้ด้านล่างโดยสลิปเดิมจะไม่ถูกลบ</div></div>` : ''}
+        ${existing ? `
+          <div class="notice ok" style="margin-bottom:10px;">
+            ${U.icon('checkCircle', 18)}
+            <div>ท่านได้บันทึกการตอบรับไว้แล้วเมื่อ ${U.formatThaiDateTime(existing.updatedAt)} (ยอดจอง ${Number(existing.totalAmount || existing.plaqueAmount || 0).toLocaleString()} บาท • แนบสลิปแล้ว ${existingSlips.length} ใบ) — ตรวจสอบการ์ดใบจองด้านล่างได้เลย หากต้องการเพิ่มรายการหรือแนบสลิปเพิ่มสามารถแก้ไขในแบบฟอร์มถัดลงไปโดยสลิปเดิมจะไม่ถูกลบ</div>
+          </div>
+          <div id="existingVipTicketHost"></div>
+        ` : ''}
 
         ${(!isPreview && !isPreOrder) ? renderNameEngravingVerificationCardHtml(winner, 'cnfNameFix', citizenId) : ''}
 
         <form id="winnerConfirmSubmitForm" novalidate>
-          <h3 style="margin:12px 0 14px; color:var(--purple-950);">1. ตรวจสอบข้อมูลสำหรับสลักบน${certEnabled ? 'เกียรติบัตร / โล่รางวัล' : 'โล่รางวัลเกียรติยศ'}</h3>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin:12px 0 14px;">
+            <h3 style="margin:0; color:var(--purple-950);">1. ตรวจสอบข้อมูลสำหรับสลักบน${certEnabled ? 'เกียรติบัตร / โล่รางวัล' : 'โล่รางวัลเกียรติยศ'}</h3>
+            <button type="button" class="btn btn-primary btn-sm" id="btnPreviewMyPlaqueTop" style="background:linear-gradient(135deg,#4C1D95,#7C3AED); border:1.5px solid #FACC15; color:#FFFFFF;">
+              ${U.icon('eye', 15)} ดูตัวอย่างโล่รางวัล (ชื่อของท่านเอง)
+            </button>
+          </div>
           <div class="form-grid" style="margin-bottom:20px;">
             <div class="field">
               <label for="wFullName">ชื่อ–สกุล (สำหรับพิมพ์ลง${certEnabled ? 'เกียรติบัตร/โล่รางวัล' : 'โล่รางวัล'}) <span class="req">*</span></label>
@@ -4680,13 +4710,22 @@ window.PublicViews = (() => {
             </div>
           </div>
 
-          <h3 style="margin:18px 0 8px; color:var(--purple-950);">3. ${certEnabled ? 'ตัวเลือกย่อยรายการรางวัลที่ประสงค์รับ (สามารถเลือกได้มากกว่า 1 ตัวเลือก)' : 'เลือกรูปแบบโล่รางวัลเกียรติยศที่ประสงค์สั่งจอง'}</h3>
-          <p style="margin:0 0 12px; font-size:0.86rem; color:var(--ink-muted);">${certEnabled ? 'กรุณาติ๊กเลือกอย่างน้อย 1 รายการ ระบบจะคำนวณยอดชำระทั้งหมดให้อัตโนมัติ' : 'กรุณาเลือกรูปแบบโล่รางวัลเกียรติยศ (1,000 บาท) หรือ โล่รางวัลเกียรติยศ พร้อมกล่องกำมะหยี่หรู (1,200 บาท) ระบบจะคำนวณยอดชำระทั้งหมดให้อัตโนมัติ'}</p>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin:18px 0 8px;">
+            <h3 style="margin:0; color:var(--purple-950);">3. ${certEnabled ? 'ตัวเลือกย่อยรายการรางวัลที่ประสงค์รับ (สามารถเลือกได้มากกว่า 1 ตัวเลือก)' : 'เลือกรูปแบบโล่รางวัลเกียรติยศที่ประสงค์สั่งจอง'}</h3>
+            <button type="button" class="btn btn-gold btn-sm" id="btnPreviewMyPlaque">${U.icon('award', 15)} กดดูตัวอย่างโล่ชื่อของท่านเอง</button>
+          </div>
+          ${isPS && certEnabled ? `
+            <div class="notice gold" style="margin-bottom:12px;">
+              ${U.icon('lock', 17)}
+              <div><strong>ข้อกำหนดเฉพาะรางวัลอุบลคุรุคุณากรเพชรเสมา:</strong> กรุณาเลือก <strong>“โล่รางวัลเกียรติยศ (${plaqueFeeVal.toLocaleString()} บาท)”</strong> หรือ <strong>“โล่รางวัลพร้อมกล่อง (${plaqueBoxFeeVal.toLocaleString()} บาท)”</strong> ด้วยเสมอ <em>(หากประสงค์รับเกียรติบัตร ต้องเลือกคู่กับโล่รางวัลหรือโล่พร้อมกล่องด้วย ไม่สามารถเลือกเฉพาะเกียรติบัตรเพียงอย่างเดียวได้)</em></div>
+            </div>
+          ` : ''}
+          <p style="margin:0 0 12px; font-size:0.86rem; color:var(--ink-muted);">${isPS && certEnabled ? 'สำหรับรางวัลอุบลคุรุคุณากรเพชรเสมา กรุณาเลือกโล่รางวัล (1,000 บาท) หรือโล่พร้อมกล่อง (1,200 บาท) และสามารถติ๊กเลือกเกียรติบัตร (100 บาท) เพิ่มเติมคู่กันได้' : (certEnabled ? 'กรุณาติ๊กเลือกอย่างน้อย 1 รายการ ระบบจะคำนวณยอดชำระทั้งหมดให้อัตโนมัติ' : 'กรุณาเลือกรูปแบบโล่รางวัลเกียรติยศ (1,000 บาท) หรือ โล่รางวัลเกียรติยศ พร้อมกล่องกำมะหยี่หรู (1,200 บาท) ระบบจะคำนวณยอดชำระทั้งหมดให้อัตโนมัติ')}</p>
           <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:20px;">
             ${certEnabled ? `
               <label class="check-box-row" style="background:#FFFFFF;">
                 <input type="checkbox" id="chkWantCert" ${prevWantCert ? 'checked' : ''}>
-                <span><strong>ประสงค์รับเกียรติบัตร</strong> — ค่าใช้จ่าย <strong class="tabular" style="color:var(--purple-900);">${certFeeVal.toLocaleString()} บาท</strong></span>
+                <span><strong>ประสงค์รับเกียรติบัตร</strong> — ค่าใช้จ่าย <strong class="tabular" style="color:var(--purple-900);">${certFeeVal.toLocaleString()} บาท</strong>${isPS ? ' <em style="color:#92400E; font-size:0.82rem;">(เลือกเพิ่มคู่กับโล่รางวัลหรือโล่พร้อมกล่อง)</em>' : ''}</span>
               </label>
             ` : ''}
             <label class="check-box-row" style="background:var(--gold-50); border-color:var(--gold-400);">
@@ -4780,9 +4819,21 @@ window.PublicViews = (() => {
             <div id="newSlipsContainer"></div>
           </div>
 
-          <div class="field full" style="margin:18px 0 20px;">
+          <div class="field full" style="margin:18px 0 14px;">
             <label for="wNote">หมายเหตุเพิ่มเติม (ถ้ามี)</label>
             <input type="text" id="wNote" value="${esc(existing?.note || '')}" placeholder="เช่น ข้อมูลเพิ่มเติมสำหรับวันงานหรือการจัดส่ง">
+          </div>
+
+          <div style="margin:0 0 18px; padding:14px 16px; background:#FFFBEB; border:1.5px solid #F59E0B; border-radius:12px;">
+            <div style="font-size:0.85rem; color:#78350F; line-height:1.58; margin-bottom:10px;">
+              <strong style="color:#9A3412;">⚠️ ข้อตกลงและหมายเหตุสำคัญ (โปรดตรวจสอบข้อมูลทุกครั้งก่อนยืนยัน):</strong><br>
+              ขอให้ผู้ได้รับรางวัลทุกท่านตรวจสอบความถูกต้องของ <strong>คำนำหน้าชื่อ ชื่อ–นามสกุล ตำแหน่ง และประเภทรางวัล</strong> อย่างละเอียด หากพบข้อผิดพลาดกรุณาแก้ไขหรือแจ้งขอแก้ไขภายในวันที่ <strong>3 มกราคม 2570</strong>
+              <strong style="color:#991B1B;"> ทั้งนี้ หากข้อมูลบนโล่รางวัลหรือเกียรติบัตรฉบับจริงผิดพลาดอันเกิดจากข้อมูลที่ท่านยืนยันไว้ไม่ถูกต้อง ผู้ได้รับรางวัลจะต้องเป็นผู้รับผิดชอบค่าใช้จ่ายในการจัดทำใหม่ด้วยตนเอง</strong>
+            </div>
+            <label style="display:flex; align-items:flex-start; gap:10px; cursor:pointer; font-size:0.88rem; font-weight:700; color:var(--purple-950); background:#FFFFFF; padding:10px 12px; border-radius:9px; border:1px solid #FCD34D;">
+              <input type="checkbox" id="chkConfirmNameLiability" style="width:19px; height:19px; margin-top:2px; accent-color:#15803D; flex-shrink:0;">
+              <span>ข้าพเจ้าได้ตรวจสอบ คำนำหน้าชื่อ ชื่อ–นามสกุล ตำแหน่ง และรายการที่สั่งจองถูกต้องครบถ้วนทุกประการแล้ว และรับทราบเงื่อนไขความรับผิดชอบข้างต้น</span>
+            </label>
           </div>
 
           <div id="confirmUploadProgress" class="upload-progress hidden" style="margin-bottom:16px;">
@@ -4805,6 +4856,39 @@ window.PublicViews = (() => {
           if (wInp) wInp.value = nc.requestedFullName;
         }
       });
+    }
+
+    // หากเคยตอบรับไว้แล้ว แสดงการ์ดใบจองสไตล์ตั๋วคอนเสิร์ต VIP ด้านบนทันที พร้อมช่องติ๊กยืนยันชื่อและปุ่มขอแก้ไข
+    if (existing) {
+      const exTicketHost = host.querySelector('#existingVipTicketHost');
+      if (exTicketHost) {
+        renderVipConcertTicketSection(exTicketHost, {
+          winner,
+          confirmation: existing,
+          slips: existingSlips,
+          wantCert: String(existing.wantCertificate || '').includes('ประสงค์รับเกียรติบัตร') || Number(existing.certFee || 0) > 0,
+          wantPlaque: String(existing.wantPlaque || '').includes('ประสงค์รับโล่รางวัล') || Number(existing.plaqueFee || 0) > 0,
+          wantPlaqueBox: String(existing.wantPlaqueBox || '').includes('ประสงค์รับโล่รางวัลพร้อมกล่อง') || Number(existing.plaqueBoxFee || 0) > 0,
+          certFee: Number(existing.certFee || certFeeVal),
+          plaqueFee: Number(existing.plaqueFee || plaqueFeeVal),
+          plaqueBoxFee: Number(existing.plaqueBoxFee || plaqueBoxFeeVal),
+          shippingFee: Number(existing.shippingFee || 0),
+          isPreview,
+          citizenId,
+          onRequestNameFix: () => {
+            const box = host.querySelector('#cnfNameFix_card') || host.querySelector('#wFullName');
+            if (box) {
+              box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              const toggleBtn = host.querySelector('#cnfNameFix_btnToggle');
+              if (toggleBtn) toggleBtn.click();
+              else host.querySelector('#wFullName')?.focus();
+            } else {
+              openPublicIdentityLockedCorrectionModal(winner.appCode);
+            }
+          },
+          onPreviewPlaque: () => openPersonalizedPlaquePreviewModal(Object.assign({}, winner, { fullName: existing.confirmedFullName || winner.fullName, position: existing.confirmedPosition || winner.position }))
+        });
+      }
     }
 
     const newSlipsContainer = host.querySelector('#newSlipsContainer');
@@ -4989,9 +5073,43 @@ window.PublicViews = (() => {
     });
 
     host.querySelectorAll('input[name="attendanceType"]').forEach(r => r.addEventListener('change', calcAndRenderFees));
-    host.querySelector('#chkWantCert')?.addEventListener('change', calcAndRenderFees);
-    host.querySelector('#chkWantPlaque')?.addEventListener('change', calcAndRenderFees);
-    host.querySelector('#chkWantPlaqueBox')?.addEventListener('change', calcAndRenderFees);
+    const chkCertEl = host.querySelector('#chkWantCert');
+    const chkPlaqueEl = host.querySelector('#chkWantPlaque');
+    const chkPlaqueBoxEl = host.querySelector('#chkWantPlaqueBox');
+
+    // ล็อกกฎรางวัลอุบลคุรุคุณากรเพชรเสมา (PS): ถ้าติ๊กเกียรติบัตร ต้องมีโล่ หรือโล่พร้อมกล่อง คู่ด้วยเสมอ!
+    const enforcePsPlaqueLock = (changedId) => {
+      if (!isPS) return;
+      const cOn = !!chkCertEl?.checked;
+      const pOn = !!chkPlaqueEl?.checked;
+      const pbOn = !!chkPlaqueBoxEl?.checked;
+      if (changedId === 'cert' && cOn && !pOn && !pbOn) {
+        if (chkPlaqueBoxEl) chkPlaqueBoxEl.checked = true;
+        window.App.toast('รางวัลอุบลคุรุคุณากรเพชรเสมา: ระบบเลือกโล่รางวัลพร้อมกล่องคู่ให้ด้วย (สามารถเปลี่ยนเป็นเฉพาะโล่ 1,000 บาทได้)', 'info');
+      } else if ((changedId === 'plaque' || changedId === 'plaqueBox') && cOn && !pOn && !pbOn) {
+        if (changedId === 'plaque' && chkPlaqueEl) chkPlaqueEl.checked = true;
+        if (changedId === 'plaqueBox' && chkPlaqueBoxEl) chkPlaqueBoxEl.checked = true;
+        window.App.toast('สำหรับรางวัลอุบลคุรุคุณากรเพชรเสมา หากรับเกียรติบัตรต้องเลือกโล่รางวัลหรือโล่พร้อมกล่องอย่างน้อย 1 รายการด้วยครับ', 'warn');
+      }
+    };
+    chkCertEl?.addEventListener('change', () => { enforcePsPlaqueLock('cert'); calcAndRenderFees(); });
+    chkPlaqueEl?.addEventListener('change', () => { enforcePsPlaqueLock('plaque'); calcAndRenderFees(); });
+    chkPlaqueBoxEl?.addEventListener('change', () => { enforcePsPlaqueLock('plaqueBox'); calcAndRenderFees(); });
+
+    const openMyPlaquePreview = () => {
+      const liveName = (host.querySelector('#wFullName')?.value || winner.fullName || '').trim();
+      const livePos = (host.querySelector('#wPosition')?.value || winner.position || '').trim();
+      openPersonalizedPlaquePreviewModal(
+        Object.assign({}, winner, { fullName: liveName, position: livePos }),
+        () => {
+          if (chkPlaqueBoxEl) chkPlaqueBoxEl.checked = true;
+          calcAndRenderFees();
+          window.App.toast('เลือกโล่รางวัลพร้อมกล่องกำมะหยี่ (1,200 บาท) ให้เรียบร้อยแล้ว', 'ok');
+        }
+      );
+    };
+    host.querySelector('#btnPreviewMyPlaqueTop')?.addEventListener('click', openMyPlaquePreview);
+    host.querySelector('#btnPreviewMyPlaque')?.addEventListener('click', openMyPlaquePreview);
     calcAndRenderFees();
 
     host.querySelector('#winnerConfirmSubmitForm')?.addEventListener('submit', async (e) => {
@@ -5011,10 +5129,20 @@ window.PublicViews = (() => {
         window.App.toast('กรุณากรอกข้อมูลชื่อ–สกุล ตำแหน่ง สถานศึกษา และเบอร์โทรศัพท์ให้ครบถ้วน', 'err');
         return;
       }
+      if (!host.querySelector('#chkConfirmNameLiability')?.checked) {
+        window.App.toast('กรุณาติ๊กถูกช่องยืนยันการตรวจสอบความถูกต้องของชื่อ–สกุลและรับทราบเงื่อนไขก่อนกดยืนยัน', 'err');
+        host.querySelector('#chkConfirmNameLiability')?.focus();
+        return;
+      }
       if (!state.wantCert && !state.wantPlaque && !state.wantPlaqueBox) {
         window.App.toast(certEnabled
           ? 'กรุณาติ๊กเลือกอย่างน้อย 1 รายการ (เกียรติบัตร / โล่รางวัล / โล่รางวัลพร้อมกล่อง)'
           : 'กรุณาเลือกรูปแบบโล่รางวัลเกียรติยศอย่างน้อย 1 รายการ (1,000 บาท หรือ 1,200 บาท)', 'err');
+        return;
+      }
+      if (isPS && !state.wantPlaque && !state.wantPlaqueBox) {
+        window.App.toast('สำหรับรางวัลอุบลคุรุคุณากรเพชรเสมา กรุณาเลือก “โล่รางวัล (1,000 บาท)” หรือ “โล่รางวัลพร้อมกล่อง (1,200 บาท)” ด้วย (ไม่สามารถเลือกเฉพาะเกียรติบัตรเพียงอย่างเดียวได้)', 'err');
+        chkPlaqueBoxEl?.focus();
         return;
       }
       if (state.isNom && !proxyName) {
@@ -5101,57 +5229,82 @@ window.PublicViews = (() => {
       const renderReceipt = (c, finalSlips) => {
         const slipsAll = Array.isArray(finalSlips) ? finalSlips : [];
         const slipsSum = slipsAll.reduce((acc, x) => acc + Number(x.amount || 0), 0);
-        const itemsList = [
-          state.wantCert ? `เกียรติบัตร (${state.cFee.toLocaleString()} บาท)` : '',
-          state.wantPlaque ? `โล่รางวัลเกียรติยศ (${state.pFee.toLocaleString()} บาท)` : '',
-          state.wantPlaqueBox ? `โล่รางวัลเกียรติยศ พร้อมกล่องกำมะหยี่หรู (${state.pbFee.toLocaleString()} บาท)` : '',
-          state.isPostal ? `ค่าจัดส่งไปรษณีย์ (${state.sFee.toLocaleString()} บาท)` : ''
-        ].filter(Boolean).join(' • ');
 
         host.innerHTML = `
           <div class="receipt-box" style="margin-top:10px;">
-            <div class="notice ${isPreview ? 'info' : 'ok'}" style="margin-bottom:16px;">
+            <div class="notice ${isPreview ? 'info' : 'ok'}" style="margin-bottom:14px;">
               ${U.icon('checkCircle', 22)}
               <div>
-                <strong>${isPreview ? '[ตัวอย่างใบยืนยันจากโหมดทดลอง — ไม่ได้บันทึกลง Google Sheet จริง]' : (isPreOrder ? 'บันทึกการสั่งจองโล่รางวัลเกียรติยศล่วงหน้าและสลิปเรียบร้อยแล้ว' : 'บันทึกแบบตอบรับการเข้ารับรางวัลและสลิปชำระเงินเรียบร้อยแล้ว')}</strong><br>
-                ท่านสามารถพิมพ์หรือบันทึกหน้านี้ไว้เป็นหลักฐานได้ทันที
+                <strong>${isPreview ? '[ตัวอย่างการ์ดใบจองจากโหมดทดลอง — ไม่ได้บันทึกลง Google Sheet จริง]' : (isPreOrder ? 'บันทึกการสั่งจองโล่รางวัลเกียรติยศล่วงหน้าและสลิปเรียบร้อยแล้ว' : 'บันทึกแบบตอบรับการเข้ารับรางวัลและสลิปชำระเงินเรียบร้อยแล้ว')}</strong><br>
+                โปรดตรวจสอบความถูกต้องของชื่อ–นามสกุลบนการ์ดใบจองด้านล่าง ติ๊กยืนยัน หรือคลิกขอแก้ไขได้ทันที และบันทึกการ์ดใบจองเก็บไว้ในมือถือ
               </div>
             </div>
-            <div class="table-wrap" style="margin-bottom:16px;">
-              <table class="data-table">
-                <tbody>
-                  <tr><th style="width:36%;">รหัสใบสมัคร</th><td><span class="code-chip">${esc(winner.appCode)}</span></td></tr>
-                  <tr><th>ประเภทรางวัล</th><td><strong>${esc(winner.awardName)}</strong></td></tr>
-                  <tr><th>ชื่อ–สกุล บน${certEnabled ? 'เกียรติบัตร/โล่รางวัล' : 'โล่รางวัลเกียรติยศ'}</th><td><strong>${esc(c.confirmedFullName)}</strong> (${esc(c.confirmedPosition)} • ${esc(c.confirmedOrg)})</td></tr>
-                  <tr><th>รูปแบบการรับรางวัล</th><td><strong>${esc(c.attendanceType)}</strong>${c.proxyName ? ` (ผู้เสนอชื่อมารับแทน: ${esc(c.proxyName)})` : ''}</td></tr>
-                  ${c.shippingAddress ? `<tr><th>ที่อยู่และเบอร์โทรจัดส่งไปรษณีย์</th><td>${esc(c.shippingAddress)}<br><strong>โทร. ${esc(U.formatThaiPhone(c.shippingPhone || c.phone))}</strong></td></tr>` : ''}
-                  <tr><th>รายการที่เลือก</th><td>${esc(itemsList)}</td></tr>
-                  <tr><th>ยอดจองรวมทั้งสิ้น</th><td class="tabular"><strong style="font-size:1.15rem; color:var(--purple-900);">${Number(c.totalAmount || 0).toLocaleString()} บาท</strong></td></tr>
-                  <tr>
-                    <th>หลักฐานสลิปทั้งหมด (${slipsAll.length} ใบ • รวม ${slipsSum.toLocaleString()} บาท)</th>
-                    <td>
-                      ${slipsAll.length ? slipsAll.map((s, idx) => `
-                        <div style="margin-bottom:6px; font-size:0.86rem;">
-                          <strong>ใบที่ ${s.slipNo || (idx + 1)}:</strong> ${esc(s.payerName || '-')} (${esc(s.bankName || '-')} ${esc(s.transferDate || '')} ${s.transferTime ? esc(s.transferTime) + ' น.' : ''}) — <strong class="tabular">${Number(s.amount || 0).toLocaleString()} บาท</strong>
-                          ${s.url && !String(s.url).startsWith('#demo') ? ` <a href="${esc(s.url)}" target="_blank" rel="noopener" style="color:var(--purple-800); font-weight:700;">[เปิดดู ↗]</a>` : ''}
-                        </div>
-                      `).join('') : (isPreview ? 'โหมดทดลอง (ไม่ได้อัปโหลดเข้า Drive)' : 'บันทึกในระบบแล้ว')}
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
-            <div class="no-print" style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center;">
+
+            <div id="receiptVipTicketHost"></div>
+
+            ${slipsAll.length ? `
+              <div style="margin:14px 0; padding:12px 15px; background:#FAF8FE; border:1px solid #DDD2F0; border-radius:12px; font-size:0.85rem;">
+                <strong style="color:var(--purple-950);">หลักฐานสลิปที่บันทึกไว้ (${slipsAll.length} ใบ • รวม ${slipsSum.toLocaleString()} บาท)</strong>
+                <div style="margin-top:6px;">
+                  ${slipsAll.map((s, idx) => `
+                    <div style="margin-bottom:4px;">
+                      <strong>ใบที่ ${s.slipNo || (idx + 1)}:</strong> ${esc(s.payerName || '-')} (${esc(s.bankName || '-')} ${esc(s.transferDate || '')} ${s.transferTime ? esc(s.transferTime) + ' น.' : ''}) — <strong class="tabular">${Number(s.amount || 0).toLocaleString()} บาท</strong>
+                      ${s.url && !String(s.url).startsWith('#demo') ? ` <a href="${esc(s.url)}" target="_blank" rel="noopener" style="color:var(--purple-800); font-weight:700;">[เปิดดู ↗]</a>` : ''}
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            ` : ''}
+
+            <div class="no-print" style="display:flex; gap:10px; flex-wrap:wrap; justify-content:center; margin-top:10px;">
               ${isPreview ? `<button type="button" class="btn btn-primary" id="btnRetryPreviewForm">กลับไปลองเลือกตัวเลือกอื่นอีกครั้ง</button>` : `
-                <button type="button" class="btn btn-gold" onclick="window.print()">${U.icon('printer', 16)} พิมพ์ใบยืนยันการจอง/ตอบรับ</button>
-                <a href="#status" class="btn btn-secondary" data-route="status">ตรวจสอบสถานะใบสมัคร</a>
+                <button type="button" class="btn btn-secondary btn-sm" id="btnEditConfirmAgain">${U.icon('edit', 15)} กลับไปแก้ไขรายการ / แนบสลิปเพิ่ม</button>
+                <button type="button" class="btn btn-primary btn-sm" id="btnRateAfterConfirm">${U.icon('star', 15)} ประเมินความพึงพอใจ (5 วินาที)</button>
+                <a href="#status" class="btn btn-secondary btn-sm" data-route="status">ตรวจสอบสถานะใบสมัคร</a>
               `}
             </div>
           </div>
         `;
+
+        const receiptTicketHost = host.querySelector('#receiptVipTicketHost');
+        if (receiptTicketHost) {
+          renderVipConcertTicketSection(receiptTicketHost, {
+            winner: Object.assign({}, winner, { fullName: c.confirmedFullName || winner.fullName, position: c.confirmedPosition || winner.position, schoolOrOrg: c.confirmedOrg || winner.schoolOrOrg }),
+            confirmation: c,
+            slips: slipsAll,
+            wantCert: state.wantCert,
+            wantPlaque: state.wantPlaque,
+            wantPlaqueBox: state.wantPlaqueBox,
+            certFee: state.cFee,
+            plaqueFee: state.pFee,
+            plaqueBoxFee: state.pbFee,
+            shippingFee: state.isPostal ? state.sFee : 0,
+            isPreview,
+            citizenId,
+            onRequestNameFix: () => {
+              if (isPreview) {
+                renderWinnerConfirmationForm(host, winner, feeCfg, existing, citizenId, true);
+                return;
+              }
+              openPublicIdentityLockedCorrectionModal(winner.appCode);
+            },
+            onPreviewPlaque: () => openPersonalizedPlaquePreviewModal(Object.assign({}, winner, { fullName: c.confirmedFullName || winner.fullName, position: c.confirmedPosition || winner.position }))
+          });
+        }
+
         host.querySelector('#btnRetryPreviewForm')?.addEventListener('click', () => {
           renderWinnerConfirmationForm(host, winner, feeCfg, existing, citizenId, true);
         });
+        host.querySelector('#btnEditConfirmAgain')?.addEventListener('click', () => {
+          renderWinnerConfirmationForm(host, winner, feeCfg, Object.assign({}, c, { slips: slipsAll }), citizenId, false);
+        });
+        host.querySelector('#btnRateAfterConfirm')?.addEventListener('click', () => {
+          window.App.openQuickSatisfactionPopup?.(false);
+        });
+        if (!isPreview) {
+          try { sessionStorage.removeItem('ubn_award2569_survey_dismissed_v1'); } catch (e) {}
+          window.App.scheduleAutoSatisfactionPopup?.(2800);
+        }
       };
 
       if (isPreview) {
@@ -5345,8 +5498,9 @@ window.PublicViews = (() => {
         btn.textContent = 'ส่งแบบประเมินความพึงพอใจ';
         return;
       }
+      try { localStorage.setItem('ubn_award2569_survey_done_v1', '1'); } catch (e) {}
       await window.App.refreshBootstrap();
-      window.App.toast('ขอบพระคุณที่ร่วมประเมินความพึงพอใจค่ะ', 'ok');
+      window.App.toast('ขอบพระคุณที่ร่วมประเมินความพึงพอใจ', 'ok');
       root.querySelector('#surveyForm').innerHTML = `
         <div style="text-align:center; padding:32px 16px;">
           <div style="color:var(--ok-ink); margin-bottom:10px;">${U.icon('checkCircle', 46)}</div>
@@ -5356,6 +5510,588 @@ window.PublicViews = (() => {
         </div>
       `;
     });
+  }
+
+  /**
+   * Modal แสดงภาพจำลองโล่รางวัลเกียรติยศ 3 มิติ พร้อมชื่อ–สกุล ตำแหน่งดีเด่น และประเภทรางวัลจริงของเจ้าตัว
+   */
+  function openPersonalizedPlaquePreviewModal(winner, onQuickPickPlaqueBox) {
+    const fullName = String(winner.fullName || 'ชื่อ–นามสกุลของท่าน').trim();
+    const rawAwardName = String(winner.awardName || 'รางวัลอุบลคุรุคุณากรเพชรเสมา').trim();
+    const ribbonAward = rawAwardName.replace(/^รางวัล/, '').trim();
+    const rawPlaqueTitle = U.buildPlaqueTitleText(winner);
+    const toThaiDigits = (s) => String(s || '').replace(/\d/g, d => '๐๑๒๓๔๕๖๗๘๙'[Number(d)]);
+    const thaiPlaqueTitle = toThaiDigits(rawPlaqueTitle);
+
+    window.App.openModal(`
+      <div class="modal-header" style="background:linear-gradient(135deg,#240B52 0%,#4C1D95 100%); color:#FFFFFF;">
+        <h3 style="color:#FFFFFF; display:flex; align-items:center; gap:8px;">${U.icon('award', 19)} ตัวอย่างโล่รางวัลเกียรติยศของท่าน (ภาพจำลอง)</h3>
+        <button type="button" class="modal-close" style="color:#FFFFFF;" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
+      </div>
+      <div class="modal-body" style="text-align:center;">
+        <div style="background:radial-gradient(circle at 50% 42%, #3D177B 0%, #1C083F 72%, #13042B 100%); border-radius:16px; padding:18px 14px; border:1.5px solid rgba(250,204,21,0.45); display:flex; flex-direction:column; align-items:center;">
+          <div id="myPlaqueLoadingMsg" style="color:#FEF08A; font-size:0.88rem; margin-bottom:8px;">กำลังจำลองภาพโล่รางวัลด้วยชื่อของท่าน...</div>
+          <canvas id="myPersonalizedPlaqueCanvas" width="693" height="919" style="max-width:min(380px, 100%); height:auto; filter:drop-shadow(0 16px 28px rgba(0,0,0,0.45));"></canvas>
+        </div>
+
+        <div style="margin-top:12px; padding:12px 14px; background:#FAF8FE; border:1px solid #DDD2F0; border-radius:12px; text-align:left; font-size:0.86rem; line-height:1.6;">
+          <div><strong>ชื่อ–สกุลบนโล่:</strong> <span style="color:var(--purple-900); font-weight:700;">${esc(fullName)}</span></div>
+          <div><strong>ตำแหน่งดีเด่นบนโล่:</strong> <span style="color:#065F46; font-weight:700;">${esc(rawPlaqueTitle)}</span></div>
+          <div><strong>ประเภทรางวัล:</strong> ${esc(rawAwardName)}</div>
+          <div style="margin-top:8px; padding:8px 10px; background:#FFFBEB; border:1px solid #FCD34D; border-radius:8px; color:#92400E; font-size:0.82rem; font-weight:600;">
+            ⚠️ หมายเหตุ: เป็นเพียงภาพจำลอง อาจคลาดเคลื่อนจากโล่รางวัลจริง 90%
+            <div style="font-weight:400; color:#78350F; margin-top:2px;">(ใช้เพื่อตรวจสอบความถูกต้องของคำนำหน้า ชื่อ–นามสกุล และตำแหน่งเบื้องต้นเท่านั้น รูปแบบและผู้ลงนามจริงจัดพิมพ์ตามประเภทรางวัลที่ท่านได้รับ)</div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+        <button type="button" class="btn btn-secondary btn-sm" id="btnDownloadMyPlaquePng">${U.icon('download', 15)} บันทึกรูปตัวอย่างโล่ (.png)</button>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          ${typeof onQuickPickPlaqueBox === 'function' ? `<button type="button" class="btn btn-gold btn-sm" id="btnPickPlaqueFromPreview">${U.icon('checkCircle', 15)} เลือกโล่พร้อมกล่อง (1,200 บ.)</button>` : ''}
+          <button type="button" class="btn btn-primary btn-sm" onclick="window.App.closeModal()">ปิดหน้าต่าง</button>
+        </div>
+      </div>
+    `);
+
+    const canvas = document.getElementById('myPersonalizedPlaqueCanvas');
+    const loadMsg = document.getElementById('myPlaqueLoadingMsg');
+    if (canvas) {
+      const ctx = canvas.getContext('2d');
+      const img = new Image();
+      img.onload = () => {
+        if (loadMsg) loadMsg.style.display = 'none';
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0, 693, 919);
+
+        const drawFitText = (text, cx, cy, maxW, startPx, minPx, color, fontSpec) => {
+          ctx.save();
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillStyle = color;
+          let fs = startPx;
+          ctx.font = fontSpec(fs);
+          while (ctx.measureText(text).width > maxW && fs > minPx) {
+            fs -= 0.5;
+            ctx.font = fontSpec(fs);
+          }
+          ctx.fillText(text, cx, cy);
+          ctx.restore();
+        };
+
+        const fontSans = (px) => `700 ${px}px "Noto Sans Thai", "Sarabun", "Tahoma", sans-serif`;
+        const fontTitle = (px) => `italic 700 ${px}px "Noto Sans Thai", "Sarabun", "Tahoma", sans-serif`;
+
+        // 1. ชื่อ–นามสกุลของเจ้าตัวบนแถบสีชมพู
+        drawFitText(fullName, 341, 433, 232, 20.5, 12, '#3B114A', fontSans);
+        // 2. ตำแหน่งดีเด่นบนโล่ (ตัวเลขไทย ๒๕๖๙ ตามต้นแบบโล่จริง)
+        drawFitText(thaiPlaqueTitle, 346, 478, 296, 17, 11.5, '#3B1846', fontTitle);
+        // 3. ชื่อประเภทรางวัลบนแถบม่วง
+        drawFitText(ribbonAward, 345.5, 544.5, 224, 21, 12.5, '#FFFFFF', fontSans);
+        // 4. หมายเหตุภาพจำลองใต้ฐานโล่ (ติดไปกับภาพเมื่อดาวน์โหลด .png)
+        drawFitText('* เป็นเพียงภาพจำลอง อาจคลาดเคลื่อนจากโล่รางวัลจริง 90%', 346.5, 908, 620, 14.5, 11, '#4C1D95', (px) => `600 ${px}px "Noto Sans Thai", "Sarabun", sans-serif`);
+      };
+      img.onerror = () => {
+        if (loadMsg) loadMsg.textContent = 'ไม่สามารถโหลดภาพต้นแบบโล่รางวัลได้ กรุณาลองใหม่อีกครั้ง';
+      };
+      img.src = 'assets/plaque-blank-template.png?v=25700101g';
+    }
+
+    document.getElementById('btnDownloadMyPlaquePng')?.addEventListener('click', () => {
+      if (!canvas) return;
+      try {
+        const a = document.createElement('a');
+        a.download = `ตัวอย่างโล่_${winner.appCode || 'award2569'}.png`;
+        a.href = canvas.toDataURL('image/png');
+        a.click();
+      } catch (e) {
+        window.App.toast('ไม่สามารถบันทึกภาพได้บนเบราว์เซอร์นี้ กรุณาแคปหน้าจอแทนครับ', 'warn');
+      }
+    });
+
+    document.getElementById('btnPickPlaqueFromPreview')?.addEventListener('click', () => {
+      if (typeof onQuickPickPlaqueBox === 'function') onQuickPickPlaqueBox();
+      window.App.closeModal();
+    });
+  }
+
+  /**
+   * สร้างแถบบาร์โค้ดเวกเตอร์สไตล์ตั๋วคอนเสิร์ตจากรหัสใบสมัคร
+   */
+  function buildTicketBarcodeBars(code) {
+    const str = String(code || 'UBN69-AWARD').toUpperCase();
+    const bars = [];
+    let x = 2;
+    for (let i = 0; i < str.length; i++) {
+      const ch = str.charCodeAt(i);
+      const pat = [(ch % 3) + 1, ((ch >> 2) % 2) + 1, ((ch >> 4) % 3) + 1, 1];
+      for (let j = 0; j < pat.length; j++) {
+        const w = pat[j] * 1.4;
+        if (j % 2 === 0) bars.push({ x, w });
+        x += w + 1.3;
+      }
+    }
+    return { bars, totalW: Math.max(140, Math.ceil(x + 2)) };
+  }
+
+  /**
+   * แสดงการ์ดใบจองเกียรติบัตร / โล่รางวัล / โล่พร้อมกล่อง สไตล์บัตรคอนเสิร์ต VIP
+   * พร้อมช่องติ๊กถูกยืนยันความถูกต้องของชื่อ–สกุล และปุ่มคลิกขอแก้ไขหากไม่ถูกต้อง + บันทึกภาพ .png
+   */
+  function renderVipConcertTicketSection(container, opts) {
+    if (!container || !opts) return;
+    const {
+      winner, confirmation: c, slips = [],
+      wantCert, wantPlaque, wantPlaqueBox,
+      certFee = 100, plaqueFee = 1000, plaqueBoxFee = 1200, shippingFee = 0,
+      isPreview = false, onRequestNameFix, onPreviewPlaque
+    } = opts;
+
+    const appCode = String(winner.appCode || c.appCode || '').trim();
+    const fullName = String(c.confirmedFullName || winner.fullName || '').trim();
+    const pos = String(c.confirmedPosition || winner.position || '').trim();
+    const org = String(c.confirmedOrg || winner.schoolOrOrg || '').trim();
+    const awardName = String(winner.awardName || c.awardName || '').trim();
+    const plaqueTitle = U.buildPlaqueTitleText(Object.assign({}, winner, c, { fullName, position: pos }));
+    const totalAmt = Number(c.totalAmount || c.plaqueAmount || 0);
+    const slipsSum = (slips || []).reduce((s, x) => s + Number(x.amount || 0), 0);
+    const attText = String(c.attendanceType || 'ประสงค์เข้ารับรางวัลด้วยตนเอง (งานวันครู ครั้งที่ 71)');
+    const isPostal = attText.includes('ไปรษณีย์');
+    const isOffice = attText.includes('สำนักงานศึกษาธิการจังหวัด');
+    const channelShort = isPostal
+      ? `จัดส่งไปรษณีย์ (+${Number(shippingFee || 100)} บ.)`
+      : (isOffice ? 'รับที่ สนง.ศธจ.อุบลราชธานี' : 'เสาร์ที่ 16 ม.ค. 2570 • รร.สุนีย์แกรนด์ จ.อุบลฯ');
+
+    const defaultZoneByAward = {
+      PS: 'โซนเพชรเสมา',
+      RT: 'โซนราชธานี',
+      KN: 'โซนคุณูปการ',
+      PC: 'โซนปูชนียกร',
+      JR: 'โซนจริยากร'
+    };
+    const awCodeU = String(winner.awardCode || c.awardCode || '').toUpperCase();
+    const rawSeatZone = String(c.seatZone || '').trim();
+    const rawSeatNo = String(c.seatNumber || '').trim();
+    const seatZoneDisplay = (isPostal || isOffice)
+      ? (isPostal ? 'จัดส่งไปรษณีย์' : 'รับที่ ศธจ.')
+      : (rawSeatZone || defaultZoneByAward[awCodeU] || 'โซนพิธีมอบรางวัล');
+    const seatNoDisplay = (isPostal || isOffice)
+      ? '—'
+      : (rawSeatNo || 'รอประกาศผังที่นั่ง');
+    const seatIsPending = !(isPostal || isOffice) && !rawSeatNo;
+
+    const verifyStorageKey = `ubn_award2569_ticket_verified_${appCode}`;
+    let isVerified = false;
+    try { isVerified = localStorage.getItem(verifyStorageKey) === fullName; } catch (e) {}
+
+    const bc = buildTicketBarcodeBars(appCode);
+    const barcodeSvg = `<svg viewBox="0 0 ${bc.totalW} 40" preserveAspectRatio="none" aria-hidden="true">${bc.bars.map(b => `<rect x="${b.x.toFixed(1)}" y="0" width="${b.w.toFixed(1)}" height="40" fill="#1E0845"/>`).join('')}</svg>`;
+
+    container.innerHTML = `
+      <div class="vip-ticket-wrap">
+        <div class="vip-ticket-shell" role="region" aria-label="การ์ดใบจองรางวัลเกียรติยศ">
+          <div class="vip-ticket-main">
+            <div class="vip-ticket-head">
+              <div class="vip-ticket-brand">
+                <div class="vip-ticket-seals" aria-hidden="true">
+                  <img src="assets/logo-ksp.png" alt="">
+                  <img src="assets/logo-ubnpeo.png" alt="">
+                  <img src="assets/logo-ubon.png" alt="">
+                </div>
+                <div>
+                  <div class="vip-ticket-kicker">OFFICIAL VIP AWARD PASS • งานวันครู ครั้งที่ 71</div>
+                  <div class="vip-ticket-org">สำนักงานศึกษาธิการจังหวัดอุบลราชธานี • รางวัลบุคลากรดีเด่น ประจำปี 2569</div>
+                </div>
+              </div>
+              <span class="vip-ticket-status-pill">${isPreview ? '★ ตัวอย่างบัตรจอง' : '✓ ยืนยันการจองแล้ว'}</span>
+            </div>
+
+            <div class="vip-ticket-recipient">
+              <span class="vip-ticket-award-tag">${esc(awardName)}</span>
+              <div class="vip-ticket-name">${esc(fullName)}</div>
+              <div class="vip-ticket-plaque-title">${esc(plaqueTitle)}</div>
+              <div class="vip-ticket-suborg">${esc(pos)}${org ? ` • ${esc(org)}` : ''}</div>
+            </div>
+
+            <div class="vip-ticket-items-grid" aria-label="รายการที่สั่งจอง">
+              <div class="vip-ticket-item ${wantCert ? 'is-selected' : 'is-off'}">
+                <span class="vip-ticket-item-name">เกียรติบัตร</span>
+                <span class="vip-ticket-item-state tabular">${wantCert ? `✓ จองแล้ว (${Number(certFee).toLocaleString()} บ.)` : '— ไม่รับ'}</span>
+              </div>
+              <div class="vip-ticket-item ${wantPlaque ? 'is-selected' : 'is-off'}">
+                <span class="vip-ticket-item-name">โล่รางวัลเกียรติยศ</span>
+                <span class="vip-ticket-item-state tabular">${wantPlaque ? `✓ จองแล้ว (${Number(plaqueFee).toLocaleString()} บ.)` : '— ไม่รับ'}</span>
+              </div>
+              <div class="vip-ticket-item ${wantPlaqueBox ? 'is-selected' : 'is-off'}">
+                <span class="vip-ticket-item-name">โล่ + กล่องกำมะหยี่</span>
+                <span class="vip-ticket-item-state tabular">${wantPlaqueBox ? `✓ จองแล้ว (${Number(plaqueBoxFee).toLocaleString()} บ.)` : '— ไม่รับ'}</span>
+              </div>
+            </div>
+
+            <div class="vip-ticket-meta-row">
+              <span>📅 <strong>ช่องทางรับรางวัล:</strong> ${esc(channelShort)}</span>
+              <span>🧾 <strong>สลิปที่แนบ:</strong> ${slips.length} ใบ (${slipsSum.toLocaleString()} บ.)</span>
+              ${c.shippingAddress ? `<span style="width:100%;">📦 <strong>ที่อยู่จัดส่ง:</strong> ${esc(c.shippingAddress)} (โทร. ${esc(U.formatThaiPhone(c.shippingPhone || c.phone))})</span>` : ''}
+            </div>
+          </div>
+
+          <div class="vip-ticket-stub">
+            <div class="vip-stub-admit">ADMIT ONE • VIP RECIPIENT</div>
+            <div class="vip-stub-code">${esc(appCode)}</div>
+            <div class="vip-stub-seat-grid" aria-label="โซนและเลขที่นั่งพิธีมอบรางวัล">
+              <div class="vip-stub-seat-box">
+                <div class="vip-stub-seat-lbl">โซน / ZONE</div>
+                <div class="vip-stub-seat-val">${esc(seatZoneDisplay)}</div>
+              </div>
+              <div class="vip-stub-seat-box">
+                <div class="vip-stub-seat-lbl">ที่นั่ง / SEAT</div>
+                <div class="vip-stub-seat-val ${seatIsPending ? 'is-pending' : ''}">${seatIsPending ? 'รอประกาศ<br>ผังที่นั่ง' : esc(seatNoDisplay)}</div>
+              </div>
+            </div>
+            <div class="vip-stub-barcode">
+              ${barcodeSvg}
+              <div class="vip-stub-barcode-num">${esc(appCode)}</div>
+            </div>
+            <div>
+              <div class="vip-stub-total-lbl">ยอดจองรวมทั้งสิ้น</div>
+              <div class="vip-stub-total-val">${totalAmt.toLocaleString()} บาท</div>
+            </div>
+            <span class="vip-stub-verify-badge ${isVerified ? 'is-verified' : ''}" data-vip-stub-badge>
+              ${isVerified ? '✓ ยืนยันตัวสะกดถูกต้องแล้ว' : '⏳ โปรดติ๊กยืนยันความถูกต้องด้านล่าง'}
+            </span>
+          </div>
+        </div>
+
+        <div class="vip-ticket-verify-bar no-print ${isVerified ? 'is-verified' : ''}" data-vip-verify-bar>
+          <div class="vip-liability-notice">
+            <strong>⚠️ หมายเหตุสำคัญ (โปรดตรวจสอบข้อมูลของท่านให้ถูกต้องครบถ้วนทุกตัวอักษร):</strong>
+            ขอให้ผู้ได้รับรางวัลตรวจสอบ <strong>คำนำหน้าชื่อ ชื่อ–นามสกุล ตำแหน่งดีเด่น และประเภทรางวัล</strong> หากพบข้อผิดพลาดกรุณากดปุ่มขอแก้ไขภายในวันที่ <strong>3 มกราคม 2570</strong>
+            <strong>ทั้งนี้ หากข้อมูลบนโล่รางวัลหรือเกียรติบัตรฉบับจริงเกิดความผิดพลาดอันเนื่องมาจากข้อมูลที่ท่านยืนยันไว้ไม่ถูกต้อง ผู้ได้รับรางวัลจะต้องเป็นผู้รับผิดชอบค่าใช้จ่ายในการจัดทำโล่รางวัล/เกียรติบัตรใหม่ด้วยตนเอง</strong>
+          </div>
+          <label class="vip-ticket-check-label">
+            <input type="checkbox" data-vip-chk-ok ${isVerified ? 'checked' : ''}>
+            <span>
+              ข้าพเจ้าตรวจสอบแล้ว — <strong>คำนำหน้า ชื่อ–นามสกุล (${esc(fullName)})</strong>, <strong>${esc(plaqueTitle)}</strong> และรายการที่จองบนการ์ดใบจองนี้ <strong>ถูกต้องครบถ้วนทุกประการ</strong> และรับทราบเงื่อนไขข้างต้น
+            </span>
+          </label>
+          <button type="button" class="btn btn-sm" data-vip-btn-fix style="background:#FFF1F2; color:#9F1239; border:1.5px solid #FDA4AF; white-space:nowrap;">
+            ${U.icon('edit', 14)} ชื่อไม่ถูกต้อง — คลิกขอแก้ไข
+          </button>
+        </div>
+
+        <div class="vip-ticket-actions no-print">
+          <button type="button" class="btn btn-gold btn-sm" data-vip-btn-png>${U.icon('download', 15)} บันทึกการ์ดใบจองเป็นภาพ (.png)</button>
+          <button type="button" class="btn btn-secondary btn-sm" onclick="window.print()">${U.icon('printer', 15)} พิมพ์การ์ดใบจอง</button>
+          ${typeof onPreviewPlaque === 'function' ? `<button type="button" class="btn btn-primary btn-sm" data-vip-btn-plaque>${U.icon('award', 15)} ดูตัวอย่างโล่ชื่อของท่าน</button>` : ''}
+        </div>
+      </div>
+    `;
+
+    const chkEl = container.querySelector('[data-vip-chk-ok]');
+    const barEl = container.querySelector('[data-vip-verify-bar]');
+    const stubBadge = container.querySelector('[data-vip-stub-badge]');
+
+    chkEl?.addEventListener('change', () => {
+      isVerified = !!chkEl.checked;
+      try {
+        if (isVerified) localStorage.setItem(verifyStorageKey, fullName);
+        else localStorage.removeItem(verifyStorageKey);
+      } catch (e) {}
+      barEl?.classList.toggle('is-verified', isVerified);
+      if (stubBadge) {
+        stubBadge.classList.toggle('is-verified', isVerified);
+        stubBadge.textContent = isVerified ? '✓ ยืนยันตัวสะกดถูกต้องแล้ว' : '⏳ โปรดติ๊กยืนยันความถูกต้องด้านล่าง';
+      }
+      if (isVerified) {
+        window.App.toast('ยืนยันความถูกต้องของชื่อ–สกุลบนการ์ดใบจองแล้ว สามารถบันทึกภาพเก็บไว้ได้เลย', 'ok');
+      }
+    });
+
+    container.querySelector('[data-vip-btn-fix]')?.addEventListener('click', () => {
+      if (typeof onRequestNameFix === 'function') onRequestNameFix();
+    });
+
+    container.querySelector('[data-vip-btn-plaque]')?.addEventListener('click', () => {
+      if (typeof onPreviewPlaque === 'function') onPreviewPlaque();
+    });
+
+    container.querySelector('[data-vip-btn-png]')?.addEventListener('click', () => {
+      if (!isVerified) {
+        window.App.toast('กรุณาตรวจสอบชื่อ–สกุลและติ๊กถูกช่องยืนยันความถูกต้องก่อนบันทึกการ์ดใบจอง', 'warn');
+        chkEl?.focus();
+        return;
+      }
+      downloadVipConcertTicketPng({
+        appCode, fullName, pos, org, awardName, plaqueTitle,
+        wantCert, wantPlaque, wantPlaqueBox,
+        certFee, plaqueFee, plaqueBoxFee, shippingFee,
+        totalAmt, slipsCount: slips.length, slipsSum,
+        channelShort, seatZoneDisplay, seatNoDisplay, isVerified
+      });
+    });
+  }
+
+  /**
+   * วาดการ์ดใบจองสไตล์ตั๋วคอนเสิร์ต VIP ความละเอียดสูง (1320 × 620 px) แล้วดาวน์โหลดเป็นไฟล์ .png
+   */
+  async function downloadVipConcertTicketPng(t) {
+    const W = 1320, H = 620, STUB_X = 930, R = 28, NR = 24;
+    const canvas = document.createElement('canvas');
+    canvas.width = W; canvas.height = H;
+    const ctx = canvas.getContext('2d');
+    const FONT = '"Noto Sans Thai", "Sarabun", "Tahoma", sans-serif';
+
+    const drawRR = (x, y, w, h, rad) => {
+      const r = Math.min(rad, w / 2, h / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    };
+
+    const loadImgSafe = (src) => new Promise(resolve => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => resolve(null);
+      im.src = src;
+    });
+
+    // Clip to authentic concert ticket silhouette with top & bottom semi-circle punch notches at x = STUB_X!
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(R, 0);
+    ctx.lineTo(STUB_X - NR, 0);
+    ctx.arc(STUB_X, 0, NR, Math.PI, 0, true);
+    ctx.lineTo(W - R, 0);
+    ctx.arcTo(W, 0, W, R, R);
+    ctx.lineTo(W, H - R);
+    ctx.arcTo(W, H, W - R, H, R);
+    ctx.lineTo(STUB_X + NR, H);
+    ctx.arc(STUB_X, H, NR, 0, Math.PI, true);
+    ctx.lineTo(R, H);
+    ctx.arcTo(0, H, 0, H - R, R);
+    ctx.lineTo(0, R);
+    ctx.arcTo(0, 0, R, 0, R);
+    ctx.closePath();
+    ctx.clip();
+
+    // Rich Royal Purple-Indigo concert pass gradient
+    const bg = ctx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, '#160535');
+    bg.addColorStop(0.55, '#2E0F66');
+    bg.addColorStop(1, '#461A8E');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle glowing radial highlights
+    const g1 = ctx.createRadialGradient(180, 90, 10, 180, 90, 420);
+    g1.addColorStop(0, 'rgba(168, 85, 247, 0.34)');
+    g1.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g1; ctx.fillRect(0, 0, W, H);
+
+    const g2 = ctx.createRadialGradient(STUB_X + 180, H - 80, 10, STUB_X + 180, H - 80, 340);
+    g2.addColorStop(0, 'rgba(250, 204, 21, 0.20)');
+    g2.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = g2; ctx.fillRect(0, 0, W, H);
+
+    // Darker tear-off stub right panel
+    ctx.fillStyle = 'rgba(12, 3, 30, 0.38)';
+    ctx.fillRect(STUB_X, 0, W - STUB_X, H);
+
+    // Perforated dashed gold tear-off line
+    ctx.save();
+    ctx.setLineDash([12, 9]);
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.72)';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(STUB_X, NR + 6);
+    ctx.lineTo(STUB_X, H - NR - 6);
+    ctx.stroke();
+    ctx.restore();
+
+    // Inner gold foil border
+    drawRR(10, 10, W - 20, H - 20, 22);
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.50)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Top-left 3 seals pill
+    const seals = await Promise.all([
+      loadImgSafe('assets/logo-ksp.png'),
+      loadImgSafe('assets/logo-ubnpeo.png'),
+      loadImgSafe('assets/logo-ubon.png')
+    ]);
+    drawRR(42, 36, 152, 54, 27);
+    ctx.fillStyle = 'rgba(255,255,255,0.96)'; ctx.fill();
+    ctx.strokeStyle = '#F5D061'; ctx.lineWidth = 2; ctx.stroke();
+    seals.forEach((im, idx) => {
+      if (!im) return;
+      const cx = 69 + idx * 48, cy = 63, rad = 20;
+      ctx.save();
+      ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2); ctx.clip();
+      ctx.drawImage(im, cx - rad, cy - rad, rad * 2, rad * 2);
+      ctx.restore();
+    });
+
+    ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    ctx.fillStyle = '#FDE047';
+    ctx.font = '800 18px ' + FONT;
+    ctx.fillText('OFFICIAL VIP AWARD PASS • งานวันครู ครั้งที่ 71 พ.ศ. 2570', 210, 41);
+    ctx.fillStyle = '#E9D5FF';
+    ctx.font = '500 17px ' + FONT;
+    ctx.fillText('สำนักงานศึกษาธิการจังหวัดอุบลราชธานี • รางวัลบุคลากรดีเด่น ประจำปี 2569', 210, 67);
+
+    // Recipient Spotlight Card
+    drawRR(42, 114, STUB_X - 84, 204, 18);
+    ctx.fillStyle = 'rgba(255,255,255,0.09)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(253,224,71,0.42)'; ctx.lineWidth = 2; ctx.stroke();
+
+    // Gold award pill
+    ctx.font = '800 18px ' + FONT;
+    const awW = Math.min(STUB_X - 130, ctx.measureText(t.awardName).width + 36);
+    drawRR(66, 134, awW, 34, 17);
+    const awGrad = ctx.createLinearGradient(66, 134, 66 + awW, 134);
+    awGrad.addColorStop(0, '#F59E0B'); awGrad.addColorStop(1, '#FDE047');
+    ctx.fillStyle = awGrad; ctx.fill();
+    ctx.fillStyle = '#1E0845'; ctx.textBaseline = 'middle';
+    ctx.fillText(t.awardName, 84, 151);
+
+    // Recipient Name (auto-fit)
+    ctx.textBaseline = 'top'; ctx.fillStyle = '#FFFFFF';
+    let namePx = 40;
+    ctx.font = `800 ${namePx}px ${FONT}`;
+    while (ctx.measureText(t.fullName).width > STUB_X - 136 && namePx > 22) {
+      namePx -= 1.5; ctx.font = `800 ${namePx}px ${FONT}`;
+    }
+    ctx.fillText(t.fullName, 66, 182);
+
+    ctx.fillStyle = '#FEF08A';
+    ctx.font = '700 22px ' + FONT;
+    ctx.fillText(t.plaqueTitle, 66, 238);
+
+    ctx.fillStyle = '#DDD0F8';
+    ctx.font = '500 19px ' + FONT;
+    const subLine = [t.pos, t.org].filter(Boolean).join(' • ');
+    ctx.fillText(subLine.length > 68 ? subLine.slice(0, 67) + '…' : subLine, 66, 274);
+
+    // 3 Reserved Item Tiles
+    const items = [
+      { name: 'เกียรติบัตร', on: t.wantCert, fee: t.certFee },
+      { name: 'โล่รางวัลเกียรติยศ', on: t.wantPlaque, fee: t.plaqueFee },
+      { name: 'โล่ + กล่องกำมะหยี่', on: t.wantPlaqueBox, fee: t.plaqueBoxFee }
+    ];
+    const tileW = Math.floor((STUB_X - 84 - 24) / 3);
+    items.forEach((it, idx) => {
+      const tx = 42 + idx * (tileW + 12), ty = 342, th = 104;
+      drawRR(tx, ty, tileW, th, 14);
+      ctx.fillStyle = it.on ? 'rgba(16, 185, 129, 0.24)' : 'rgba(12, 3, 30, 0.45)';
+      ctx.fill();
+      ctx.strokeStyle = it.on ? '#FACC15' : 'rgba(255,255,255,0.16)';
+      ctx.lineWidth = it.on ? 2.5 : 1.5; ctx.stroke();
+
+      ctx.fillStyle = it.on ? '#FFFFFF' : 'rgba(255,255,255,0.52)';
+      ctx.font = '700 20px ' + FONT;
+      ctx.fillText(it.name, tx + 16, ty + 18);
+
+      ctx.fillStyle = it.on ? '#86EFAC' : 'rgba(203,213,225,0.55)';
+      ctx.font = '800 21px ' + FONT;
+      ctx.fillText(it.on ? `✓ จองแล้ว (${Number(it.fee).toLocaleString()} บ.)` : '— ไม่รับ', tx + 16, ty + 54);
+    });
+
+    // Bottom meta strip on main panel
+    ctx.strokeStyle = 'rgba(255,255,255,0.20)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(42, 474); ctx.lineTo(STUB_X - 42, 474); ctx.stroke();
+
+    const maxFooterW = STUB_X - 84;
+    const drawFitLeft = (txt, x, y, startPx, minPx, weight, color) => {
+      let px = startPx;
+      ctx.fillStyle = color;
+      ctx.font = `${weight} ${px}px ${FONT}`;
+      while (ctx.measureText(txt).width > maxFooterW && px > minPx) {
+        px -= 0.5;
+        ctx.font = `${weight} ${px}px ${FONT}`;
+      }
+      ctx.fillText(txt, x, y);
+    };
+    drawFitLeft(`ช่องทางรับรางวัล: ${t.channelShort}  •  หลักฐานสลิปในระบบ: ${t.slipsCount} ใบ (${Number(t.slipsSum || 0).toLocaleString()} บ.)`, 42, 490, 19, 13.5, '600', '#F3EAFF');
+    drawFitLeft('หมายเหตุ: โปรดตรวจสอบชื่อ–สกุลและตำแหน่งให้ครบถ้วน หากข้อมูลบนโล่/เกียรติบัตรจริงผิดพลาดจากข้อมูลที่ยืนยันไว้', 42, 526, 15.5, 12, '600', '#FDE68A');
+    drawFitLeft('ผู้ได้รับรางวัลจะต้องเป็นผู้รับผิดชอบค่าใช้จ่ายในการจัดทำโล่รางวัลหรือเกียรติบัตรใหม่ด้วยตนเอง (แจ้งแก้ไขภายใน 3 ม.ค. 2570)', 42, 550, 15.5, 12, '700', '#FEF08A');
+
+    // RIGHT STUB (x = STUB_X..W)
+    const scx = STUB_X + (W - STUB_X) / 2;
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#FDE047'; ctx.font = '800 14px ' + FONT;
+    ctx.fillText('ADMIT ONE • VIP RECIPIENT', scx, 36);
+
+    drawRR(STUB_X + 36, 66, W - STUB_X - 72, 46, 11);
+    ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(253,224,71,0.55)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = '#FFFFFF'; ctx.font = '800 22px ' + FONT; ctx.textBaseline = 'middle';
+    ctx.fillText(t.appCode, scx, 89);
+
+    // ZONE & SEAT BOXES (2-column VIP concert seat strip)
+    const sbGap = 10, sbTotalW = W - STUB_X - 72, sbW = Math.floor((sbTotalW - sbGap) / 2), sbY = 124, sbH = 68;
+    [
+      { x: STUB_X + 36, lbl: 'โซน / ZONE', val: t.seatZoneDisplay || 'โซนพิธีมอบรางวัล' },
+      { x: STUB_X + 36 + sbW + sbGap, lbl: 'ที่นั่ง / SEAT', val: t.seatNoDisplay || 'รอประกาศผังที่นั่ง' }
+    ].forEach(b => {
+      drawRR(b.x, sbY, sbW, sbH, 10);
+      ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fill();
+      ctx.strokeStyle = 'rgba(253,224,71,0.45)'; ctx.lineWidth = 1.5; ctx.stroke();
+      ctx.fillStyle = '#DDD0F8'; ctx.font = '700 12px ' + FONT; ctx.textBaseline = 'top';
+      ctx.fillText(b.lbl, b.x + sbW / 2, sbY + 10);
+      ctx.fillStyle = '#FDE047';
+      let vPx = 17;
+      ctx.font = `800 ${vPx}px ${FONT}`;
+      while (ctx.measureText(b.val).width > sbW - 12 && vPx > 11.5) { vPx -= 0.5; ctx.font = `800 ${vPx}px ${FONT}`; }
+      ctx.textBaseline = 'middle';
+      ctx.fillText(b.val, b.x + sbW / 2, sbY + 46);
+    });
+
+    // White barcode box
+    const bcBoxW = 286, bcBoxH = 92, bcX = scx - bcBoxW / 2, bcY = 206;
+    drawRR(bcX, bcY, bcBoxW, bcBoxH, 12);
+    ctx.fillStyle = '#FFFFFF'; ctx.fill();
+    const bc = buildTicketBarcodeBars(t.appCode);
+    const scaleX = (bcBoxW - 28) / bc.totalW;
+    ctx.fillStyle = '#1E0845';
+    bc.bars.forEach(b => {
+      ctx.fillRect(bcX + 14 + b.x * scaleX, bcY + 12, Math.max(1.5, b.w * scaleX), 50);
+    });
+    ctx.fillStyle = '#1E0845'; ctx.font = '700 14px ' + FONT; ctx.textBaseline = 'top';
+    ctx.fillText(t.appCode, scx, bcY + 68);
+
+    ctx.fillStyle = '#DDD0F8'; ctx.font = '600 17px ' + FONT;
+    ctx.fillText('ยอดจองรวมทั้งสิ้น', scx, 320);
+    ctx.fillStyle = '#FDE047'; ctx.font = '800 42px ' + FONT;
+    ctx.fillText(`${Number(t.totalAmt || 0).toLocaleString()} บาท`, scx, 348);
+
+    // Verification Stamp Pill on Stub
+    const badgeW = 314, badgeH = 46, badgeX = scx - badgeW / 2, badgeY = 434;
+    drawRR(badgeX, badgeY, badgeW, badgeH, 23);
+    ctx.fillStyle = t.isVerified ? 'rgba(16, 185, 129, 0.28)' : 'rgba(250, 204, 21, 0.18)';
+    ctx.fill();
+    ctx.strokeStyle = t.isVerified ? '#6EE7B7' : '#FDE047';
+    ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = t.isVerified ? '#A7F3D0' : '#FEF08A';
+    ctx.font = '700 17.5px ' + FONT; ctx.textBaseline = 'middle';
+    ctx.fillText(t.isVerified ? '✓ เจ้าตัวยืนยันตัวสะกดถูกต้องแล้ว' : 'โปรดตรวจยืนยันตัวสะกดในระบบ', scx, badgeY + badgeH / 2);
+
+    ctx.fillStyle = 'rgba(233,213,255,0.75)'; ctx.font = '500 13.5px ' + FONT;
+    ctx.fillText('เลขที่นั่งจะอัปเดตอัตโนมัติเมื่อประกาศผังที่นั่ง', scx, 530);
+    ctx.restore();
+
+    try {
+      const a = document.createElement('a');
+      a.download = `การ์ดใบจองรางวัล_${t.appCode || 'award2569'}.png`;
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+      window.App.toast('บันทึกภาพการ์ดใบจองรางวัล (.png) เรียบร้อยแล้ว', 'ok');
+    } catch (e) {
+      window.App.toast('เบราว์เซอร์จำกัดการดาวน์โหลดในโหมดไฟล์ในเครื่อง — บนเว็บจริงดาวน์โหลดได้ปกติทันทีครับ', 'warn');
+    }
   }
 
   return {

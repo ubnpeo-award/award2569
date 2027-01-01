@@ -44,7 +44,10 @@ window.App = (() => {
   const ENTRY_POPUP_HIDE_DATE_KEY = 'ubn_award2569_entry_closed_hide_date_v1';
   const LINE_POPUP_SESSION_KEY = 'ubn_award2569_line_popup_shown_v1';
   const LINE_POPUP_HIDE_DATE_KEY = 'ubn_award2569_line_popup_hide_date_v1';
+  const SURVEY_DONE_KEY = 'ubn_award2569_survey_done_v1';
+  const SURVEY_SESSION_DISMISS_KEY = 'ubn_award2569_survey_dismissed_v1';
   let entryDialogBound = false;
+  let surveyAutoTimer = null;
 
   function initEntryNoticeDialog() {
     const dialog = document.getElementById('entryNoticeDialog');
@@ -63,6 +66,8 @@ window.App = (() => {
     dialog.addEventListener('close', () => {
       persistDailyDismiss();
       dialog.returnValue = '';
+      // หลังปิดป็อปอัพประกาศหน้าแรกแล้ว รอ 3.5 วินาที จึงเด้งชวนประเมินความพึงพอใจอัตโนมัติ (เฉพาะผู้ที่ยังไม่เคยประเมิน)
+      scheduleAutoSatisfactionPopup(3500);
     });
 
     document.getElementById('entryNoticeCloseBtn')?.addEventListener('click', () => {
@@ -218,10 +223,14 @@ window.App = (() => {
   function maybeShowAutoEntryPopup() {
     try {
       const { route } = parseHash();
-      if (route === 'portal') return; // ไม่ขัดจังหวะเจ้าหน้าที่/กรรมการที่เข้าหลังบ้าน
-      if (sessionStorage.getItem(ENTRY_POPUP_SESSION_KEY)) return;
+      if (route === 'portal' || route === 'login') return; // ไม่ขัดจังหวะเจ้าหน้าที่/กรรมการที่เข้าหลังบ้าน
       const today = new Date().toISOString().slice(0, 10);
-      if (localStorage.getItem(ENTRY_POPUP_HIDE_DATE_KEY) === today) return;
+      const entryAlreadyHidden = !!sessionStorage.getItem(ENTRY_POPUP_SESSION_KEY) || localStorage.getItem(ENTRY_POPUP_HIDE_DATE_KEY) === today;
+      if (entryAlreadyHidden) {
+        // หากปิดป็อปอัพประกาศไปแล้วหรือเข้าลิงก์ตรงหน้าอื่น ให้เด้งชวนประเมินความพึงพอใจหลังโหลด 4.5 วินาที
+        scheduleAutoSatisfactionPopup(4500);
+        return;
+      }
       sessionStorage.setItem(ENTRY_POPUP_SESSION_KEY, '1');
       setTimeout(() => {
         const bd = document.getElementById('modalBackdrop');
@@ -231,6 +240,151 @@ window.App = (() => {
         }
       }, 480);
     } catch (e) {}
+  }
+
+  function scheduleAutoSatisfactionPopup(delayMs = 4500) {
+    try {
+      if (localStorage.getItem(SURVEY_DONE_KEY) === '1') return;
+      if (sessionStorage.getItem(SURVEY_SESSION_DISMISS_KEY) === '1') return;
+      const { route } = parseHash();
+      if (route === 'portal' || route === 'login' || route === 'survey') return;
+      if (window.ApiClient?.getStoredUser?.()) return; // ไม่เด้งรบกวนเจ้าหน้าที่/แอดมินที่ล็อกอินทำงานอยู่
+      if (surveyAutoTimer) clearTimeout(surveyAutoTimer);
+      surveyAutoTimer = setTimeout(() => {
+        surveyAutoTimer = null;
+        try {
+          if (localStorage.getItem(SURVEY_DONE_KEY) === '1') return;
+          if (sessionStorage.getItem(SURVEY_SESSION_DISMISS_KEY) === '1') return;
+          const cur = parseHash().route;
+          if (cur === 'portal' || cur === 'login' || cur === 'survey') return;
+          const dialog = document.getElementById('entryNoticeDialog');
+          if (dialog && dialog.open) return;
+          const bd = document.getElementById('modalBackdrop');
+          if (bd && !bd.classList.contains('hidden')) return;
+          openQuickSatisfactionPopup(true);
+        } catch (e) {}
+      }, delayMs);
+    } catch (e) {}
+  }
+
+  function openQuickSatisfactionPopup(isAuto = false) {
+    const U = window.Utils;
+    const esc = U.escapeHtml;
+    const questions = [
+      { key: 'q1_ease', label: '1. ความสะดวกรวดเร็วและใช้งานง่ายของระบบ' },
+      { key: 'q2_speed', label: '2. ความรวดเร็วในการโหลดข้อมูลและตรวจรายชื่อ' },
+      { key: 'q3_clarity', label: '3. ความชัดเจนของข้อมูล ประกาศผล และขั้นตอน' },
+      { key: 'q4_design', label: '4. ความสวยงามทันสมัยและการแสดงผลบนมือถือ' },
+      { key: 'q5_overall', label: '5. ความพึงพอใจโดยรวมต่อระบบคัดเลือกรางวัล' }
+    ];
+    const scores = { q1_ease: 5, q2_speed: 5, q3_clarity: 5, q4_design: 5, q5_overall: 5 };
+
+    const dismissThisSession = () => {
+      try { sessionStorage.setItem(SURVEY_SESSION_DISMISS_KEY, '1'); } catch (e) {}
+      closeModal();
+    };
+
+    const html = `
+      <div class="modal-header" style="background:linear-gradient(135deg,#250C54 0%,#4C1D95 100%); color:#FFFFFF; border-bottom:3px solid #D4AF37;">
+        <div>
+          <h3 style="margin:0; color:#FFFFFF; font-size:1.05rem; display:flex; align-items:center; gap:7px;">${U.icon('star', 18)} ร่วมประเมินความพึงพอใจระบบ</h3>
+          <div style="font-size:0.78rem; color:#FDE68A; margin-top:2px;">สำนักงานศึกษาธิการจังหวัดอุบลราชธานี • ใช้เวลาเพียง 5 วินาที</div>
+        </div>
+        <button type="button" class="modal-close" id="btnCloseQuickSurveyX" style="color:#FFFFFF;" aria-label="ปิดหน้าต่างประเมิน">${U.icon('x', 18)}</button>
+      </div>
+      <div class="modal-body" id="quickSurveyBody" style="padding:14px 18px;">
+        <form id="quickSurveyForm" novalidate>
+          <div class="field" style="margin-bottom:10px;">
+            <label for="qSrvRole" style="font-size:0.84rem;">สถานภาพผู้เข้าชมเว็บไซต์</label>
+            <select id="qSrvRole" style="font-size:0.86rem; padding:7px 10px;">
+              <option value="ผู้ผ่านการคัดเลือก">ผู้ผ่านการคัดเลือก / ผู้ได้รับรางวัล</option>
+              <option value="ผู้สมัครรับรางวัล">ผู้สมัครเข้ารับการคัดเลือกรางวัล</option>
+              <option value="ผู้เสนอชื่อ (รางวัลปูชนียกร)">ผู้เสนอชื่อ (รางวัลอุบลเสมาปูชนียกร)</option>
+              <option value="เจ้าหน้าที่หน่วยงานทางการศึกษา">ผู้บริหาร / ครู / บุคลากรทางการศึกษา</option>
+              <option value="บุคคลทั่วไป">บุคคลทั่วไป</option>
+            </select>
+          </div>
+
+          <div style="font-size:0.79rem; color:var(--ink-muted); margin-bottom:6px;">
+            แตะเลือกจำนวนดาวแต่ละข้อ (<strong>5 ดาว = พึงพอใจมากที่สุด</strong>)
+          </div>
+
+          <div class="quick-survey-list">
+            ${questions.map(q => `
+              <div class="quick-survey-row">
+                <span class="quick-survey-label">${esc(q.label)}</span>
+                <div class="quick-star-group" data-qs-group="${q.key}" role="radiogroup" aria-label="${esc(q.label)}">
+                  ${[1, 2, 3, 4, 5].map(n => `
+                    <button type="button" class="quick-star-btn is-on" data-qs-key="${q.key}" data-qs-val="${n}" aria-label="${n} ดาว">★</button>
+                  `).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="field" style="margin-bottom:14px;">
+            <label for="qSrvSug" style="font-size:0.83rem;">ข้อเสนอแนะเพิ่มเติม (ไม่บังคับ)</label>
+            <input type="text" id="qSrvSug" placeholder="แสดงความคิดเห็นหรือกำลังใจให้ทีมผู้จัดงาน..." style="font-size:0.86rem; padding:8px 10px;">
+          </div>
+
+          <div style="display:flex; gap:8px; justify-content:flex-end; flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnDismissQuickSurvey">ไว้ประเมินภายหลัง</button>
+            <button type="submit" class="btn btn-gold btn-sm" id="btnSubmitQuickSurvey" style="padding:10px 18px; font-size:0.9rem;">
+              ${U.icon('checkCircle', 16)} ส่งผลประเมินความพึงพอใจ
+            </button>
+          </div>
+        </form>
+      </div>
+    `;
+    openModal(html);
+
+    document.getElementById('btnCloseQuickSurveyX')?.addEventListener('click', dismissThisSession);
+    document.getElementById('btnDismissQuickSurvey')?.addEventListener('click', dismissThisSession);
+
+    document.querySelectorAll('[data-qs-key]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const k = btn.getAttribute('data-qs-key');
+        const v = Number(btn.getAttribute('data-qs-val'));
+        scores[k] = v;
+        document.querySelectorAll(`[data-qs-group="${k}"] .quick-star-btn`).forEach(b => {
+          b.classList.toggle('is-on', Number(b.getAttribute('data-qs-val')) <= v);
+        });
+      });
+    });
+
+    document.getElementById('quickSurveyForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const submitBtn = document.getElementById('btnSubmitQuickSurvey');
+      if (submitBtn) { submitBtn.disabled = true; submitBtn.textContent = 'กำลังบันทึกผลประเมิน...'; }
+      const r = await window.ApiClient.call('submitSatisfaction', {
+        respondentRole: document.getElementById('qSrvRole')?.value || 'ผู้ผ่านการคัดเลือก',
+        awardCode: 'ALL',
+        ...scores,
+        suggestion: (document.getElementById('qSrvSug')?.value || '').trim()
+      });
+      if (!r || !r.ok) {
+        toast(r?.error || 'บันทึกแบบประเมินไม่สำเร็จ กรุณาลองใหม่', 'err');
+        if (submitBtn) { submitBtn.disabled = false; submitBtn.innerHTML = `${U.icon('checkCircle', 16)} ส่งผลประเมินความพึงพอใจ`; }
+        return;
+      }
+      try {
+        localStorage.setItem(SURVEY_DONE_KEY, '1');
+        sessionStorage.setItem(SURVEY_SESSION_DISMISS_KEY, '1');
+      } catch (e) {}
+      refreshBootstrap(true);
+      const bodyEl = document.getElementById('quickSurveyBody');
+      if (bodyEl) {
+        bodyEl.innerHTML = `
+          <div style="text-align:center; padding:22px 12px;">
+            <div style="color:#15803D; margin-bottom:10px;">${U.icon('checkCircle', 46)}</div>
+            <h3 style="margin:0 0 6px; color:var(--purple-950);">ขอบพระคุณที่ร่วมประเมินความพึงพอใจ</h3>
+            <p style="margin:0 0 18px; font-size:0.88rem; color:var(--ink-secondary);">บันทึกคะแนนเฉลี่ยของท่าน (<strong>${esc(String(r.avgRating || '5.00'))} / 5.00</strong>) เรียบร้อยแล้ว</p>
+            <button type="button" class="btn btn-primary btn-sm" onclick="window.App.closeModal()">เข้าใช้งานเว็บไซต์ต่อ</button>
+          </div>
+        `;
+      }
+      toast('บันทึกผลการประเมินความพึงพอใจเรียบร้อยแล้ว ขอบพระคุณมาก', 'ok');
+    });
   }
 
   function openLineOaPopup(isAutoWelcome = false) {
@@ -876,6 +1030,8 @@ window.App = (() => {
     openModal,
     closeModal,
     openLineOaPopup,
-    openEntryNoticeDialog
+    openEntryNoticeDialog,
+    openQuickSatisfactionPopup,
+    scheduleAutoSatisfactionPopup
   };
 })();

@@ -5295,6 +5295,14 @@ window.PortalViews = (() => {
             <option value="ALL" ${portalState.confFilter.award === 'ALL' ? 'selected' : ''}>ทุกประเภทรางวัล (5 ประเภท)</option>
             ${D.AWARDS.map(a => `<option value="${a.code}" ${portalState.confFilter.award === a.code ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}
           </select>
+          <select id="confItemFilter">
+            <option value="ALL" ${(portalState.confFilter.itemType || 'ALL') === 'ALL' ? 'selected' : ''}>ทุกรายการที่จอง (เกียรติบัตร / โล่)</option>
+            <option value="CERT" ${portalState.confFilter.itemType === 'CERT' ? 'selected' : ''}>เกียรติบัตร (100 บาท)</option>
+            <option value="CERT_ONLY" ${portalState.confFilter.itemType === 'CERT_ONLY' ? 'selected' : ''}>เฉพาะเกียรติบัตรอย่างเดียว (ไม่รับโล่)</option>
+            <option value="PLAQUE" ${portalState.confFilter.itemType === 'PLAQUE' ? 'selected' : ''}>โล่รางวัล (1,000 บาท)</option>
+            <option value="PLAQUE_BOX" ${portalState.confFilter.itemType === 'PLAQUE_BOX' ? 'selected' : ''}>โล่รางวัลพร้อมกล่อง (1,200 บาท)</option>
+            <option value="ANY_PLAQUE" ${portalState.confFilter.itemType === 'ANY_PLAQUE' ? 'selected' : ''}>รับโล่ทั้งหมด (เฉพาะโล่ + โล่พร้อมกล่อง)</option>
+          </select>
           <select id="confChannelFilter">
             <option value="ALL" ${portalState.confFilter.channel === 'ALL' ? 'selected' : ''}>ทุกช่องทางการรับรางวัล</option>
             <option value="SELF" ${portalState.confFilter.channel === 'SELF' ? 'selected' : ''}>งานวันครู ครั้งที่ 71</option>
@@ -5322,14 +5330,23 @@ window.PortalViews = (() => {
     const paintConfirmationsTable = () => {
       const q = (host.querySelector('#confSearchInput')?.value || '').trim().toLowerCase();
       const aw = host.querySelector('#confAwardFilter')?.value || 'ALL';
+      const itemF = host.querySelector('#confItemFilter')?.value || 'ALL';
       const ch = host.querySelector('#confChannelFilter')?.value || 'ALL';
       const recF = host.querySelector('#confReconcileFilter')?.value || 'ALL';
       const sort = host.querySelector('#confSortOrder')?.value || 'newest';
-      portalState.confFilter = { search: q, award: aw, channel: ch, sort, reconcile: recF };
+      portalState.confFilter = { search: q, award: aw, itemType: itemF, channel: ch, sort, reconcile: recF };
 
       const indexed = list.map((item, idx) => ({ item, idx, recon: computeConfirmationReconciliation(item) }));
       const filteredWrap = indexed.filter(({ item: c, recon }) => {
         if (aw !== 'ALL' && String(c.awardCode || '').toUpperCase() !== aw) return false;
+        const hasCert = String(c.wantCertificate || '').includes('ประสงค์รับเกียรติบัตร') || Number(c.certFee || 0) > 0;
+        const hasPlaque = String(c.wantPlaque || '').includes('ประสงค์รับโล่รางวัล') || Number(c.plaqueFee || 0) > 0;
+        const hasPlaqueBox = String(c.wantPlaqueBox || '').includes('ประสงค์รับโล่รางวัลพร้อมกล่อง') || Number(c.plaqueBoxFee || 0) > 0;
+        if (itemF === 'CERT' && !hasCert) return false;
+        if (itemF === 'CERT_ONLY' && (!hasCert || hasPlaque || hasPlaqueBox)) return false;
+        if (itemF === 'PLAQUE' && !hasPlaque) return false;
+        if (itemF === 'PLAQUE_BOX' && !hasPlaqueBox) return false;
+        if (itemF === 'ANY_PLAQUE' && (!hasPlaque && !hasPlaqueBox)) return false;
         const att = String(c.attendanceType || '');
         const isPost = att.includes('ไปรษณีย์');
         const isOff = att.includes('สำนักงานศึกษาธิการจังหวัด');
@@ -5528,6 +5545,7 @@ window.PortalViews = (() => {
     });
     host.querySelector('#confSearchInput')?.addEventListener('input', () => { portalState.pages.conf = 1; paintConfirmationsTable(); });
     host.querySelector('#confAwardFilter')?.addEventListener('change', () => { portalState.pages.conf = 1; paintConfirmationsTable(); });
+    host.querySelector('#confItemFilter')?.addEventListener('change', () => { portalState.pages.conf = 1; paintConfirmationsTable(); });
     host.querySelector('#confChannelFilter')?.addEventListener('change', () => { portalState.pages.conf = 1; paintConfirmationsTable(); });
     host.querySelector('#confReconcileFilter')?.addEventListener('change', () => { portalState.pages.conf = 1; paintConfirmationsTable(); });
     host.querySelector('#confSortOrder')?.addEventListener('change', () => { portalState.pages.conf = 1; paintConfirmationsTable(); });

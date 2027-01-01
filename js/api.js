@@ -595,6 +595,8 @@ window.ApiClient = (() => {
           personnelType: found.personnelType, subCategory: found.subCategory,
           prefix: found.prefix || '', firstName: found.firstName || '', lastName: found.lastName || '',
           fullName: found.fullName,
+          personnelType: found.personnelType || '',
+          subCategory: found.subCategory || '',
           nameCorrection: (() => { try { return found.nameCorrectionJson ? JSON.parse(found.nameCorrectionJson) : null; } catch (e) { return null; } })(),
           position: found.position, academicRank: found.academicRank || '',
           schoolOrOrg: found.schoolOrOrg, agency: found.agency, serviceText: found.serviceText,
@@ -940,6 +942,8 @@ window.ApiClient = (() => {
           originalAwardName: found.originalAwardName || '',
           prefix: found.prefix || '', firstName: found.firstName || '', lastName: found.lastName || '',
           fullName: found.fullName,
+          personnelType: found.personnelType || '',
+          subCategory: found.subCategory || '',
           nameCorrection: (() => { try { return found.nameCorrectionJson ? JSON.parse(found.nameCorrectionJson) : null; } catch (e) { return null; } })(),
           position: found.position, academicRank: found.academicRank,
           schoolOrOrg: found.schoolOrOrg, agency: found.agency, phone: found.phone,
@@ -982,6 +986,9 @@ window.ApiClient = (() => {
       const wantPlaqueBoxBool = !!data.wantPlaqueBox;
       if (!wantCertBool && !wantPlaqueBool && !wantPlaqueBoxBool) {
         return { ok: false, error: f.certOptionEnabled ? 'กรุณาเลือกอย่างน้อย 1 รายการ (เกียรติบัตร / โล่รางวัล / โล่รางวัลพร้อมกล่อง)' : 'กรุณาเลือกอย่างน้อย 1 รายการ (โล่รางวัล 1,000 บาท หรือ โล่รางวัลพร้อมกล่อง 1,200 บาท)' };
+      }
+      if (String(w.awardCode || '').toUpperCase() === 'PS' && !wantPlaqueBool && !wantPlaqueBoxBool) {
+        return { ok: false, error: 'สำหรับรางวัลอุบลคุรุคุณากรเพชรเสมา กรุณาเลือก “โล่รางวัล (1,000 บาท)” หรือ “โล่รางวัลพร้อมกล่อง (1,200 บาท)” ด้วย (หากประสงค์รับเกียรติบัตรต้องเลือกคู่กับโล่รางวัล ไม่สามารถเลือกเฉพาะเกียรติบัตรเพียงอย่างเดียวได้)' };
       }
       if ((w.awardCode === 'PS' || w.awardCode === 'JR') && (isPostal || isOffice || isNom)) return { ok: false, error: `ผู้ได้รับ${w.awardName} ต้องเข้ารับรางวัลด้วยตนเองเท่านั้น` };
       if (w.awardCode === 'PC' && (isPostal || isOffice)) return { ok: false, error: 'รางวัลอุบลเสมาปูชนียกร ผู้รับรางวัลหรือผู้เสนอชื่อต้องเข้ารับด้วยตนเอง' };
