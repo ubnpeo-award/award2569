@@ -5403,8 +5403,52 @@ window.PortalViews = (() => {
       const multiCnt = filteredWrap.filter(w => w.recon.slipCount >= 2).length;
 
       const statsBar = host.querySelector('#confFilterStatsBar');
+      const shortFilteredCodes = filteredWrap.filter(w => w.recon.status === 'short').map(w => w.item.appCode);
+      const overFilteredCodes = filteredWrap.filter(w => w.recon.status === 'over').map(w => w.item.appCode);
       if (statsBar) {
-        statsBar.innerHTML = `แสดง <strong>${filteredWrap.length.toLocaleString()}</strong> จาก <strong>${list.length.toLocaleString()}</strong> รายการ • ยอดจองรวม: <strong class="tabular" style="color:var(--purple-900);">${filteredTotal.toLocaleString()} บาท</strong> • ยอดสลิปรวม: <strong class="tabular" style="color:#15803D;">${filteredSlipTotal.toLocaleString()} บาท</strong> • ตรงยอด <strong>${matchCnt}</strong> | โอนขาด <strong style="color:#B91C1C;">${shortCnt}</strong> | โอนเกิน <strong style="color:#92400E;">${overCnt}</strong> | แยกหลายสลิป <strong>${multiCnt}</strong>`;
+        statsBar.innerHTML = `
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+            <div>แสดง <strong>${filteredWrap.length.toLocaleString()}</strong> จาก <strong>${list.length.toLocaleString()}</strong> รายการ • ยอดจองรวม: <strong class="tabular" style="color:var(--purple-900);">${filteredTotal.toLocaleString()} บาท</strong> • ยอดสลิปรวม: <strong class="tabular" style="color:#15803D;">${filteredSlipTotal.toLocaleString()} บาท</strong> • ตรงยอด <strong>${matchCnt}</strong> | โอนขาด <strong style="color:#B91C1C;">${shortCnt}</strong> | โอนเกิน <strong style="color:#92400E;">${overCnt}</strong> | แยกหลายสลิป <strong>${multiCnt}</strong></div>
+            ${isAdminUser && (shortCnt > 0 || overCnt > 0) ? `
+              <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                ${shortCnt > 0 ? `<button type="button" class="btn btn-danger btn-sm" id="btnBatchEmailShortfall" style="font-size:0.78rem; padding:5px 11px;">${U.icon('send', 13)} ส่งอีเมลแจ้ง “โอนขาด” ทั้งหมด (${shortCnt} ราย)</button>` : ''}
+                ${overCnt > 0 ? `<button type="button" class="btn btn-gold btn-sm" id="btnBatchEmailOverpay" style="font-size:0.78rem; padding:5px 11px;">${U.icon('send', 13)} ส่งอีเมลแจ้ง “โอนเกิน” ทั้งหมด (${overCnt} ราย)</button>` : ''}
+              </div>
+            ` : ''}
+          </div>
+        `;
+        statsBar.querySelector('#btnBatchEmailShortfall')?.addEventListener('click', async (ev) => {
+          const btn = ev.currentTarget;
+          if (!confirm(`ยืนยันส่งอีเมลแจ้งเตือน “ยอดโอนเงินไม่ครบ (โอนขาด)” ให้ผู้สมัครทั้ง ${shortFilteredCodes.length} รายที่แสดงอยู่ใช่หรือไม่?\n\nระบบจะระบุยอดจอง ยอดสลิป ยอดส่วนต่าง และวิธีแนบสลิปเพิ่มให้แต่ละคนอัตโนมัติ`)) return;
+          btn.disabled = true;
+          btn.textContent = 'กำลังส่งอีเมลแจ้งโอนขาด...';
+          const r = await window.ApiClient.call('adminSendSlipMismatchEmail', { appCodes: shortFilteredCodes, mode: 'short' });
+          if (!r || !r.ok) {
+            window.App.toast(r?.error || 'ส่งอีเมลไม่สำเร็จ', 'err');
+            btn.disabled = false;
+            btn.innerHTML = `${U.icon('send', 13)} ส่งอีเมลแจ้ง “โอนขาด” ทั้งหมด (${shortCnt} ราย)`;
+            return;
+          }
+          const failNote = (r.failedList && r.failedList.length) ? ` (ไม่สำเร็จ ${r.failedList.length} ราย: ${r.failedList.slice(0, 3).join(', ')})` : '';
+          window.App.toast(`ส่งอีเมลแจ้งโอนขาดสำเร็จ ${r.sentCount}/${r.totalTargets} ราย${failNote}`, 'ok');
+          renderPortal(root || host.closest('main') || document.getElementById('appRoot'), { forceNetwork: true });
+        });
+        statsBar.querySelector('#btnBatchEmailOverpay')?.addEventListener('click', async (ev) => {
+          const btn = ev.currentTarget;
+          if (!confirm(`ยืนยันส่งอีเมลแจ้งเตือน “ยอดโอนเงินเกิน (โอนเกิน)” ให้ผู้สมัครทั้ง ${overFilteredCodes.length} รายที่แสดงอยู่ใช่หรือไม่?\n\nระบบจะระบุยอดจอง ยอดสลิป และแนวทางแจ้งปรับยอดหรือขอรับเงินส่วนต่างคืนให้แต่ละคนอัตโนมัติ`)) return;
+          btn.disabled = true;
+          btn.textContent = 'กำลังส่งอีเมลแจ้งโอนเกิน...';
+          const r = await window.ApiClient.call('adminSendSlipMismatchEmail', { appCodes: overFilteredCodes, mode: 'over' });
+          if (!r || !r.ok) {
+            window.App.toast(r?.error || 'ส่งอีเมลไม่สำเร็จ', 'err');
+            btn.disabled = false;
+            btn.innerHTML = `${U.icon('send', 13)} ส่งอีเมลแจ้ง “โอนเกิน” ทั้งหมด (${overCnt} ราย)`;
+            return;
+          }
+          const failNote = (r.failedList && r.failedList.length) ? ` (ไม่สำเร็จ ${r.failedList.length} ราย: ${r.failedList.slice(0, 3).join(', ')})` : '';
+          window.App.toast(`ส่งอีเมลแจ้งโอนเกินสำเร็จ ${r.sentCount}/${r.totalTargets} ราย${failNote}`, 'ok');
+          renderPortal(root || host.closest('main') || document.getElementById('appRoot'), { forceNetwork: true });
+        });
       }
 
       const pgConf = paginate(filteredWrap, portalState.pages.conf, 50);
@@ -5469,6 +5513,7 @@ window.PortalViews = (() => {
                       <td style="text-align:center; white-space:nowrap;">
                         <div style="display:flex; flex-direction:column; gap:5px; align-items:stretch;">
                           <button type="button" class="btn btn-secondary btn-sm btn-table-action" data-adm-edit-conf="${esc(c.appCode)}">${U.icon('edit', 14)}<span>จัดการ</span></button>
+                          ${(recon.status === 'short' || recon.status === 'over') ? `<button type="button" class="btn ${recon.status === 'short' ? 'btn-danger' : 'btn-gold'} btn-sm" data-adm-email-mismatch="${esc(c.appCode)}" data-mismatch-type="${recon.status}" data-mismatch-diff="${Math.abs(recon.diff)}" style="font-size:0.74rem; padding:4px 8px;">${U.icon('send', 12)} ${recon.status === 'short' ? 'แจ้งอีเมลโอนขาด' : 'แจ้งอีเมลโอนเกิน'}</button>` : ''}
                           ${(recon.status === 'short' && recon.slipCount === 1 && recon.booked > 0) ? `<button type="button" class="btn btn-line-green btn-sm" data-adm-quick-fix-amt="${esc(c.appCode)}" data-adm-quick-amt="${recon.booked}" style="font-size:0.74rem; padding:4px 8px;">✓ แก้ยอดสลิปเป็น ${recon.booked.toLocaleString()}</button>` : ''}
                           ${(String(c.awardCode || '').toUpperCase() === 'PS' && !String(c.wantPlaque || '').includes('ประสงค์รับ') && !String(c.wantPlaqueBox || '').includes('ประสงค์รับ') && !(Number(c.plaqueFee || 0) > 0) && !(Number(c.plaqueBoxFee || 0) > 0)) ? `<button type="button" class="btn btn-danger btn-sm" data-adm-email-ps-inc="${esc(c.appCode)}" style="font-size:0.75rem; padding:4px 8px;">${U.icon('send', 12)} แจ้งตอบรับใหม่</button>` : ''}
                         </div>
@@ -5531,6 +5576,7 @@ window.PortalViews = (() => {
                         <td style="text-align:center; white-space:nowrap;">
                           <div style="display:flex; flex-direction:column; gap:5px; align-items:stretch;">
                             <button type="button" class="btn btn-secondary btn-sm btn-table-action" data-adm-edit-conf="${esc(c.appCode)}">${U.icon('edit', 14)}<span>จัดการ</span></button>
+                            ${(recon.status === 'short' || recon.status === 'over') ? `<button type="button" class="btn ${recon.status === 'short' ? 'btn-danger' : 'btn-gold'} btn-sm" data-adm-email-mismatch="${esc(c.appCode)}" data-mismatch-type="${recon.status}" data-mismatch-diff="${Math.abs(recon.diff)}" style="font-size:0.74rem; padding:4px 8px;">${U.icon('send', 12)} ${recon.status === 'short' ? 'แจ้งอีเมลโอนขาด' : 'แจ้งอีเมลโอนเกิน'}</button>` : ''}
                             ${(String(c.awardCode || '').toUpperCase() === 'PS' && !String(c.wantPlaque || '').includes('ประสงค์รับ') && !String(c.wantPlaqueBox || '').includes('ประสงค์รับ') && !(Number(c.plaqueFee || 0) > 0) && !(Number(c.plaqueBoxFee || 0) > 0)) ? `<button type="button" class="btn btn-danger btn-sm" data-adm-email-ps-inc="${esc(c.appCode)}" style="font-size:0.75rem; padding:4px 8px;">${U.icon('send', 12)} แจ้งตอบรับใหม่</button>` : ''}
                           </div>
                         </td>
@@ -5573,6 +5619,30 @@ window.PortalViews = (() => {
             return;
           }
           window.App.toast(`ปรับยอดสลิป #1 ของ ${code} เป็น ${targetAmt.toLocaleString()} บาท (ตรงยอดครบถ้วน) เรียบร้อยแล้ว`, 'ok');
+          renderPortal(root || host.closest('main') || document.getElementById('appRoot'), { forceNetwork: true });
+        });
+      });
+      tblHost.querySelectorAll('[data-adm-email-mismatch]').forEach(b => {
+        b.addEventListener('click', async () => {
+          const code = b.getAttribute('data-adm-email-mismatch');
+          const mType = b.getAttribute('data-mismatch-type');
+          const mDiff = Number(b.getAttribute('data-mismatch-diff') || 0);
+          const found = list.find(x => String(x.appCode || '').toUpperCase() === String(code || '').toUpperCase());
+          const linked = (applications || []).find(a => String(a.appCode || '').toUpperCase() === String(code || '').toUpperCase());
+          const emailShow = linked?.email ? `\nอีเมลปลายทาง: ${linked.email}` : '\n(ระบบจะดึงอีเมลจากใบสมัครให้อัตโนมัติ)';
+          const typeLabel = mType === 'short' ? `โอนขาด -${mDiff.toLocaleString()} บาท` : `โอนเกิน +${mDiff.toLocaleString()} บาท`;
+          if (!confirm(`ยืนยันส่งอีเมลแจ้ง “${typeLabel}” ถึง ${found?.confirmedFullName || code} (${code}) ใช่หรือไม่?${emailShow}`)) return;
+          const oldHtml = b.innerHTML;
+          b.disabled = true;
+          b.textContent = 'กำลังส่ง...';
+          const r = await window.ApiClient.call('adminSendSlipMismatchEmail', { appCode: code, mode: mType });
+          if (!r || !r.ok) {
+            window.App.toast(r?.error || 'ส่งอีเมลไม่สำเร็จ', 'err');
+            b.disabled = false;
+            b.innerHTML = oldHtml;
+            return;
+          }
+          window.App.toast(`ส่งอีเมลแจ้ง (${typeLabel}) เรียบร้อยแล้ว (${(r.sentDetails || []).join(', ')})`, 'ok');
           renderPortal(root || host.closest('main') || document.getElementById('appRoot'), { forceNetwork: true });
         });
       });
@@ -5980,7 +6050,14 @@ window.PortalViews = (() => {
 
         <!-- ส่วนที่ 3: จัดการสลิปทีละใบ (ดู / ลบสลิปซ้ำ / แอดมินแนบสลิปเพิ่มแทนผู้สมัครเข้า Google Drive!) -->
         <div style="background:#FFFBEB; border:1.5px solid #FDE68A; border-radius:var(--radius-md); padding:14px 16px;">
-          <strong style="color:#92400E; display:block; margin-bottom:8px;">3. จัดการหลักฐานสลิปทีละใบ (ลบสลิปซ้ำ / แอดมินแนบสลิปโอนเงินเพิ่มแทนผู้สมัคร)</strong>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+            <strong style="color:#92400E;">3. จัดการหลักฐานสลิปทีละใบ (ลบสลิปซ้ำ / แอดมินแนบสลิปโอนเงินเพิ่มแทนผู้สมัคร)</strong>
+            ${(initBookedTotal > 0 && Math.abs(initSlipSum - initBookedTotal) >= 0.01) ? `
+              <button type="button" class="btn ${initSlipSum < initBookedTotal ? 'btn-danger' : 'btn-gold'} btn-sm" id="btnAdmModalEmailMismatch">
+                ${U.icon('send', 13)} ${initSlipSum < initBookedTotal ? `ส่งอีเมลแจ้งโอนขาด (-${(initBookedTotal - initSlipSum).toLocaleString()} บ.)` : `ส่งอีเมลแจ้งโอนเกิน (+${(initSlipSum - initBookedTotal).toLocaleString()} บ.)`}
+              </button>
+            ` : ''}
+          </div>
           <div id="admConfSlipsHost">${renderSlipsListHtml(currentSlips)}</div>
 
           <div style="margin-top:12px; padding:13px 14px; background:#FFFFFF; border:1.5px dashed #A855F7; border-radius:12px;">
@@ -6134,85 +6211,6 @@ window.PortalViews = (() => {
           if (slipsHost) {
             slipsHost.innerHTML = renderSlipsListHtml(currentSlips);
             bindSlipDeleteButtons();
-
-    modal.querySelector('#btnAdmModalEmailPsInc')?.addEventListener('click', async (ev) => {
-      const btn = ev.currentTarget;
-      if (!confirm(`ยืนยันส่งอีเมลแจ้ง ${confObj.confirmedFullName} (${curCode}) ว่า “ตอบรับรางวัลเพชรเสมาไม่สำเร็จ กรุณาดำเนินการตอบรับใหม่โดยเลือกโล่รางวัล” ใช่หรือไม่?`)) return;
-      btn.disabled = true;
-      btn.textContent = 'กำลังส่งอีเมล...';
-      const r = await window.ApiClient.call('adminSendPsIncompleteConfirmEmail', { appCode: curCode });
-      if (!r || !r.ok) {
-        window.App.toast(r?.error || 'ส่งอีเมลไม่สำเร็จ', 'err');
-        btn.disabled = false;
-        btn.innerHTML = `${U.icon('send', 14)} ส่งอีเมลแจ้งผู้สมัครว่า “ตอบรับไม่สำเร็จ กรุณาตอบรับใหม่”`;
-        return;
-      }
-      window.App.toast(`ส่งอีเมลแจ้งให้ตอบรับใหม่เรียบร้อยแล้ว (${(r.sentDetails || []).join(', ')})`, 'ok');
-      btn.textContent = '✓ ส่งอีเมลแจ้งแล้ว';
-      renderPortal(root || document.getElementById('appRoot'), { forceNetwork: true });
-    });
-
-    modal.querySelector('#btnAdmUploadSlip')?.addEventListener('click', async (ev) => {
-      const btn = ev.currentTarget;
-      const payerName = modal.querySelector('#admSlipPayer')?.value.trim() || '';
-      const bankName = modal.querySelector('#admSlipBank')?.value.trim() || '';
-      const transferDate = modal.querySelector('#admSlipDate')?.value.trim() || '';
-      const transferTime = modal.querySelector('#admSlipTime')?.value.trim() || '';
-      const amtRaw = String(modal.querySelector('#admSlipAmount')?.value || '').replace(/,/g, '').trim();
-      const slipAmount = Number(amtRaw);
-      const fileEl = modal.querySelector('#admSlipFile');
-      const file = fileEl?.files?.[0] || null;
-
-      if (!payerName) { window.App.toast('กรุณากรอกชื่อ–สกุลเจ้าของบัญชีที่โอนเงิน', 'err'); modal.querySelector('#admSlipPayer')?.focus(); return; }
-      if (!bankName) { window.App.toast('กรุณาเลือกธนาคารที่โอนเงิน', 'err'); modal.querySelector('#admSlipBank')?.focus(); return; }
-      if (!transferDate || !transferTime) { window.App.toast('กรุณาระบุวันที่และเวลาที่โอนเงินให้ครบถ้วน', 'err'); return; }
-      if (!(slipAmount > 0)) { window.App.toast('กรุณาระบุยอดเงินในสลิปให้ถูกต้อง', 'err'); modal.querySelector('#admSlipAmount')?.focus(); return; }
-      if (!file) { window.App.toast('กรุณาเลือกไฟล์ภาพหรือ PDF ของสลิปการโอนเงิน', 'err'); fileEl?.focus(); return; }
-
-      btn.disabled = true;
-      btn.textContent = 'กำลังอัปโหลดสลิปเข้า Google Drive...';
-      try {
-        const prep = await U.prepareFileForUpload(file, 'slip');
-        const r = await window.ApiClient.call('adminUploadConfirmationSlip', {
-          appCode: curCode,
-          payerName,
-          bankName,
-          transferDate,
-          transferTime,
-          slipAmount,
-          slipNote: 'แอดมินแนบสลิปแทนผู้สมัคร',
-          fileName: prep.fileName || file.name,
-          mimeType: prep.mimeType,
-          base64Data: prep.base64Data
-        });
-        if (!r || !r.ok) throw new Error(r?.error || 'อัปโหลดสลิปไม่สำเร็จ');
-
-        currentSlips = Array.isArray(r.slips) ? r.slips : currentSlips;
-        const slipsHost = modal.querySelector('#admConfSlipsHost');
-        if (slipsHost) {
-          slipsHost.innerHTML = renderSlipsListHtml(currentSlips);
-          bindSlipDeleteButtons();
-        }
-        if (fileEl) fileEl.value = '';
-        if (modal.querySelector('#admSlipAmount')) modal.querySelector('#admSlipAmount').value = '';
-
-        const targetInState = (portalState.data.confirmations || []).find(x => String(x.appCode || '').toUpperCase() === curCode);
-        if (targetInState) {
-          targetInState.slipsJson = currentSlips.length ? JSON.stringify(currentSlips) : '';
-          targetInState.slipCount = currentSlips.length;
-          targetInState.slipTotalAmount = Number(r.slipTotalAmount || 0);
-          targetInState.slipUrl = currentSlips.length ? (currentSlips[currentSlips.length - 1].url || '') : '';
-          targetInState.payerAccountSummary = r.payerAccountSummary || '';
-        }
-        window.App.toast(`แอดมินแนบสลิปใบที่ ${currentSlips.length} เรียบร้อยแล้ว (ยอดสลิปรวม ${Number(r.slipTotalAmount || 0).toLocaleString()} บาท)`, 'ok');
-        renderPortal(root || document.getElementById('appRoot'), { forceNetwork: true });
-      } catch (err) {
-        window.App.toast(err.message || 'อัปโหลดสลิปไม่สำเร็จ', 'err');
-      } finally {
-        btn.disabled = false;
-        btn.innerHTML = `${U.icon('upload', 15)} อัปโหลดสลิปแทนผู้สมัครเข้าสู่ระบบ`;
-      }
-    });
           }
           window.App.toast(`ลบสลิปซ้ำเรียบร้อยแล้ว (คงเหลือ ${currentSlips.length} ใบ • รวม ${Number(r.slipTotalAmount || 0).toLocaleString()} บาท)`, 'ok');
           // อัปเดตข้อมูลใน portalState ทันที
@@ -6278,6 +6276,90 @@ window.PortalViews = (() => {
       });
     };
     bindSlipDeleteButtons();
+
+    modal.querySelector('#btnAdmModalEmailMismatch')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      const isShort = initSlipSum < initBookedTotal;
+      const diffAbs = Math.abs(initBookedTotal - initSlipSum);
+      const label = isShort ? `โอนขาด -${diffAbs.toLocaleString()} บาท` : `โอนเกิน +${diffAbs.toLocaleString()} บาท`;
+      const emailShow = curApp?.email ? `\nอีเมลปลายทาง: ${curApp.email}` : '';
+      if (!confirm(`ยืนยันส่งอีเมลแจ้ง “${label}” ถึง ${confObj.confirmedFullName} (${curCode}) ใช่หรือไม่?${emailShow}`)) return;
+      const oldHtml = btn.innerHTML;
+      btn.disabled = true;
+      btn.textContent = 'กำลังส่งอีเมล...';
+      const r = await window.ApiClient.call('adminSendSlipMismatchEmail', { appCode: curCode, mode: isShort ? 'short' : 'over' });
+      if (!r || !r.ok) {
+        window.App.toast(r?.error || 'ส่งอีเมลไม่สำเร็จ', 'err');
+        btn.disabled = false;
+        btn.innerHTML = oldHtml;
+        return;
+      }
+      window.App.toast(`ส่งอีเมลแจ้ง (${label}) เรียบร้อยแล้ว (${(r.sentDetails || []).join(', ')})`, 'ok');
+      btn.textContent = '✓ ส่งอีเมลแจ้งแล้ว';
+      renderPortal(root || document.getElementById('appRoot'), { forceNetwork: true });
+    });
+
+    modal.querySelector('#btnAdmUploadSlip')?.addEventListener('click', async (ev) => {
+      const btn = ev.currentTarget;
+      const payerName = modal.querySelector('#admSlipPayer')?.value.trim() || '';
+      const bankName = modal.querySelector('#admSlipBank')?.value.trim() || '';
+      const transferDate = modal.querySelector('#admSlipDate')?.value.trim() || '';
+      const transferTime = modal.querySelector('#admSlipTime')?.value.trim() || '';
+      const amtRaw = String(modal.querySelector('#admSlipAmount')?.value || '').replace(/,/g, '').trim();
+      const slipAmount = Number(amtRaw);
+      const fileEl = modal.querySelector('#admSlipFile');
+      const file = fileEl?.files?.[0] || null;
+
+      if (!payerName) { window.App.toast('กรุณากรอกชื่อ–สกุลเจ้าของบัญชีที่โอนเงิน', 'err'); modal.querySelector('#admSlipPayer')?.focus(); return; }
+      if (!bankName) { window.App.toast('กรุณาเลือกธนาคารที่โอนเงิน', 'err'); modal.querySelector('#admSlipBank')?.focus(); return; }
+      if (!transferDate || !transferTime) { window.App.toast('กรุณาระบุวันที่และเวลาที่โอนเงินให้ครบถ้วน', 'err'); return; }
+      if (!(slipAmount > 0)) { window.App.toast('กรุณาระบุยอดเงินในสลิปให้ถูกต้อง', 'err'); modal.querySelector('#admSlipAmount')?.focus(); return; }
+      if (!file) { window.App.toast('กรุณาเลือกไฟล์ภาพหรือ PDF ของสลิปการโอนเงิน', 'err'); fileEl?.focus(); return; }
+
+      btn.disabled = true;
+      btn.textContent = 'กำลังอัปโหลดสลิปเข้า Google Drive...';
+      try {
+        const prep = await U.prepareFileForUpload(file, 'slip');
+        const r = await window.ApiClient.call('adminUploadConfirmationSlip', {
+          appCode: curCode,
+          payerName,
+          bankName,
+          transferDate,
+          transferTime,
+          slipAmount,
+          slipNote: 'แอดมินแนบสลิปแทนผู้สมัคร',
+          fileName: prep.fileName || file.name,
+          mimeType: prep.mimeType,
+          base64Data: prep.base64Data
+        });
+        if (!r || !r.ok) throw new Error(r?.error || 'อัปโหลดสลิปไม่สำเร็จ');
+
+        currentSlips = Array.isArray(r.slips) ? r.slips : currentSlips;
+        const slipsHost = modal.querySelector('#admConfSlipsHost');
+        if (slipsHost) {
+          slipsHost.innerHTML = renderSlipsListHtml(currentSlips);
+          bindSlipDeleteButtons();
+        }
+        if (fileEl) fileEl.value = '';
+        if (modal.querySelector('#admSlipAmount')) modal.querySelector('#admSlipAmount').value = '';
+
+        const targetInState = (portalState.data.confirmations || []).find(x => String(x.appCode || '').toUpperCase() === curCode);
+        if (targetInState) {
+          targetInState.slipsJson = currentSlips.length ? JSON.stringify(currentSlips) : '';
+          targetInState.slipCount = currentSlips.length;
+          targetInState.slipTotalAmount = Number(r.slipTotalAmount || 0);
+          targetInState.slipUrl = currentSlips.length ? (currentSlips[currentSlips.length - 1].url || '') : '';
+          targetInState.payerAccountSummary = r.payerAccountSummary || '';
+        }
+        window.App.toast(`แอดมินแนบสลิปใบที่ ${currentSlips.length} เรียบร้อยแล้ว (ยอดสลิปรวม ${Number(r.slipTotalAmount || 0).toLocaleString()} บาท)`, 'ok');
+        renderPortal(root || document.getElementById('appRoot'), { forceNetwork: true });
+      } catch (err) {
+        window.App.toast(err.message || 'อัปโหลดสลิปไม่สำเร็จ', 'err');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = `${U.icon('upload', 15)} อัปโหลดสลิปแทนผู้สมัครเข้าสู่ระบบ`;
+      }
+    });
 
     modal.querySelector('#btnAdmModalEmailPsInc')?.addEventListener('click', async (ev) => {
       const btn = ev.currentTarget;

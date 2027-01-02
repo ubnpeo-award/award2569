@@ -70,13 +70,13 @@ window.ApiClient = (() => {
       'createApplication', 'finalizeApplication', 'uploadDocument', 'uploadSupplementDocument',
       'finalizeSupplementUpload', 'uploadConfirmationSlip', 'bulkSaveEvaluations',
       'adminUpdateSettings', 'adminTestBrevoEmail', 'adminTestEmailRelays', 'adminSendEarlyConfirmBatch',
-      'adminSendResultEmailBatch', 'adminTestLineOaBot', 'adminTestTelegram', 'adminRecalculateAllEvaluations', 'submitObjection'
+      'adminSendResultEmailBatch', 'adminSendSlipMismatchEmail', 'adminTestLineOaBot', 'adminTestTelegram', 'adminRecalculateAllEvaluations', 'submitObjection'
     ];
     const noRetryActions = [
       'adminTestBrevoEmail', 'adminTestEmailRelays', 'adminSendEarlyConfirmBatch',
       'adminSendResultEmailBatch', 'adminUpdateConfirmation', 'adminUploadConfirmationSlip',
       'adminUpdateConfirmationSlipAmount', 'adminRemoveConfirmationSlip', 'adminSendPsIncompleteConfirmEmail',
-      'adminDeleteConfirmation', 'adminAddBackofficeApplicant', 'submitObjection'
+      'adminSendSlipMismatchEmail', 'adminDeleteConfirmation', 'adminAddBackofficeApplicant', 'submitObjection'
     ];
     const maxRetries = noRetryActions.includes(action) ? 0 : (action === 'createApplication' ? 1 : retries);
     let lastErr = null;
@@ -1979,6 +1979,46 @@ window.ApiClient = (() => {
         return `${c.appCode} → demo@ubnpeo.go.th (Demo Relay)`;
       });
       addLog(db, user.username, user.role, 'ADMIN_SEND_PS_INCOMPLETE_EMAIL', targetCode, `ส่งอีเมลแจ้งเพชรเสมาตอบรับไม่สมบูรณ์ ${targets.length} ราย (Demo)`);
+      saveDb(db);
+      return { ok: true, sentCount: targets.length, totalTargets: targets.length, sentDetails, failedList: [] };
+    }
+
+    if (action === 'adminSendSlipMismatchEmail') {
+      if (user.role !== 'admin') return { ok: false, error: 'เฉพาะแอดมินเท่านั้น' };
+      const singleCode = String(data.appCode || '').trim().toUpperCase();
+      const rawCodes = Array.isArray(data.appCodes) ? data.appCodes.map(x => String(x || '').trim().toUpperCase()).filter(Boolean) : [];
+      const mode = String(data.mode || '').trim().toLowerCase();
+      const codeSet = new Set([singleCode, ...rawCodes].filter(Boolean));
+      const targets = db.confirmations.filter(c => {
+        const code = String(c.appCode || '').toUpperCase();
+        if (codeSet.size && !codeSet.has(code)) return false;
+        const booked = Number(c.totalAmount || c.plaqueAmount || 0);
+        let slips = [];
+        try { slips = c.slipsJson ? JSON.parse(c.slipsJson) : []; } catch (e) { slips = []; }
+        const slipSum = slips.length ? slips.reduce((s, x) => s + Number(x.amount || 0), 0) : Number(c.slipTotalAmount || 0);
+        const diff = Math.round((slipSum - booked) * 100) / 100;
+        if (booked <= 0 || Math.abs(diff) < 0.01) return false;
+        if (!codeSet.size) {
+          if (mode === 'short' && diff >= 0) return false;
+          if (mode === 'over' && diff <= 0) return false;
+        }
+        return true;
+      });
+      if (!targets.length) return { ok: false, error: 'ไม่พบรายการที่มียอดโอนขาดหรือโอนเกินตามเงื่อนไขที่เลือก' };
+      const now = nowStr();
+      const sentDetails = targets.map(c => {
+        const booked = Number(c.totalAmount || c.plaqueAmount || 0);
+        let slips = [];
+        try { slips = c.slipsJson ? JSON.parse(c.slipsJson) : []; } catch (e) { slips = []; }
+        const slipSum = slips.length ? slips.reduce((s, x) => s + Number(x.amount || 0), 0) : Number(c.slipTotalAmount || 0);
+        const diff = Math.round((slipSum - booked) * 100) / 100;
+        const label = diff < 0 ? `โอนขาด -${Math.abs(diff).toLocaleString()} บ.` : `โอนเกิน +${diff.toLocaleString()} บ.`;
+        const stamp = `[แจ้งอีเมล${label} แล้ว ${now}]`;
+        c.note = c.note ? `${c.note} | ${stamp}` : stamp;
+        c.updatedAt = now;
+        return `${c.appCode} → demo@ubnpeo.go.th (${label})`;
+      });
+      addLog(db, user.username, user.role, 'ADMIN_SEND_SLIP_MISMATCH_EMAIL', singleCode || mode || 'BATCH', `ส่งอีเมลแจ้งโอนขาด/เกิน ${targets.length} ราย (Demo)`);
       saveDb(db);
       return { ok: true, sentCount: targets.length, totalTargets: targets.length, sentDetails, failedList: [] };
     }
