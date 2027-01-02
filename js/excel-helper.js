@@ -582,11 +582,164 @@ window.ExcelHelper = (() => {
     window.App.toast(`ดาวน์โหลดไฟล์ประกาศผล Excel แยก 7 ชีต (รวม ${sortedAll.length.toLocaleString()} ราย — เรียง ก–ฮ) เรียบร้อยแล้ว`, 'ok');
   }
 
+  /**
+   * ส่งออกไฟล์ Excel (.xlsx) ใบสั่งผลิตสำหรับ “ร้านทำโล่และเกียรติบัตร” โดยเฉพาะ (เข้าใจง่าย ร้านไม่สับสน)
+   * รับเฉพาะรายชื่อที่ผ่านการคัดกรองความถูกต้องแล้ว 100% (ตัดโอนขาด/โอนเกิน/ยังไม่ตรวจชื่อ/ไม่ผ่านประเมินออกทั้งหมด)
+   */
+  async function exportShopProductionExcel(readyRows, meta = {}) {
+    const list = Array.isArray(readyRows) ? readyRows : [];
+    if (!list.length) {
+      window.App.toast('ไม่มีรายการที่ผ่านเกณฑ์พร้อมส่งร้านผลิตในเงื่อนไขที่เลือก', 'warn');
+      return;
+    }
+
+    if (typeof window.XLSX === 'undefined') {
+      window.App.toast('กำลังเตรียมเครื่องมือสร้างไฟล์ใบสั่งผลิตร้านโล่ (.xlsx)...', 'info');
+      await ensureXlsxLoaded();
+    }
+    if (typeof window.XLSX === 'undefined') {
+      window.App.toast('ไม่สามารถโหลดตัวสร้างไฟล์ .xlsx ได้ กรุณาใช้ปุ่ม Export CSV แทน', 'err');
+      return;
+    }
+
+    const XLSX = window.XLSX;
+    const wb = XLSX.utils.book_new();
+    const dateStamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    const awardOrder = { PS: 1, RT: 2, KN: 3, PC: 4, JR: 5 };
+    const ribbonAwardName = (awName) => String(awName || '').replace(/^รางวัล\s*/, '').trim();
+
+    const sorted = list.slice().sort((a, b) => {
+      const oa = awardOrder[a.awardCode] || 99, ob = awardOrder[b.awardCode] || 99;
+      if (oa !== ob) return oa - ob;
+      return U.sortThaiAlphabetical(
+        { firstName: a.app?.firstName || '', lastName: a.app?.lastName || '', fullName: a.fullName },
+        { firstName: b.app?.firstName || '', lastName: b.app?.lastName || '', fullName: b.fullName }
+      );
+    });
+
+    const boxRows = sorted.filter(r => r.wantPlaqueBox);
+    const barePlaqueRows = sorted.filter(r => r.wantPlaque);
+    const certRows = sorted.filter(r => r.wantCert);
+    // รวมทุกชิ้นที่ต้องผลิตตัวโล่ (กรณีรายเดียวสั่งทั้ง 2 แบบ ให้แยก 2 แถวชัดเจนเพื่อให้ยอดผลิตตรงเป๊ะ!)
+    const allPlaqueJobs = [];
+    sorted.forEach(r => {
+      if (r.wantPlaqueBox) allPlaqueJobs.push({ row: r, packLabel: 'ใส่กล่อง (โล่พร้อมกล่อง)' });
+      if (r.wantPlaque) allPlaqueJobs.push({ row: r, packLabel: 'ไม่ใส่กล่อง (เฉพาะโล่)' });
+    });
+
+    // ชีต 1: ใบสรุปยอดสั่งผลิตรวมสำหรับเจ้าของร้าน
+    const sumAoa = [
+      ['ใบสรุปยอดสั่งผลิตโล่รางวัลและเกียรติบัตร — งานวันครู ครั้งที่ 71 พ.ศ. 2570 (ส่งร้านผลิต)'],
+      ['หน่วยงาน: กลุ่มบริหารงานบุคคล สำนักงานศึกษาธิการจังหวัดอุบลราชธานี | วันที่ออกไฟล์:', new Date().toLocaleString('th-TH')],
+      ['หมายเหตุคัดกรอง:', meta.filterSummary || 'ผ่านการคัดกรองครบทุกด่านแล้ว (ตัดรายชื่อโอนขาด/โอนเกิน/รอตรวจชื่อ/ไม่ผ่านประเมินออกทั้งหมด)'],
+      [''],
+      ['ประเภทรางวัล (ข้อความสลักบนริบบิ้น)', 'จำนวนผู้รับ (ราย)', 'เฉพาะโล่ ไม่ใส่กล่อง (อัน)', 'โล่พร้อมกล่อง (ชุด)', 'รวมตัวโล่ต้องผลิตทั้งหมด (อัน)', 'เกียรติบัตร (ใบ)', 'รับงานวันครู (ราย)', 'จัดส่งไปรษณีย์ (ราย)']
+    ];
+    let tPeople = 0, tBare = 0, tBox = 0, tAllPlaque = 0, tCert = 0, tSelf = 0, tPost = 0;
+    D.AWARDS.forEach(aw => {
+      const sub = sorted.filter(r => r.awardCode === aw.code);
+      const nBare = sub.filter(r => r.wantPlaque).length;
+      const nBox = sub.filter(r => r.wantPlaqueBox).length;
+      const nAllP = nBare + nBox;
+      const nCert = sub.filter(r => r.wantCert).length;
+      const nPost = sub.filter(r => r.isPostal).length;
+      const nSelf = sub.length - nPost;
+      tPeople += sub.length; tBare += nBare; tBox += nBox; tAllPlaque += nAllP; tCert += nCert; tSelf += nSelf; tPost += nPost;
+      sumAoa.push([ribbonAwardName(aw.name), sub.length, nBare, nBox, nAllP, nCert, nSelf, nPost]);
+    });
+    sumAoa.push(['รวมยอดสั่งผลิตทั้งหมดทุกประเภทรางวัล', tPeople, tBare, tBox, tAllPlaque, tCert, tSelf, tPost]);
+    sumAoa.push(['']);
+    sumAoa.push(['คำแนะนำสำหรับร้านผลิต:', '1) ใช้ชีต “1_โล่พร้อมกล่อง” และ “2_เฉพาะโล่_ไม่ใส่กล่อง” แยกแพ็คกล่องได้ทันที | 2) ใช้ชีต “3_รวมโล่ทุกชิ้น_รันคิวผลิต” หากต้องการรันคิวตัด/พิมพ์โล่พร้อมกัน | 3) ข้อความที่ต้องสลักบนโล่เรียงตามคอลัมน์ บรรทัด 1 → บรรทัด 2 → บรรทัด 3 ชัดเจนแล้ว']);
+
+    const wsSum = XLSX.utils.aoa_to_sheet(sumAoa);
+    wsSum['!cols'] = [{ wch: 34 }, { wch: 16 }, { wch: 24 }, { wch: 20 }, { wch: 26 }, { wch: 16 }, { wch: 18 }, { wch: 18 }];
+    XLSX.utils.book_append_sheet(wb, wsSum, '0_สรุปยอดสั่งผลิต');
+
+    const appendPlaqueSheet = (sheetName, jobs) => {
+      const cols = [
+        'ลำดับ',
+        'รหัสอ้างอิง (ติดหลังโล่/กล่อง)',
+        'บรรทัด 1: คำนำหน้า ชื่อ–นามสกุล (สลักบนโล่)',
+        'บรรทัด 2: ข้อความตำแหน่งดีเด่น (สลักบนโล่)',
+        'บรรทัด 3: ประเภทรางวัล (สลักบนริบบิ้นโล่)',
+        'บรรจุภัณฑ์ (กล่อง)',
+        'ประเภทตามประกาศ',
+        'กลุ่มสาระ / ตำแหน่งย่อย',
+        'สถานศึกษา / หน่วยงาน',
+        'ช่องทางรับรางวัล'
+      ];
+      const aoa = [cols];
+      jobs.forEach((job, idx) => {
+        const r = job.row;
+        aoa.push([
+          idx + 1,
+          r.appCode,
+          r.fullName,
+          r.plaqueTitle,
+          ribbonAwardName(r.awardName),
+          job.packLabel,
+          r.personnelType || '-',
+          r.subCategory || '-',
+          r.schoolOrOrg || '-',
+          r.isPostal ? 'จัดส่งทางไปรษณีย์' : 'รับในงานวันครู ครั้งที่ 71'
+        ]);
+      });
+      const ws = XLSX.utils.aoa_to_sheet(aoa);
+      ws['!cols'] = [
+        { wch: 8 }, { wch: 22 }, { wch: 32 }, { wch: 42 }, { wch: 28 },
+        { wch: 24 }, { wch: 20 }, { wch: 28 }, { wch: 32 }, { wch: 22 }
+      ];
+      XLSX.utils.book_append_sheet(wb, ws, sheetName);
+    };
+
+    appendPlaqueSheet('1_โล่พร้อมกล่อง', boxRows.map(r => ({ row: r, packLabel: 'ใส่กล่อง (โล่พร้อมกล่อง)' })));
+    appendPlaqueSheet('2_เฉพาะโล่_ไม่ใส่กล่อง', barePlaqueRows.map(r => ({ row: r, packLabel: 'ไม่ใส่กล่อง (เฉพาะโล่)' })));
+    appendPlaqueSheet('3_รวมโล่ทุกชิ้น_รันคิวผลิต', allPlaqueJobs);
+
+    // ชีต 5: สั่งพิมพ์เกียรติบัตร
+    const certCols = [
+      'ลำดับ',
+      'รหัสใบสมัคร',
+      'คำนำหน้า ชื่อ–นามสกุล (พิมพ์บนเกียรติบัตร)',
+      'ข้อความตำแหน่งดีเด่น',
+      'ประเภทรางวัล',
+      'ประเภทตามประกาศ',
+      'กลุ่มสาระ / ตำแหน่งย่อย',
+      'สถานศึกษา / หน่วยงาน',
+      'ช่องทางรับรางวัล'
+    ];
+    const certAoa = [certCols];
+    certRows.forEach((r, idx) => {
+      certAoa.push([
+        idx + 1,
+        r.appCode,
+        r.fullName,
+        r.plaqueTitle,
+        r.awardName,
+        r.personnelType || '-',
+        r.subCategory || '-',
+        r.schoolOrOrg || '-',
+        r.isPostal ? 'จัดส่งทางไปรษณีย์' : 'รับในงานวันครู ครั้งที่ 71'
+      ]);
+    });
+    const wsCert = XLSX.utils.aoa_to_sheet(certAoa);
+    wsCert['!cols'] = [
+      { wch: 8 }, { wch: 18 }, { wch: 32 }, { wch: 42 }, { wch: 30 },
+      { wch: 20 }, { wch: 28 }, { wch: 32 }, { wch: 22 }
+    ];
+    XLSX.utils.book_append_sheet(wb, wsCert, '4_สั่งพิมพ์เกียรติบัตร');
+
+    const scopeTag = meta.awardCode && meta.awardCode !== 'ALL' ? `_${meta.awardCode}` : '';
+    XLSX.writeFile(wb, `ใบสั่งผลิตร้านโล่และเกียรติบัตร${scopeTag}_พร้อมผลิต_${sorted.length}ราย_${dateStamp}.xlsx`);
+    window.App.toast(`ส่งออกใบสั่งผลิตร้านโล่และเกียรติบัตร (พร้อมผลิต ${sorted.length.toLocaleString()} ราย • ตัวโล่ ${tAllPlaque} อัน • กล่อง ${tBox} ใบ • เกียรติบัตร ${tCert} ใบ) เรียบร้อยแล้ว`, 'ok');
+  }
+
   return {
     ensureXlsxLoaded,
     downloadPendingTemplate,
     parseUploadedScoreFile,
     exportConfirmationsExcel,
-    exportAnnouncementExcel
+    exportAnnouncementExcel,
+    exportShopProductionExcel
   };
 })();

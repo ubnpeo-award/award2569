@@ -3076,14 +3076,117 @@
   }
 
   // ==========================================================================
-  // PART 3: แท็บเฉพาะผู้ดูแลระบบ (ADMIN ONLY) — ตรวจสอบผู้จองตอบรับรางวัล vs ผลการประเมิน
-  // แจ้งเตือนรายที่จองโล่/ชำระเงินล่วงหน้าแต่ไม่ผ่านการประเมิน (ต้องคืนเงิน) + PNG & PDF A4
+  // PART 3: แท็บเฉพาะผู้ดูแลระบบ (ADMIN ONLY) — ศูนย์คัดกรองยอดพร้อมส่งร้านผลิต (เทียบผลประเมิน + ตรวจชื่อ + เทียบยอดโอน)
+  // คัดกรองผู้ที่ยังไม่ตรวจชื่อ–สกุล / คำนำหน้าผิดปกติ / โอนขาด–โอนเกิน / ไม่ผ่านประเมิน ออกก่อน เพื่อให้เห็นยอดพร้อมส่งร้านผลิตจริง 100%
   // ==========================================================================
-  let auditFilterBucket = 'all';
+  let auditFilterBucket = 'ready';
   let auditFilterAward = 'ALL';
   let auditSearchQuery = '';
+  let auditExcludeEarlyUnverified = true;
+  let auditPage = 1;
 
-  function computeConfirmAuditData(applications, confirmations, settings) {
+  // เวลาที่เปิดใช้งานช่องบังคับติ๊กรับรองตัวสะกดชื่อ–สกุล (#chkConfirmNameLiability) ในหน้าตอบรับ
+  const NAME_CHECK_CUTOFF_MS = Date.parse('2027-01-01T02:30:00+07:00');
+
+  function parseAuditSlips(conf) {
+    if (!conf) return [];
+    let arr = [];
+    if (conf.slipsJson) {
+      try {
+        const parsed = typeof conf.slipsJson === 'string' ? JSON.parse(conf.slipsJson) : conf.slipsJson;
+        if (Array.isArray(parsed)) arr = parsed;
+      } catch (e) {}
+    }
+    if (arr.length) return arr;
+    const legacyUrl = String(conf.slipUrl || '').trim();
+    if (legacyUrl) {
+      return [{
+        slipNo: 1,
+        url: legacyUrl,
+        payerName: 'สลิปเดิมในระบบ',
+        bankName: '-',
+        transferDate: '',
+        transferTime: '',
+        amount: Number(conf.totalAmount || conf.plaqueAmount || 0),
+        legacy: true
+      }];
+    }
+    return [];
+  }
+
+  function parseAuditNameCorrection(app) {
+    if (!app || !app.nameCorrectionJson) return null;
+    try {
+      const obj = typeof app.nameCorrectionJson === 'string' ? JSON.parse(app.nameCorrectionJson) : app.nameCorrectionJson;
+      return obj && obj.requestedFullName ? obj : null;
+    } catch (e) { return null; }
+  }
+
+  function inspectNameReadiness(app, conf, excludeEarlyUnverified) {
+    const reasons = [];
+    const knownPrefixes = ['ว่าที่ร้อยตรีหญิง', 'ว่าที่ร้อยตรี', 'ว่าที่ร้อยโทหญิง', 'ว่าที่ร้อยโท', 'ว่าที่ร้อยเอกหญิง', 'ว่าที่ร้อยเอก', 'นางสาว', 'นาย', 'นาง', 'ดร.', 'ผศ.', 'รศ.', 'ศ.', 'พระครู', 'พระมหา'];
+    const p = String((app && app.prefix) || '').trim();
+    const f = String((app && app.firstName) || '').trim();
+    const appFull = String((app && app.fullName) || '').trim();
+    const confFull = String((conf && conf.confirmedFullName) || appFull || '').trim();
+    const nc = parseAuditNameCorrection(app);
+
+    if (nc && nc.status === 'pending') {
+      reasons.push({ code: 'pending_fix', label: `มีคำขอแก้ชื่อ/กลุ่มสาระรออนุมัติ (ขอแก้เป็น “${nc.requestedFullName}”)` });
+    }
+    if (!confFull || confFull === '-') {
+      reasons.push({ code: 'empty_name', label: 'ไม่พบชื่อ–สกุลที่จะสลักบนโล่' });
+    } else {
+      if (p === 'อื่นๆ' || confFull.startsWith('อื่นๆ')) {
+        reasons.push({ code: 'other_prefix', label: 'คำนำหน้ายังเป็นคำว่า “อื่นๆ”' });
+      }
+      const noSp = confFull.replace(/\s+/g, '');
+      if (/^(นายนาย|นางนาง|นางสาวนางสาว|ว่าที่ร้อยตรีว่าที่ร้อยตรี|ดร\.ดร\.)/.test(noSp)) {
+        reasons.push({ code: 'dup_prefix', label: 'คำนำหน้าซ้ำซ้อนในชื่อเต็ม' });
+      } else if (p && f && f.startsWith(p) && f.length > p.length) {
+        reasons.push({ code: 'dup_prefix', label: `คำนำหน้าซ้ำ (“${p}” ซ้ำในช่องชื่อจริง)` });
+      } else {
+        const hasKnownPrefix = knownPrefixes.some(k => confFull.startsWith(k));
+        if (!hasKnownPrefix) {
+          reasons.push({ code: 'missing_prefix', label: 'ไม่พบคำนำหน้าชื่อมาตรฐาน (โปรดตรวจสอบคำนำหน้า)' });
+        }
+      }
+      if (/\s{2,}/.test(confFull) || !confFull.includes(' ')) {
+        reasons.push({ code: 'spacing', label: 'เว้นวรรคระหว่างชื่อ–นามสกุลผิดปกติ' });
+      }
+      if (/[0-9]/.test(confFull)) {
+        reasons.push({ code: 'chars', label: 'มีตัวเลขปนในชื่อ–สกุล' });
+      }
+    }
+    if (appFull && confFull) {
+      const nApp = appFull.replace(/\s+/g, ' ').trim();
+      const nConf = confFull.replace(/\s+/g, ' ').trim();
+      if (nApp !== nConf) {
+        reasons.push({ code: 'mismatch_app', label: `ชื่อบนใบตอบรับไม่ตรงกับชื่อใบสมัคร (“${nApp}”)` });
+      }
+    }
+
+    // ตรวจสอบว่าผู้สมัครได้ผ่านขั้นตอนติ๊กยืนยันความถูกต้องของชื่อ–สกุลแล้วหรือยัง (รอบหลัง 1 ม.ค. 2570 เวลา 02:30 น. บังคับติ๊กทุกคน)
+    const tsRaw = String((conf && (conf.updatedAt || conf.confirmedAt)) || '').trim();
+    const tsMs = tsRaw ? Date.parse(tsRaw.includes('T') ? tsRaw : (tsRaw.replace(' ', 'T') + '+07:00')) : NaN;
+    const isPreCutoffEarly = !isNaN(tsMs) && tsMs < NAME_CHECK_CUTOFF_MS;
+    const hasApprovedCorrection = !!(nc && nc.status === 'approved');
+    const nameConfirmedByUser = !isPreCutoffEarly || hasApprovedCorrection;
+    if (excludeEarlyUnverified && !nameConfirmedByUser) {
+      reasons.push({ code: 'unverified_early', label: 'ตอบรับล่วงหน้าก่อนเปิดช่องบังคับติ๊กยืนยันชื่อ–สกุล (ยังไม่ยืนยันตัวสะกด)' });
+    }
+
+    return {
+      ok: reasons.length === 0,
+      isPreCutoffEarly,
+      nameConfirmedByUser,
+      hasPendingFix: !!(nc && nc.status === 'pending'),
+      reasons
+    };
+  }
+
+  function computeConfirmAuditData(applications, confirmations, settings, opts = {}) {
+    const excludeEarly = opts.excludeEarlyUnverified !== undefined ? !!opts.excludeEarlyUnverified : auditExcludeEarlyUnverified;
     const appByCode = {};
     (applications || []).forEach(a => {
       const code = String(a.appCode || '').trim().toUpperCase();
@@ -3115,33 +3218,82 @@
       const items = [];
       if (wantCert) items.push(`เกียรติบัตร (${cf})`);
       if (wantPlaque) items.push(`โล่รางวัล (${pf.toLocaleString()})`);
-      if (wantPlaqueBox) items.push(`โล่+กล่อง (${pbf.toLocaleString()})`);
+      if (wantPlaqueBox) items.push(`โล่พร้อมกล่อง (${pbf.toLocaleString()})`);
       if (isPostal) items.push(`ไปรษณีย์ (+${sf})`);
 
+      // 1. ตรวจสอบผลประเมินคัดเลือก
       const isFallback = !!(app && (String(app.psFallbackEligible).toUpperCase() === 'TRUE' || app.originalAwardCode === 'PS'));
       let bucket = 'pending';
-      let priority = 2;
       let bucketLabel = 'รอผลประเมินจากคณะกรรมการ';
-      let actionAdvice = 'รอคณะกรรมการประเมินก่อนสั่งทำโล่';
-
       if (!app || appStatus === 'ไม่ผ่านการคัดเลือก' || appStatus === 'ไม่ผ่านคุณสมบัติ' || appStatus === 'ยกเลิก') {
         bucket = 'failed';
-        priority = 0;
         bucketLabel = app ? appStatus : 'ไม่พบใบสมัคร/ถูกยกเลิก';
-        actionAdvice = 'ระงับสั่งทำโล่ • ดำเนินการคืนเงิน 100%';
       } else if (isFallback && appStatus !== 'ผ่านการคัดเลือก') {
         bucket = 'fallback';
-        priority = 1;
         bucketLabel = 'ได้สิทธิ์โอนรับรางวัลราชธานี';
-        actionAdvice = 'ตรวจสอบการยืนยันโอนสิทธิ์/ชื่อรางวัลบนโล่';
       } else if (appStatus === 'ผ่านการคัดเลือก') {
         bucket = 'passed';
-        priority = 3;
         bucketLabel = 'ผ่านการคัดเลือกแล้ว';
-        actionAdvice = 'ยืนยันสั่งผลิตโล่/จัดส่งได้';
       }
 
+      // 2. ตรวจสอบยอดโอนสลิป (ตรงยอด / โอนขาด / โอนเกิน / ไม่มีสลิป)
+      const slips = parseAuditSlips(c);
+      const slipCount = slips.length;
+      const isAllLegacy = slipCount > 0 && slips.every(s => s.legacy);
+      const slipSum = isAllLegacy
+        ? amount
+        : (slipCount > 0
+            ? Math.round(slips.reduce((sum, s) => sum + Number(s.amount || 0), 0) * 100) / 100
+            : Number(c.slipTotalAmount || 0));
+      const payDiff = Math.round((slipSum - amount) * 100) / 100;
+      let payStatus = 'match';
+      if (slipCount === 0) payStatus = 'missing';
+      else if (isAllLegacy) payStatus = 'legacy';
+      else if (Math.abs(payDiff) < 0.01) payStatus = 'match';
+      else if (payDiff < 0) payStatus = 'short';
+      else payStatus = 'over';
+      const payOk = payStatus === 'match' || payStatus === 'legacy';
+
+      // 3. ตรวจสอบความถูกต้องของคำนำหน้า ชื่อ–สกุล และรายการที่จอง
+      const nameCheck = inspectNameReadiness(app, c, excludeEarly);
       const awardObj = D.getAwardByCode(c.awardCode || (app && app.awardCode) || '');
+      const awardCode = awardObj.code || String(c.awardCode || '').toUpperCase();
+      const isPsCertOnly = awardCode === 'PS' && !wantPlaque && !wantPlaqueBox;
+      const isDoublePlaque = wantPlaque && wantPlaqueBox;
+
+      const blockReasons = [];
+      if (bucket === 'failed') blockReasons.push({ group: 'eval', text: `ไม่ผ่านประเมิน/ยกเลิก (${bucketLabel})` });
+      else if (bucket === 'fallback') blockReasons.push({ group: 'eval', text: 'รอตรวจยืนยันโอนสิทธิ์รางวัลราชธานี' });
+      else if (bucket === 'pending') blockReasons.push({ group: 'eval', text: 'ยังรอผลประเมินจากคณะกรรมการ' });
+
+      if (payStatus === 'short') blockReasons.push({ group: 'pay', text: `โอนขาด -${Math.abs(payDiff).toLocaleString()} บาท` });
+      else if (payStatus === 'over') blockReasons.push({ group: 'pay', text: `โอนเกิน +${payDiff.toLocaleString()} บาท` });
+      else if (payStatus === 'missing') blockReasons.push({ group: 'pay', text: 'ยังไม่พบไฟล์สลิปการโอนเงิน' });
+
+      if (isPsCertOnly) blockReasons.push({ group: 'name', text: 'รางวัลเพชรเสมาจองเฉพาะเกียรติบัตร (ยังไม่สมบูรณ์)' });
+      if (isDoublePlaque) blockReasons.push({ group: 'name', text: 'ติ๊กโล่ทั้ง 2 แบบพร้อมกัน (1,000 + 1,200 บ.) — โปรดตรวจยืนยัน' });
+      nameCheck.reasons.forEach(nr => blockReasons.push({ group: 'name', text: nr.label }));
+
+      const shopReady = blockReasons.length === 0;
+      const hasEvalBlock = bucket !== 'passed';
+      const hasPayBlock = !payOk;
+      const hasNameBlock = !nameCheck.ok || isPsCertOnly || isDoublePlaque;
+
+      let priority = 5;
+      if (hasEvalBlock && bucket === 'failed') priority = 0;
+      else if (hasPayBlock) priority = 1;
+      else if (hasNameBlock) priority = 2;
+      else if (hasEvalBlock) priority = 3;
+      else priority = 4;
+
+      const actionAdvice = shopReady
+        ? '✓ พร้อมส่งร้านผลิตโล่/เกียรติบัตรได้ทันที'
+        : blockReasons.map(x => x.text).join(' • ');
+
+      const plaqueTitle = U.buildPlaqueTitleText(Object.assign({}, app || {}, c));
+      const personnelType = (app && app.personnelType) || '';
+      const subCategory = U.formatSubCategoryLabel((app && app.subCategory) || '');
+
       return {
         appCode: code,
         fullName: c.confirmedFullName || (app && app.fullName) || '-',
@@ -3149,42 +3301,91 @@
         schoolOrOrg: c.confirmedOrg || (app && app.schoolOrOrg) || '-',
         agency: (app && app.agency) || '-',
         phone: U.formatThaiPhone(c.shippingPhone || c.phone || (app && app.phone) || ''),
-        awardCode: awardObj.code || String(c.awardCode || ''),
+        awardCode,
         awardName: awardObj.name || c.awardName || (app && app.awardName) || '-',
+        personnelType,
+        subCategory,
+        plaqueTitle,
         appStatus,
         avgScore: app && app.avgScore !== '' && app.avgScore !== undefined ? app.avgScore : '-',
         evalCount: app ? Number(app.evalCount || 0) : 0,
         evalFailCount: app ? Number(app.evalFailCount || 0) : 0,
         attendanceType: att || '-',
+        isPostal,
+        proxyName: c.proxyName || '',
+        proxyPhone: U.formatThaiPhone(c.proxyPhone || ''),
+        shippingAddress: c.shippingAddress || '',
+        shippingPhone: U.formatThaiPhone(c.shippingPhone || ''),
+        payerType: c.payerType || 'ผู้ได้รับรางวัล',
+        wantCert,
+        wantPlaque,
+        wantPlaqueBox,
+        wantCertificateText: c.wantCertificate || (wantCert ? `ประสงค์รับเกียรติบัตร (${cf} บาท)` : 'ไม่รับเกียรติบัตร'),
+        wantPlaqueText: c.wantPlaque || (wantPlaque ? `ประสงค์รับโล่รางวัล (${pf.toLocaleString()} บาท)` : 'ไม่รับโล่รางวัล'),
+        wantPlaqueBoxText: c.wantPlaqueBox || (wantPlaqueBox ? `ประสงค์รับโล่พร้อมกล่อง (${pbf.toLocaleString()} บาท)` : 'ไม่รับโล่พร้อมกล่อง'),
         itemsSummary: items.join(' + ') || '-',
         amount,
-        hasSlip: !!String(c.slipUrl || '').trim(),
-        slipUrl: String(c.slipUrl || '').trim(),
+        slips,
+        slipCount,
+        slipSum,
+        payDiff,
+        payStatus,
+        payOk,
+        hasSlip: slipCount > 0,
+        slipUrl: String(c.slipUrl || (slips[0] && slips[0].url) || '').trim(),
         confirmedAt: c.confirmedAt || c.updatedAt || '',
+        updatedAt: c.updatedAt || c.confirmedAt || '',
         bucket,
-        priority,
         bucketLabel,
+        nameCheck,
+        isPsCertOnly,
+        isDoublePlaque,
+        hasEvalBlock,
+        hasPayBlock,
+        hasNameBlock,
+        blockReasons,
+        shopReady,
+        priority,
         actionAdvice,
         app,
         conf: c
       };
     });
 
-    // เรียงกลุ่มต้องคืนเงิน/ไม่ผ่านขึ้นบนสุดเสมอ
-    rows.sort((a, b) => (a.priority - b.priority) || (b.amount - a.amount) || a.appCode.localeCompare(b.appCode));
+    // เรียงรายการตาม priority (มีปัญหาขึ้นก่อนเมื่อดูทั้งหมด / เรียงตามรหัสเมื่อดูพร้อมผลิต)
+    rows.sort((a, b) => (a.priority - b.priority) || a.appCode.localeCompare(b.appCode));
 
-    const sumBucket = (bk) => {
-      const sub = rows.filter(r => r.bucket === bk);
-      return { count: sub.length, amount: sub.reduce((s, x) => s + x.amount, 0), rows: sub };
-    };
+    const summarize = (arr) => ({
+      count: arr.length,
+      amount: arr.reduce((s, x) => s + x.amount, 0),
+      certCount: arr.filter(x => x.wantCert).length,
+      plaqueCount: arr.filter(x => x.wantPlaque).length,
+      plaqueBoxCount: arr.filter(x => x.wantPlaqueBox).length,
+      postalCount: arr.filter(x => x.isPostal).length,
+      rows: arr
+    });
 
-    const failed = sumBucket('failed');
-    const fallback = sumBucket('fallback');
-    const pending = sumBucket('pending');
-    const passed = sumBucket('passed');
+    const ready = summarize(rows.filter(r => r.shopReady));
+    const excluded = summarize(rows.filter(r => !r.shopReady));
+    const payBlocked = summarize(rows.filter(r => r.hasPayBlock));
+    const payShort = summarize(rows.filter(r => r.payStatus === 'short'));
+    const payOver = summarize(rows.filter(r => r.payStatus === 'over'));
+    const payMissing = summarize(rows.filter(r => r.payStatus === 'missing'));
+    const nameBlocked = summarize(rows.filter(r => r.hasNameBlock));
+    const earlyUnverifiedCount = rows.filter(r => !r.nameCheck.nameConfirmedByUser).length;
+    const failed = summarize(rows.filter(r => r.bucket === 'failed'));
+    const fallback = summarize(rows.filter(r => r.bucket === 'fallback'));
+    const pending = summarize(rows.filter(r => r.bucket === 'pending'));
+    const passed = summarize(rows.filter(r => r.bucket === 'passed'));
     const totalAmount = rows.reduce((s, x) => s + x.amount, 0);
 
-    return { rows, failed, fallback, pending, passed, totalCount: rows.length, totalAmount };
+    return {
+      rows, ready, excluded,
+      payBlocked, payShort, payOver, payMissing,
+      nameBlocked, earlyUnverifiedCount,
+      failed, fallback, pending, passed,
+      totalCount: rows.length, totalAmount
+    };
   }
 
   function renderAdminConfirmAuditTab(host, portalData, onOpenCard, onEditConfirm) {
@@ -3193,97 +3394,138 @@
       return;
     }
 
-    const audit = computeConfirmAuditData(portalData.applications || [], portalData.confirmations || [], portalData.settings || {});
+    const audit = computeConfirmAuditData(portalData.applications || [], portalData.confirmations || [], portalData.settings || {}, {
+      excludeEarlyUnverified: auditExcludeEarlyUnverified
+    });
     const nowStr = U.formatThaiDateTime(new Date().toISOString());
 
     const filtered = audit.rows.filter(r => {
+      if (auditFilterBucket === 'ready' && !r.shopReady) return false;
+      if (auditFilterBucket === 'excluded' && r.shopReady) return false;
+      if (auditFilterBucket === 'pay_issue' && !r.hasPayBlock) return false;
+      if (auditFilterBucket === 'name_issue' && !r.hasNameBlock) return false;
       if (auditFilterBucket === 'failed' && r.bucket !== 'failed' && r.bucket !== 'fallback') return false;
       if (auditFilterBucket === 'pending' && r.bucket !== 'pending') return false;
       if (auditFilterBucket === 'passed' && r.bucket !== 'passed') return false;
       if (auditFilterAward !== 'ALL' && r.awardCode !== auditFilterAward) return false;
       if (auditSearchQuery) {
         const q = auditSearchQuery.toLowerCase();
-        const hay = `${r.appCode} ${r.fullName} ${r.schoolOrOrg} ${r.agency} ${r.phone} ${r.awardName}`.toLowerCase();
+        const hay = `${r.appCode} ${r.fullName} ${r.position} ${r.plaqueTitle} ${r.schoolOrOrg} ${r.agency} ${r.phone} ${r.awardName} ${r.actionAdvice}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
     });
 
+    // ชุดยอดพร้อมส่งร้านผลิต (คำนึงถึงตัวกรองประเภทรางวัลถ้าเลือกเจาะจง 1 รางวัล แต่ไม่รวมรายการที่มีปัญหาเด็ดขาด!)
+    const shopReadyForExport = audit.ready.rows.filter(r => auditFilterAward === 'ALL' || r.awardCode === auditFilterAward);
+    const readyTotalPlaques = audit.ready.plaqueCount + audit.ready.plaqueBoxCount;
     const filteredAmount = filtered.reduce((s, r) => s + r.amount, 0);
+
+    const perPage = 50;
+    const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
+    if (auditPage > totalPages) auditPage = totalPages;
+    if (auditPage < 1) auditPage = 1;
+    const startIdx = (auditPage - 1) * perPage;
+    const pageSlice = filtered.slice(startIdx, startIdx + perPage);
+
+    const renderPayBadge = (r) => {
+      if (r.payStatus === 'match') return '<span class="badge badge-green">✓ ตรงยอดครบถ้วน</span>';
+      if (r.payStatus === 'legacy') return `<span class="badge badge-purple">สลิปเดิม (${r.amount.toLocaleString()} บ.)</span>`;
+      if (r.payStatus === 'short') return `<span class="badge badge-red">โอนขาด -${Math.abs(r.payDiff).toLocaleString()} บ.</span>`;
+      if (r.payStatus === 'over') return `<span class="badge badge-amber">โอนเกิน +${r.payDiff.toLocaleString()} บ.</span>`;
+      return '<span class="badge badge-red">ยังไม่พบสลิป</span>';
+    };
 
     host.innerHTML = `
       <div class="bento-analytics-shell">
         <div class="bento-topbar">
           <div class="bento-topbar-title">
-            <h2>${U.icon('shield', 21)} <span class="tw">ตรวจสอบผู้จองตอบรับรางวัล</span> <span class="tw">เทียบผลประเมิน</span> <span class="badge badge-red" style="font-size:0.74rem;">ลับเฉพาะแอดมิน (Admin Only)</span></h2>
-            <p class="bento-topbar-sub">จับคู่ยอดจองตอบรับล่วงหน้ากับผลคะแนนคณะกรรมการอัตโนมัติ เพื่อคัดกรองผู้ที่ไม่ผ่านการประเมินและคำนวณยอดคืนเงินก่อนสั่งผลิตรางวัล • <span class="tabular">อัปเดต ${esc(nowStr)}</span></p>
+            <h2>${U.icon('shield', 21)} <span class="tw">ตรวจสอบผู้จองตอบรับรางวัล</span> <span class="tw">คัดกรองพร้อมส่งร้านผลิต</span> <span class="badge badge-red" style="font-size:0.74rem;">ลับเฉพาะแอดมิน (Admin Only)</span></h2>
+            <p class="bento-topbar-sub">คัดกรองผู้ที่ยังไม่ได้ตรวจชื่อ–สกุล / คำนำหน้าผิดปกติ / โอนขาด–โอนเกิน / ไม่ผ่านประเมิน ออกอัตโนมัติ เพื่อให้ได้ยอดสุทธิที่พร้อมส่งร้านโล่และเกียรติบัตรทันที • <span class="tabular">อัปเดต ${esc(nowStr)}</span></p>
           </div>
           <div class="bento-topbar-actions">
-            <button type="button" class="btn btn-gold btn-sm" id="btnAuditExportPng">${U.icon('image', 15)} บันทึกเป็นรูปภาพ (PNG)</button>
-            <button type="button" class="btn btn-primary btn-sm" id="btnAuditPrintPdf">${U.icon('printer', 15)} พิมพ์รายงาน / PDF (A4)</button>
-            <button type="button" class="btn btn-secondary btn-sm" id="btnAuditExportCsv">${U.icon('download', 15)} Export CSV</button>
+            <button type="button" class="btn btn-line-green btn-sm" id="btnAuditExportShopExcel" style="font-weight:700;">
+              ${U.icon('download', 15)} ส่งออก Excel สั่งร้านโล่ (พร้อมผลิต ${shopReadyForExport.length.toLocaleString()} ราย)
+            </button>
+            <button type="button" class="btn btn-gold btn-sm" id="btnAuditExportPng">${U.icon('image', 15)} บันทึกภาพสรุป (PNG)</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btnAuditPrintPdf">${U.icon('printer', 15)} พิมพ์รายงาน A4</button>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnAuditExportCsv">${U.icon('download', 15)} Export CSV (ตามกรอง)</button>
           </div>
         </div>
 
-        <!-- 4 การ์ดสรุปสถานะการเงินและผลประเมิน -->
+        <!-- การ์ด KPI 4 ใบ: ยอดพร้อมส่งร้านผลิตจริง vs กลุ่มถูกคัดกรองออก (การเงิน / ตรวจชื่อ / ผลประเมิน) -->
         <div class="bento-kpi-grid audit-kpi-grid">
-          <div class="bento-card audit-card-danger">
+          <div class="bento-card" style="background:linear-gradient(155deg,#ECFDF5 0%,#FFFFFF 100%); border:2px solid #16A34A; cursor:pointer;" data-audit-quick-bucket="ready">
             <div class="bento-card-head-sm">
-              <span><span class="tw">จองรางวัลแล้ว</span> <span class="tw">แต่ไม่ผ่านการประเมิน</span></span>
-              <span class="badge badge-red tw">ต้องคืนเงิน</span>
+              <span style="color:#14532D; font-weight:800;"><span class="tw">พร้อมส่งร้านผลิตทันที</span> <span class="tw">(ผ่านครบทุกด่าน)</span></span>
+              <span class="badge badge-green tw">สั่งร้านได้เลย ✓</span>
             </div>
-            <div class="bento-big-num tabular" style="color:#991B1B;">${audit.failed.count.toLocaleString()} <small style="color:#7F1D1D;">ราย</small></div>
+            <div class="bento-big-num tabular" style="color:#15803D;">${audit.ready.count.toLocaleString()} <small style="color:#166534;">ราย</small></div>
             <div class="bento-stat-rows">
-              <div class="bento-stat-kv"><span>ยอดเงินที่ต้องคืนทั้งหมด</span><strong class="tabular" style="color:#991B1B;">${audit.failed.amount.toLocaleString()} บาท</strong></div>
-              ${audit.fallback.count > 0 ? `<div class="bento-stat-kv"><span>สิทธิ์โอนรับรางวัลราชธานี</span><strong class="tabular" style="color:#92400E;">${audit.fallback.count} ราย (${audit.fallback.amount.toLocaleString()} บ.)</strong></div>` : ''}
+              <div class="bento-stat-kv"><span>ตัวโล่รวม / โล่พร้อมกล่อง / เฉพาะโล่</span><strong class="tabular" style="color:#14532D;">${readyTotalPlaques} (${audit.ready.plaqueBoxCount} / ${audit.ready.plaqueCount})</strong></div>
+              <div class="bento-stat-kv"><span>เกียรติบัตร • ยอดเงินสุทธิ</span><strong class="tabular" style="color:#15803D;">${audit.ready.certCount} ใบ • ${audit.ready.amount.toLocaleString()} บ.</strong></div>
             </div>
           </div>
 
-          <div class="bento-card">
+          <div class="bento-card audit-card-danger" style="cursor:pointer;" data-audit-quick-bucket="pay_issue">
             <div class="bento-card-head-sm">
-              <span><span class="tw">จองรางวัลแล้ว</span> <span class="tw">ยังรอผลประเมิน</span></span>
-              <span class="badge badge-amber tw">รอผลกรรมการ</span>
+              <span><span class="tw">คัดออก: โอนขาด / โอนเกิน</span> <span class="tw">/ ไม่มีสลิป</span></span>
+              <span class="badge badge-red tw">รอเคลียร์ยอด</span>
             </div>
-            <div class="bento-mid-num tabular" style="color:#92400E;">${audit.pending.count.toLocaleString()} <small>ราย</small></div>
+            <div class="bento-mid-num tabular" style="color:#991B1B;">${audit.payBlocked.count.toLocaleString()} <small style="color:#7F1D1D;">ราย</small></div>
             <div class="bento-stat-rows">
-              <div class="bento-stat-kv"><span>ยอดเงินที่จองล่วงหน้า</span><strong class="tabular">${audit.pending.amount.toLocaleString()} บาท</strong></div>
-              <div class="bento-stat-kv"><span>คำแนะนำ</span><strong style="color:#92400E;">รอผลก่อนสั่งร้าน</strong></div>
+              <div class="bento-stat-kv"><span>โอนขาด / โอนเกิน / ไม่มีสลิป</span><strong class="tabular" style="color:#991B1B;">${audit.payShort.count} / ${audit.payOver.count} / ${audit.payMissing.count}</strong></div>
+              <div class="bento-stat-kv"><span>ยอดจองกลุ่มนี้</span><strong class="tabular">${audit.payBlocked.amount.toLocaleString()} บาท</strong></div>
             </div>
           </div>
 
-          <div class="bento-card">
+          <div class="bento-card" style="background:#FFFBEB; border:1.5px solid #F59E0B; cursor:pointer;" data-audit-quick-bucket="name_issue">
             <div class="bento-card-head-sm">
-              <span><span class="tw">จองรางวัลแล้ว</span> <span class="tw">ผ่านการคัดเลือก</span></span>
-              <span class="badge badge-green tw">ยืนยันผลิตได้</span>
+              <span style="color:#78350F;"><span class="tw">คัดออก: รอตรวจชื่อ–สกุล</span> <span class="tw">/ รายการจอง</span></span>
+              <span class="badge badge-amber tw">รอตรวจข้อมูล</span>
             </div>
-            <div class="bento-mid-num tabular" style="color:#166534;">${audit.passed.count.toLocaleString()} <small>ราย</small></div>
+            <div class="bento-mid-num tabular" style="color:#B45309;">${audit.nameBlocked.count.toLocaleString()} <small style="color:#92400E;">ราย</small></div>
             <div class="bento-stat-rows">
-              <div class="bento-stat-kv"><span>ยอดเงินสุทธิที่ยืนยันแล้ว</span><strong class="tabular" style="color:#166534;">${audit.passed.amount.toLocaleString()} บาท</strong></div>
-              <div class="bento-stat-kv"><span>คำแนะนำ</span><strong style="color:#166534;">สั่งทำโล่/จัดส่งได้</strong></div>
+              <div class="bento-stat-kv"><span>ตอบรับก่อนบังคับติ๊กตรวจชื่อ</span><strong class="tabular" style="color:#92400E;">${audit.earlyUnverifiedCount} ราย</strong></div>
+              <div class="bento-stat-kv"><span>คำแนะนำ</span><strong style="color:#92400E;">ตรวจคำนำหน้า/ชื่อก่อนผลิต</strong></div>
             </div>
           </div>
 
-          <div class="bento-card bento-card-royal">
+          <div class="bento-card bento-card-royal" style="cursor:pointer;" data-audit-quick-bucket="all">
             <div class="bento-card-head-sm">
               <span><span class="tw">ยอดตอบรับทั้งหมด</span><wbr><span class="tw">ที่เข้าตรวจสอบ</span></span>
-              <span class="bento-chip-gold tw">100% เรียลไทม์</span>
+              <span class="bento-chip-gold tw">คัดออกรวม ${audit.excluded.count}</span>
             </div>
             <div class="bento-big-num tabular">${audit.totalCount.toLocaleString()} <small>ราย</small></div>
             <div class="bento-mini-pills">
-              <span class="tw">ยอดรวม <strong class="tabular">${audit.totalAmount.toLocaleString()}</strong> บาท</span>
+              <span class="tw">ไม่ผ่านประเมิน <strong>${audit.failed.count}</strong> • ยอดรวม <strong class="tabular">${audit.totalAmount.toLocaleString()}</strong> บ.</span>
             </div>
           </div>
         </div>
 
-        <!-- ตารางตรวจสอบรายบุคคล -->
+        <!-- ตัวควบคุมคัดกรองกลุ่มยังไม่ติ๊กตรวจชื่อ + สรุปรายการคัดกรอง -->
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; background:#FFFFFF; border:1.5px solid #DDD2F0; border-radius:14px; padding:12px 16px;">
+          <label style="display:inline-flex; align-items:center; gap:9px; cursor:pointer; font-size:0.88rem; font-weight:700; color:var(--purple-950);">
+            <input type="checkbox" id="chkAuditExcludeEarly" ${auditExcludeEarlyUnverified ? 'checked' : ''} style="width:18px; height:18px; accent-color:#4C1D95;">
+            <span>คัดกรองผู้ที่ตอบรับล่วงหน้าก่อนเปิดช่องบังคับติ๊กตรวจชื่อ (ก่อน 1 ม.ค. 2570 เวลา 02:30 น. — ${audit.earlyUnverifiedCount} ราย) ออกก่อนด้วย</span>
+          </label>
+          <span class="badge ${audit.ready.count > 0 ? 'badge-green' : 'badge-amber'}">
+            ยอดสุทธิพร้อมสั่งร้านโล่ตอนนี้: ${audit.ready.count.toLocaleString()} ราย (โล่พร้อมกล่อง ${audit.ready.plaqueBoxCount} • เฉพาะโล่ ${audit.ready.plaqueCount} • เกียรติบัตร ${audit.ready.certCount})
+          </span>
+        </div>
+
+        <!-- ตารางตรวจสอบรายบุคคล (คอลัมน์ครบเทียบเท่าเมนูยอดตอบรับรางวัล + คอลัมน์คัดกรองร้านโล่) -->
         <article class="bento-card">
           <div class="filter-bar" style="margin-bottom:14px;">
-            <input type="search" id="auditSearch" value="${esc(auditSearchQuery)}" placeholder="ค้นหารหัสใบสมัคร, ชื่อ-สกุล, เบอร์โทร, สังกัด...">
+            <input type="search" id="auditSearch" value="${esc(auditSearchQuery)}" placeholder="ค้นหารหัสใบสมัคร, ชื่อ-สกุล, ข้อความบนโล่, สถานศึกษา, เบอร์โทร...">
             <select id="auditBucketSel">
-              <option value="all" ${auditFilterBucket === 'all' ? 'selected' : ''}>ทุกสถานะ (เรียงกลุ่มไม่ผ่านขึ้นบนสุด — ${audit.totalCount} ราย)</option>
-              <option value="failed" ${auditFilterBucket === 'failed' ? 'selected' : ''}>เฉพาะผู้ไม่ผ่านการประเมิน / ต้องคืนเงิน (${audit.failed.count + audit.fallback.count} ราย)</option>
-              <option value="pending" ${auditFilterBucket === 'pending' ? 'selected' : ''}>เฉพาะผู้ยังรอผลประเมิน (${audit.pending.count} ราย)</option>
-              <option value="passed" ${auditFilterBucket === 'passed' ? 'selected' : ''}>เฉพาะผู้ผ่านการคัดเลือกแล้ว (${audit.passed.count} ราย)</option>
+              <option value="ready" ${auditFilterBucket === 'ready' ? 'selected' : ''}>🟢 เฉพาะยอดพร้อมส่งร้านผลิตทันที — ผ่านครบทุกด่าน (${audit.ready.count} ราย)</option>
+              <option value="excluded" ${auditFilterBucket === 'excluded' ? 'selected' : ''}>🟠 เฉพาะกลุ่มที่คัดกรองออกทั้งหมด — ต้องตรวจแก้ก่อนสั่งร้าน (${audit.excluded.count} ราย)</option>
+              <option value="pay_issue" ${auditFilterBucket === 'pay_issue' ? 'selected' : ''}>🔴 เฉพาะโอนขาด / โอนเกิน / ไม่มีสลิป (${audit.payBlocked.count} ราย)</option>
+              <option value="name_issue" ${auditFilterBucket === 'name_issue' ? 'selected' : ''}>⚠️ เฉพาะรอตรวจชื่อ–สกุล / คำนำหน้า / รายการจอง (${audit.nameBlocked.count} ราย)</option>
+              <option value="failed" ${auditFilterBucket === 'failed' ? 'selected' : ''}>❌ เฉพาะไม่ผ่านประเมิน / ต้องคืนเงิน (${audit.failed.count + audit.fallback.count} ราย)</option>
+              <option value="pending" ${auditFilterBucket === 'pending' ? 'selected' : ''}>⏳ เฉพาะยังรอผลประเมิน (${audit.pending.count} ราย)</option>
+              <option value="all" ${auditFilterBucket === 'all' ? 'selected' : ''}>📋 ดูทั้งหมดทุกสถานะ (${audit.totalCount} ราย)</option>
             </select>
             <select id="auditAwardSel">
               <option value="ALL">ทุกประเภทรางวัล (5 ประเภท)</option>
@@ -3292,61 +3534,80 @@
           </div>
 
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px; font-size:0.84rem; color:var(--ink-secondary);">
-            <span>แสดงผล <strong>${filtered.length.toLocaleString()}</strong> รายการ • ยอดเงินรวมในรายการที่กรอง <strong class="tabular" style="color:var(--purple-950);">${filteredAmount.toLocaleString()} บาท</strong></span>
-            ${audit.failed.count === 0 ? '<span class="badge badge-green">ยังไม่พบผู้จองตอบรับที่ไม่ผ่านการประเมิน ณ เวลานี้ ✓</span>' : `<span class="badge badge-red">พบผู้จองแล้วแต่ไม่ผ่านการประเมิน ${audit.failed.count} ราย (ยอดคืน ${audit.failed.amount.toLocaleString()} บาท)</span>`}
+            <span>แสดงผล <strong>${filtered.length.toLocaleString()}</strong> รายการ (หน้า ${auditPage}/${totalPages}) • ยอดเงินรวมในรายการที่กรอง <strong class="tabular" style="color:var(--purple-950);">${filteredAmount.toLocaleString()} บาท</strong></span>
+            ${auditFilterBucket === 'ready'
+              ? `<span class="badge badge-green">✓ รายชื่อในหน้านี้ผ่านการตรวจชื่อ ยอดโอน และผลประเมินครบ 100% ส่งร้านผลิตได้ทันที</span>`
+              : `<span class="badge ${audit.excluded.count ? 'badge-amber' : 'badge-green'}">คัดกรองออกทั้งหมด ${audit.excluded.count} ราย (โอนขาด/เกิน ${audit.payBlocked.count} • ตรวจชื่อ/รายการ ${audit.nameBlocked.count} • ไม่ผ่าน/รอผล ${audit.failed.count + audit.pending.count})</span>`}
           </div>
 
           ${filtered.length ? `
-            <div class="table-wrap bento-matrix-wrap" tabindex="0" role="region" aria-label="ตารางตรวจสอบผู้จองตอบรับเทียบผลประเมิน">
+            <div class="table-wrap bento-matrix-wrap" tabindex="0" role="region" aria-label="ตารางตรวจสอบผู้จองตอบรับพร้อมส่งร้านผลิต">
               <table class="data-table">
                 <thead>
                   <tr>
-                    <th>รหัส / ผู้สมัคร / เบอร์โทร</th>
-                    <th>ประเภทรางวัล &amp; สังกัด</th>
-                    <th>ผลประเมิน &amp; คะแนน</th>
-                    <th>รายการจองตอบรับ</th>
-                    <th style="text-align:right;">ยอดชำระ (บาท)</th>
-                    <th>การดำเนินการสำหรับแอดมิน</th>
-                    <th style="text-align:center; white-space:nowrap; width:1%;">ดำเนินการ</th>
+                    <th>รหัสใบสมัคร / ประเภทรางวัล</th>
+                    <th>ชื่อ–สกุล บนเกียรติบัตร/โล่</th>
+                    <th>ข้อความสลักตำแหน่งดีเด่นบนโล่</th>
+                    <th>สถานศึกษา / โทรศัพท์</th>
+                    <th>รูปแบบรับรางวัล / ที่อยู่จัดส่ง</th>
+                    <th>รายการที่เลือก &amp; ยอดจอง</th>
+                    <th>สลิป &amp; เทียบยอดโอน</th>
+                    <th>สถานะตรวจชื่อ &amp; ความพร้อมส่งร้าน</th>
+                    <th style="text-align:center; white-space:nowrap; width:1%;">จัดการ</th>
                   </tr>
                 </thead>
                 <tbody>
-                  ${filtered.map(r => {
-                    const rowCls = r.bucket === 'failed' ? 'audit-row-danger' : (r.bucket === 'fallback' ? 'audit-row-warn' : '');
-                    const bdgCls = r.bucket === 'failed' ? 'badge-red' : (r.bucket === 'passed' ? 'badge-green' : 'badge-amber');
+                  ${pageSlice.map(r => {
+                    const rowCls = !r.shopReady ? (r.bucket === 'failed' || r.hasPayBlock ? 'audit-row-danger' : 'audit-row-warn') : '';
                     return `
                       <tr class="${rowCls}">
                         <td>
                           <span class="code-chip">${esc(r.appCode)}</span>
-                          <div style="font-weight:700; color:var(--purple-950); margin-top:3px;">${esc(r.fullName)}</div>
-                          <div class="tabular" style="font-size:0.8rem; color:var(--ink-muted);">โทร. ${esc(r.phone)}</div>
+                          <div style="font-weight:700; color:var(--purple-900); font-size:0.82rem; margin-top:4px;">${esc(r.awardName)}</div>
                         </td>
                         <td>
-                          <div style="font-weight:600; color:var(--purple-900); font-size:0.85rem;">${esc(r.awardName)}</div>
-                          <div style="font-size:0.79rem; color:var(--ink-muted);">${esc(r.schoolOrOrg)}</div>
-                          <div style="font-size:0.76rem; color:var(--ink-muted);">${esc(r.agency)}</div>
+                          <strong style="color:var(--purple-950);">${esc(r.fullName)}</strong>
+                          <div style="font-size:0.79rem; color:var(--ink-muted); margin-top:2px;">${esc(r.position)}</div>
                         </td>
-                        <td>
-                          <span class="badge ${bdgCls}">${esc(r.bucketLabel)}</span>
-                          <div class="tabular" style="font-size:0.8rem; color:var(--ink-secondary); margin-top:4px;">
-                            ${r.evalCount > 0 ? `คะแนนเฉลี่ย <strong>${esc(r.avgScore)}</strong> (${r.evalCount} กรรมการ)` : 'ยังไม่มีกรรมการให้คะแนน'}
-                          </div>
+                        <td style="font-size:0.83rem;">
+                          <strong style="color:var(--purple-900);">${esc(r.plaqueTitle)}</strong>
+                          ${r.personnelType ? `<div style="font-size:0.77rem; color:var(--ink-muted); margin-top:2px;">${esc(r.personnelType)}${r.subCategory ? ' • ' + esc(r.subCategory) : ''}</div>` : ''}
                         </td>
                         <td style="font-size:0.82rem;">
-                          <div><strong>${esc(r.itemsSummary)}</strong></div>
-                          <div style="font-size:0.77rem; color:var(--ink-muted); margin-top:2px;">${esc(r.attendanceType)}</div>
+                          <div>${esc(r.schoolOrOrg)}</div>
+                          <div style="font-size:0.76rem; color:var(--ink-muted);">${esc(r.agency)}</div>
+                          <div class="tabular" style="font-size:0.78rem; color:var(--ink-secondary); margin-top:2px;">โทร. ${esc(r.phone)}</div>
                         </td>
-                        <td class="tabular" style="text-align:right; white-space:nowrap;">
-                          <strong style="font-size:0.96rem; color:${r.bucket === 'failed' ? '#991B1B' : 'var(--purple-950)'};">${r.amount.toLocaleString()}</strong>
-                          <div style="margin-top:3px;">
-                            ${r.hasSlip ? `<a href="${esc(r.slipUrl)}" target="_blank" rel="noopener" style="font-size:0.77rem; font-weight:600;">เปิดสลิป ↗</a>` : '<span class="badge badge-muted" style="font-size:0.7rem;">ยังไม่แนบสลิป</span>'}
-                          </div>
+                        <td style="font-size:0.81rem;">
+                          <span class="badge ${r.isPostal ? 'badge-indigo' : 'badge-green'}">${esc(r.attendanceType)}</span>
+                          ${r.proxyName ? `<div style="font-size:0.78rem; margin-top:3px;">ผู้รับแทน: ${esc(r.proxyName)} (${esc(r.proxyPhone || '-')})</div>` : ''}
+                          ${r.shippingAddress ? `<div style="font-size:0.78rem; margin-top:4px; color:var(--ink-secondary);"><strong>ที่อยู่:</strong> ${esc(r.shippingAddress)}${r.shippingPhone ? ` • โทร. ${esc(r.shippingPhone)}` : ''}</div>` : ''}
                         </td>
-                        <td style="font-size:0.81rem; font-weight:600; color:${r.bucket === 'failed' ? '#991B1B' : (r.bucket === 'passed' ? '#166534' : '#92400E')};">
-                          ${esc(r.actionAdvice)}
+                        <td style="font-size:0.81rem;">
+                          <div>${esc(r.wantCertificateText)}</div>
+                          <div>${esc(r.wantPlaqueText)}</div>
+                          <div>${esc(r.wantPlaqueBoxText)}</div>
+                          <div class="tabular" style="font-weight:700; color:var(--purple-900); margin-top:3px;">รวม ${r.amount.toLocaleString()} บาท <span style="font-weight:400; color:var(--ink-muted);">(${esc(r.payerType)})</span></div>
+                        </td>
+                        <td class="tabular" style="font-size:0.81rem;">
+                          <div style="margin-bottom:4px;">${renderPayBadge(r)}</div>
+                          ${r.slips.length ? r.slips.map((s, idx) => `
+                            <div style="margin-top:2px;">
+                              <a href="${esc(s.url || '#')}" target="_blank" rel="noopener" class="badge badge-gold" style="text-decoration:none;">สลิป #${s.slipNo || (idx + 1)} (${Number(s.amount || 0).toLocaleString()} บ.) ↗</a>
+                            </div>
+                          `).join('') : ''}
+                          <div style="margin-top:4px; font-size:0.75rem; color:var(--ink-muted);">${U.formatThaiDateTime(r.confirmedAt)}</div>
+                        </td>
+                        <td style="font-size:0.8rem; min-width:190px;">
+                          ${r.shopReady
+                            ? `<span class="badge badge-green">✓ พร้อมส่งร้านผลิตทันที</span><div style="font-size:0.76rem; color:#166534; margin-top:4px;">ผ่านประเมิน • ชื่อถูกต้อง • ยอดตรง</div>`
+                            : `<span class="badge badge-red">คัดกรองออก (ยังไม่ส่งร้าน)</span>
+                               <ul style="margin:5px 0 0; padding-left:16px; color:#991B1B; font-weight:600; line-height:1.45;">
+                                 ${r.blockReasons.map(br => `<li>${esc(br.text)}</li>`).join('')}
+                               </ul>`}
                         </td>
                         <td style="white-space:nowrap;">
-                          <div class="table-action-row">
+                          <div class="table-action-row" style="flex-direction:column; gap:5px;">
                             ${r.app ? `<button type="button" class="btn btn-secondary btn-sm btn-table-action" data-audit-card="${esc(r.appCode)}">${U.icon('eye', 14)}<span>การ์ด</span></button>` : ''}
                             ${typeof onEditConfirm === 'function' && r.conf ? `<button type="button" class="btn btn-gold btn-sm btn-table-action" data-audit-edit-conf="${esc(r.appCode)}">${U.icon('edit', 14)}<span>จัดการ</span></button>` : ''}
                           </div>
@@ -3357,22 +3618,54 @@
                 </tbody>
               </table>
             </div>
+            ${totalPages > 1 ? `
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-top:12px; font-size:0.84rem; color:var(--ink-secondary);">
+                <span>แสดงรายการที่ <strong>${startIdx + 1}–${Math.min(startIdx + perPage, filtered.length)}</strong> จากทั้งหมด <strong>${filtered.length.toLocaleString()}</strong> รายการ (หน้า ${auditPage} / ${totalPages})</span>
+                <div style="display:flex; gap:6px;">
+                  <button type="button" class="btn btn-secondary btn-sm" data-audit-pg="1" ${auditPage <= 1 ? 'disabled' : ''}>หน้าแรก</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-audit-pg="${auditPage - 1}" ${auditPage <= 1 ? 'disabled' : ''}>ก่อนหน้า</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-audit-pg="${auditPage + 1}" ${auditPage >= totalPages ? 'disabled' : ''}>ถัดไป</button>
+                  <button type="button" class="btn btn-secondary btn-sm" data-audit-pg="${totalPages}" ${auditPage >= totalPages ? 'disabled' : ''}>หน้าสุดท้าย</button>
+                </div>
+              </div>
+            ` : ''}
           ` : '<div style="text-align:center; padding:32px; color:var(--ink-muted);">ไม่พบรายการตอบรับที่ตรงกับเงื่อนไขการกรอง</div>'}
         </article>
       </div>
     `;
 
+    host.querySelector('#chkAuditExcludeEarly')?.addEventListener('change', (e) => {
+      auditExcludeEarlyUnverified = !!e.target.checked;
+      auditPage = 1;
+      renderAdminConfirmAuditTab(host, portalData, onOpenCard, onEditConfirm);
+    });
+    host.querySelectorAll('[data-audit-quick-bucket]').forEach(card => {
+      card.addEventListener('click', () => {
+        auditFilterBucket = card.getAttribute('data-audit-quick-bucket');
+        auditPage = 1;
+        renderAdminConfirmAuditTab(host, portalData, onOpenCard, onEditConfirm);
+      });
+    });
     host.querySelector('#auditSearch')?.addEventListener('input', (e) => {
       auditSearchQuery = e.target.value.trim();
+      auditPage = 1;
       renderAdminConfirmAuditTab(host, portalData, onOpenCard, onEditConfirm);
     });
     host.querySelector('#auditBucketSel')?.addEventListener('change', (e) => {
       auditFilterBucket = e.target.value;
+      auditPage = 1;
       renderAdminConfirmAuditTab(host, portalData, onOpenCard, onEditConfirm);
     });
     host.querySelector('#auditAwardSel')?.addEventListener('change', (e) => {
       auditFilterAward = e.target.value;
+      auditPage = 1;
       renderAdminConfirmAuditTab(host, portalData, onOpenCard, onEditConfirm);
+    });
+    host.querySelectorAll('[data-audit-pg]').forEach(b => {
+      b.addEventListener('click', () => {
+        auditPage = Number(b.getAttribute('data-audit-pg')) || 1;
+        renderAdminConfirmAuditTab(host, portalData, onOpenCard, onEditConfirm);
+      });
     });
     host.querySelectorAll('[data-audit-card]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -3388,6 +3681,18 @@
         if (found && found.conf && typeof onEditConfirm === 'function') onEditConfirm(found.conf);
       });
     });
+    host.querySelector('#btnAuditExportShopExcel')?.addEventListener('click', () => {
+      if (window.ExcelHelper && typeof window.ExcelHelper.exportShopProductionExcel === 'function') {
+        window.ExcelHelper.exportShopProductionExcel(shopReadyForExport, {
+          awardCode: auditFilterAward,
+          filterSummary: auditExcludeEarlyUnverified
+            ? 'ผ่านครบทุกด่าน: ผ่านประเมิน + ยอดโอนตรงเป๊ะ + ชื่อถูกต้อง + ผ่านช่องยืนยันตัวสะกดชื่อแล้ว'
+            : 'ผ่านครบทุกด่าน: ผ่านประเมิน + ยอดโอนตรงเป๊ะ + ชื่อและคำนำหน้าถูกต้อง (รวมรอบตอบรับล่วงหน้า)'
+        });
+      } else {
+        window.App.toast('ไม่พบโมดูลสร้างไฟล์ Excel กรุณารีเฟรชหน้าเว็บ', 'err');
+      }
+    });
     host.querySelector('#btnAuditExportPng')?.addEventListener('click', () => openConfirmAuditPngModal(audit));
     host.querySelector('#btnAuditPrintPdf')?.addEventListener('click', () => printConfirmAuditPdf(audit));
     host.querySelector('#btnAuditExportCsv')?.addEventListener('click', () => exportConfirmAuditCsv(filtered));
@@ -3395,12 +3700,20 @@
   }
 
   function exportConfirmAuditCsv(rows) {
-    const hdr = ['รหัสใบสมัคร', 'ชื่อ-สกุล', 'เบอร์โทร', 'ประเภทรางวัล', 'สถานศึกษา', 'สังกัด', 'สถานะผลประเมิน', 'คะแนนเฉลี่ย', 'จำนวนกรรมการ', 'รายการจองตอบรับ', 'ช่องทางรับรางวัล', 'ยอดชำระ(บาท)', 'ลิงก์สลิป', 'คำแนะนำการดำเนินการ'];
-    const data = rows.map(r => [r.appCode, r.fullName, r.phone, r.awardName, r.schoolOrOrg, r.agency, r.bucketLabel, r.avgScore, r.evalCount, r.itemsSummary, r.attendanceType, r.amount, r.slipUrl, r.actionAdvice]);
+    const hdr = ['รหัสใบสมัคร', 'ประเภทรางวัล', 'ชื่อ–สกุล บนโล่/เกียรติบัตร', 'ตำแหน่ง', 'ข้อความสลักตำแหน่งดีเด่นบนโล่', 'ประเภทตามประกาศ', 'กลุ่มสาระ/ตำแหน่งย่อย', 'สถานศึกษา/หน่วยงาน', 'สังกัด', 'เบอร์โทร', 'รูปแบบรับรางวัล', 'ที่อยู่จัดส่ง', 'เกียรติบัตร', 'โล่รางวัล', 'โล่พร้อมกล่อง', 'ยอดจอง(บาท)', 'ยอดสลิปรวม(บาท)', 'ผลต่าง(บาท)', 'สถานะโอนเงิน', 'สถานะพร้อมส่งร้าน', 'เหตุผลคัดกรอง/คำแนะนำ', 'ลิงก์สลิป'];
+    const data = rows.map(r => [
+      r.appCode, r.awardName, r.fullName, r.position, r.plaqueTitle, r.personnelType, r.subCategory,
+      r.schoolOrOrg, r.agency, r.phone, r.attendanceType, r.shippingAddress || '-',
+      r.wantCertificateText, r.wantPlaqueText, r.wantPlaqueBoxText,
+      r.amount, r.slipSum, r.payDiff,
+      r.payStatus === 'match' ? 'ตรงยอด' : (r.payStatus === 'short' ? 'โอนขาด' : (r.payStatus === 'over' ? 'โอนเกิน' : (r.payStatus === 'legacy' ? 'สลิปเดิม' : 'ไม่มีสลิป'))),
+      r.shopReady ? 'พร้อมส่งร้านผลิตทันที' : 'คัดกรองออก',
+      r.actionAdvice, r.slipUrl
+    ]);
     const csv = '\uFEFF' + [hdr, ...data].map(row => row.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\r\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
-    a.download = 'ตรวจสอบยอดตอบรับเทียบผลประเมิน_แอดมิน_2569.csv';
+    a.download = 'คัดกรองยอดตอบรับพร้อมส่งร้านผลิต_แอดมิน_2569.csv';
     a.click();
   }
 
@@ -3475,11 +3788,12 @@
 
     // 4 KPI Cards
     const padX = 36, gap = 16, kpiY = 188, kpiH = 154, kpiW = (W - padX * 2 - gap * 3) / 4;
+    const readyPlaques = (audit.ready?.plaqueCount || 0) + (audit.ready?.plaqueBoxCount || 0);
     const kpis = [
-      { bg: '#FEF2F2', bd: '#FCA5A5', fg: '#991B1B', lbl: 'จองแล้ว แต่ไม่ผ่านประเมิน', val: `${audit.failed.count} ราย`, sub: `ยอดคืนเงิน ${audit.failed.amount.toLocaleString()} บาท` },
-      { bg: '#FFFBEB', bd: '#FCD34D', fg: '#92400E', lbl: 'จองแล้ว ยังรอผลประเมิน', val: `${audit.pending.count} ราย`, sub: `ยอดจองรอผล ${audit.pending.amount.toLocaleString()} บาท` },
-      { bg: '#F0FDF4', bd: '#86EFAC', fg: '#166534', lbl: 'จองแล้ว ผ่านคัดเลือก', val: `${audit.passed.count} ราย`, sub: `ยอดยืนยันผลิต ${audit.passed.amount.toLocaleString()} บาท` },
-      { bg: '#2B0D60', bd: '#2B0D60', fg: '#F9DF7E', dark: true, lbl: 'ยอดตอบรับตรวจสอบรวม', val: `${audit.totalCount} ราย`, sub: `ยอดรวม ${audit.totalAmount.toLocaleString()} บาท` }
+      { bg: '#F0FDF4', bd: '#16A34A', fg: '#15803D', lbl: 'พร้อมส่งร้านผลิตทันที ✓', val: `${(audit.ready?.count || 0).toLocaleString()} ราย`, sub: `ตัวโล่ ${readyPlaques} • เกียรติบัตร ${audit.ready?.certCount || 0}` },
+      { bg: '#FEF2F2', bd: '#FCA5A5', fg: '#991B1B', lbl: 'คัดออก: โอนขาด/เกิน/ไร้สลิป', val: `${(audit.payBlocked?.count || 0).toLocaleString()} ราย`, sub: `ขาด ${audit.payShort?.count || 0} • เกิน ${audit.payOver?.count || 0} • ไร้สลิป ${audit.payMissing?.count || 0}` },
+      { bg: '#FFFBEB', bd: '#F59E0B', fg: '#B45309', lbl: 'คัดออก: รอตรวจชื่อ/รายการ', val: `${(audit.nameBlocked?.count || 0).toLocaleString()} ราย`, sub: `ยังไม่ติ๊กยืนยันชื่อ ${audit.earlyUnverifiedCount || 0} ราย` },
+      { bg: '#2B0D60', bd: '#2B0D60', fg: '#F9DF7E', dark: true, lbl: 'ยอดตอบรับตรวจสอบรวม', val: `${audit.totalCount.toLocaleString()} ราย`, sub: `ยอดรวม ${audit.totalAmount.toLocaleString()} บาท` }
     ];
     kpis.forEach((k, i) => {
       const x = padX + i * (kpiW + gap);
@@ -3665,15 +3979,15 @@
           <div class="stamp">ลับเฉพาะผู้ดูแลระบบ (Admin Only)</div>
         </div>
         <div class="kpis">
-          <div class="kpi danger"><div>จองแล้ว แต่ไม่ผ่านการประเมิน</div><div class="v">${audit.failed.count.toLocaleString()} ราย</div><div>ยอดคืนเงิน: <strong>${audit.failed.amount.toLocaleString()} บาท</strong></div></div>
-          <div class="kpi"><div>จองแล้ว ยังรอผลประเมิน</div><div class="v" style="color:#92400E;">${audit.pending.count.toLocaleString()} ราย</div><div>ยอดจองรอผล: ${audit.pending.amount.toLocaleString()} บาท</div></div>
-          <div class="kpi"><div>จองแล้ว ผ่านการคัดเลือก</div><div class="v" style="color:#166534;">${audit.passed.count.toLocaleString()} ราย</div><div>ยอดยืนยันผลิต: ${audit.passed.amount.toLocaleString()} บาท</div></div>
+          <div class="kpi" style="background:#ECFDF5; border-color:#16A34A;"><div>พร้อมส่งร้านผลิตทันที</div><div class="v" style="color:#15803D;">${(audit.ready?.count || 0).toLocaleString()} ราย</div><div>ตัวโล่ ${((audit.ready?.plaqueCount || 0) + (audit.ready?.plaqueBoxCount || 0)).toLocaleString()} • เกียรติบัตร ${(audit.ready?.certCount || 0).toLocaleString()}</div></div>
+          <div class="kpi danger"><div>คัดออก: โอนขาด / โอนเกิน</div><div class="v">${(audit.payBlocked?.count || 0).toLocaleString()} ราย</div><div>ขาด ${audit.payShort?.count || 0} • เกิน ${audit.payOver?.count || 0} • ไม่มีสลิป ${audit.payMissing?.count || 0}</div></div>
+          <div class="kpi"><div>คัดออก: รอตรวจชื่อ / รายการ</div><div class="v" style="color:#B45309;">${(audit.nameBlocked?.count || 0).toLocaleString()} ราย</div><div>ยังไม่ติ๊กตรวจชื่อ ${audit.earlyUnverifiedCount || 0} ราย</div></div>
           <div class="kpi"><div>ยอดตอบรับทั้งหมดที่ตรวจ</div><div class="v" style="color:#260B56;">${audit.totalCount.toLocaleString()} ราย</div><div>ยอดเงินรวม: ${audit.totalAmount.toLocaleString()} บาท</div></div>
         </div>
-        <h2>1. รายการผู้จองตอบรับรางวัลที่ไม่ผ่านการประเมิน / ต้องดำเนินการคืนเงิน (${alertRows.length} ราย)</h2>
+        <h2>1. รายการที่ถูกคัดกรองออก (ต้องตรวจสอบก่อนส่งร้านผลิต — ${(audit.excluded?.rows || []).length} ราย)</h2>
         <table>
-          <thead><tr><th style="width:28px;text-align:center;">ที่</th><th>รหัส</th><th>ชื่อ-สกุล / เบอร์โทร</th><th>ประเภทรางวัล / สถานศึกษา</th><th>ผลประเมิน / คะแนน</th><th>รายการที่จอง</th><th class="num">ยอด (บาท)</th><th>การดำเนินการ</th></tr></thead>
-          <tbody>${renderTableRows(alertRows, '✓ ยังไม่พบผู้ที่จองตอบรับรางวัลแล้วไม่ผ่านการประเมิน ณ เวลานี้')}</tbody>
+          <thead><tr><th style="width:28px;text-align:center;">ที่</th><th>รหัส</th><th>ชื่อ-สกุล / เบอร์โทร</th><th>ประเภทรางวัล / สถานศึกษา</th><th>สถานะผลประเมิน</th><th>รายการที่จอง</th><th class="num">ยอด (บาท)</th><th>เหตุผลคัดกรองออก</th></tr></thead>
+          <tbody>${renderTableRows((audit.excluded?.rows || []).slice(0, 60), '✓ ยอดเยี่ยม! ทุกรายการผ่านเกณฑ์พร้อมส่งร้านผลิตทั้งหมดแล้ว')}</tbody>
         </table>
         ${audit.pending.rows.length ? `
           <h2>2. รายการผู้จองตอบรับรางวัลที่ยังรอผลประเมินจากคณะกรรมการ (${audit.pending.rows.length} ราย — รอผลก่อนสั่งร้านทำโล่)</h2>
