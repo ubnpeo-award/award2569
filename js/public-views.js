@@ -6018,6 +6018,33 @@ window.PublicViews = (() => {
         drawCenteredCanvasText(ctx, fullName, 341, 432, 224, 20, 12, '#3B114A', fontSans);
         drawCenteredCanvasText(ctx, thaiPlaqueTitle, 345, 478, 286, 17, 11, '#3B1846', fontTitle);
         drawCenteredCanvasText(ctx, ribbonAward, 345, 544, 214, 20, 12, '#FFFFFF', fontSans);
+
+        // วาดลายน้ำทแยงทับเฉพาะภายในขอบองค์โล่ (“ภาพจำลองตัวอย่างโล่รางวัล”) ป้องกันการแคป/นำไปโพสต์ใน Facebook
+        // ใช้ source-atop เพื่อให้ลายน้ำแนบสนิทตามรูปทรงเสมาของโล่ ไม่ล้นออกพื้นหลังโปร่งใส และยังคงอ่านชื่อตรวจตัวสะกดได้ชัดเจน
+        ctx.save();
+        ctx.globalCompositeOperation = 'source-atop';
+        ctx.translate(346, 450);
+        ctx.rotate(-28 * Math.PI / 180);
+        const wmText = 'ภาพจำลองตัวอย่างโล่รางวัล';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.lineJoin = 'round';
+        ctx.font = '700 26px "Noto Sans Thai", "Sarabun", "Tahoma", sans-serif';
+        const stepX = 355, stepY = 122;
+        for (let row = -5; row <= 5; row++) {
+          const offsetX = (Math.abs(row) % 2 === 1) ? stepX / 2 : 0;
+          for (let col = -2; col <= 2; col++) {
+            const wx = col * stepX + offsetX;
+            const wy = row * stepY;
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
+            ctx.strokeText(wmText, wx, wy);
+            ctx.fillStyle = 'rgba(120, 22, 74, 0.30)';
+            ctx.fillText(wmText, wx, wy);
+          }
+        }
+        ctx.restore();
+
         // แถบหมายเหตุพื้นสว่างคมชัดอ่านง่ายทั้งบนพื้นหลังสีเข้มและเมื่อดาวน์โหลดภาพ .png (ใช้ arcTo รองรับ iOS ทุกรุ่น)
         ctx.save();
         ctx.fillStyle = 'rgba(255, 251, 235, 0.94)';
