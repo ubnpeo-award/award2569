@@ -539,11 +539,11 @@ window.PublicViews = (() => {
               </div>
 
               <div class="container hero-plaque-grid">
-                <div class="hero-plaque-visual" aria-label="ภาพจำลองโล่รางวัลเกียรติยศ 3 มิติ วางคู่กล่องกำมะหยี่สีแดง">
+                <div class="hero-plaque-visual" aria-label="ภาพจำลองโล่รางวัลเกียรติยศ 3 มิติ วางคู่กล่องบรรจุโล่รางวัล">
                   <div class="hero-plaque-stage-floor" aria-hidden="true"></div>
                   <img
                     src="assets/velvet-box-studio.png?v=25691229d"
-                    alt="กล่องกำมะหยี่สีแดงบุผ้าต่วนสีงาช้างสำหรับบรรจุโล่รางวัล"
+                    alt="กล่องบรรจุโล่รางวัล"
                     class="hero-velvet-box-img"
                     width="420"
                     height="448"
@@ -638,7 +638,7 @@ window.PublicViews = (() => {
                       <strong class="hero-price-val tabular">1,000 บาท</strong>
                     </div>
                     <div class="hero-price-tile is-featured">
-                      <span class="hero-price-name"><span class="tw">โล่รางวัล</span> <span class="tw">พร้อมกล่องกำมะหยี่สีแดง</span></span>
+                      <span class="hero-price-name"><span class="tw">โล่พร้อมกล่อง</span></span>
                       <strong class="hero-price-val tabular">1,200 บาท</strong>
                     </div>
                   </div>
@@ -666,7 +666,7 @@ window.PublicViews = (() => {
               </button>
               <button type="button" class="hero-marker-btn">
                 <span class="hero-marker-dot" aria-hidden="true"></span>
-                <span class="hero-marker-label-full">2. ตัวอย่างโล่รางวัล 3 มิติ + กล่องกำมะหยี่</span>
+                <span class="hero-marker-label-full">2. ตัวอย่างโล่รางวัล 3 มิติ • โล่พร้อมกล่อง</span>
                 <span class="hero-marker-label-short">ตัวอย่างโล่ 3 มิติ</span>
               </button>
             </nav>
@@ -3047,13 +3047,13 @@ window.PublicViews = (() => {
                 <div class="preorder-option-tile is-featured">
                   <div>
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px;">
-                      <span style="font-size:1.05rem; font-weight:800; color:var(--purple-950);">โล่รางวัลเกียรติยศ พร้อมกล่องกำมะหยี่หรู</span>
+                      <span style="font-size:1.05rem; font-weight:800; color:var(--purple-950);">โล่พร้อมกล่อง</span>
                       <span class="badge badge-gold">ยอดนิยม</span>
                     </div>
                     <div class="preorder-option-price">1,200 บาท</div>
-                    <p style="margin:8px 0 0; font-size:0.86rem; color:var(--ink-secondary); line-height:1.58;">โล่รางวัลเกียรติยศบรรจุในกล่องกำมะหยี่บุผ้าอย่างดี แข็งแรง สง่างาม และสะดวกในการเก็บรักษา</p>
+                    <p style="margin:8px 0 0; font-size:0.86rem; color:var(--ink-secondary); line-height:1.58;">โล่รางวัลเกียรติยศบรรจุในกล่องอย่างดี แข็งแรง สง่างาม และสะดวกในการเก็บรักษา</p>
                   </div>
-                  <button type="button" class="btn btn-gold" data-preorder-pick="plaqueBox">${U.icon('checkCircle', 16)} สั่งจองโล่รางวัลพร้อมกล่องกำมะหยี่ (1,200 บาท)</button>
+                  <button type="button" class="btn btn-gold" data-preorder-pick="plaqueBox">${U.icon('checkCircle', 16)} สั่งจองโล่พร้อมกล่อง (1,200 บาท)</button>
                 </div>
               </div>
               <div style="text-align:center;">
@@ -3081,7 +3081,7 @@ window.PublicViews = (() => {
             <div>
               <strong>รับทราบความประสงค์เรียบร้อยแล้ว</strong><br>
               เมื่อเจ้าหน้าที่ตรวจสอบคุณสมบัติและเอกสารเบื้องต้นของท่านผ่านแล้ว ระบบจะจัดส่งอีเมลแจ้งลิงก์บริการสั่งจองโล่รางวัลเกียรติยศล่วงหน้าให้ท่านอีกครั้งเผื่อเปลี่ยนใจ
-              หรือหากยังไม่สะดวก สามารถรอแจ้งความประสงค์ภายหลังประกาศผลการคัดเลือก <span class="nowrap">ภายในวันที่ 4 มกราคม 2570</span> ได้เช่นเดิม (มี 2 รูปแบบโล่รางวัลเกียรติยศ: <strong>โล่รางวัล 1,000 บาท</strong> และ <strong>โล่รางวัลพร้อมกล่องกำมะหยี่หรู 1,200 บาท</strong>) โดยใช้เลขประจำตัวประชาชน 13 หลัก หรือรหัสใบสมัคร <strong>${esc(rec.appCode)}</strong>
+              หรือหากยังไม่สะดวก สามารถรอแจ้งความประสงค์ภายหลังประกาศผลการคัดเลือก <span class="nowrap">ภายในวันที่ 4 มกราคม 2570</span> ได้เช่นเดิม (มี 2 รูปแบบโล่รางวัลเกียรติยศ: <strong>โล่รางวัล 1,000 บาท</strong> และ <strong>โล่พร้อมกล่อง 1,200 บาท</strong>) โดยใช้เลขประจำตัวประชาชน 13 หลัก หรือรหัสใบสมัคร <strong>${esc(rec.appCode)}</strong>
             </div>
           </div>
         `;
@@ -4357,8 +4357,89 @@ window.PublicViews = (() => {
   }
 
   // ==========================================================================
-  // 5. หน้าตอบรับการเข้ารับรางวัล (CONFIRM — ครบ 5 รางวัล + โล่พร้อมกล่อง 1,200 + รับที่ ศธจ. + โหมดแอดมินทดลองใช้)
+  // 5. หน้าตอบรับการเข้ารับรางวัล (CONFIRM — ครบ 5 รางวัล + โล่พร้อมกล่อง 1,200 + ระบบป็อปอัพแนะนำขั้นตอนทุกช่อง)
   // ==========================================================================
+  const ConfirmStepCoach = (() => {
+    let muted = false;
+    let hideTimer = null;
+    let lastKey = '';
+    let hashBound = false;
+
+    const ensureEl = () => {
+      let el = document.getElementById('confirmStepCoachPopup');
+      if (!el) {
+        el = document.createElement('div');
+        el.id = 'confirmStepCoachPopup';
+        el.className = 'confirm-coach-popup';
+        el.setAttribute('role', 'status');
+        el.setAttribute('aria-live', 'polite');
+        document.body.appendChild(el);
+      }
+      if (!hashBound) {
+        hashBound = true;
+        window.addEventListener('hashchange', () => {
+          if (!String(location.hash || '').startsWith('#confirm')) hide();
+        });
+      }
+      return el;
+    };
+
+    const syncToggleButtons = () => {
+      document.querySelectorAll('[data-coach-toggle]').forEach(btn => {
+        btn.classList.toggle('is-muted', muted);
+        btn.innerHTML = muted ? '💡 เปิดคำแนะนำทีละขั้นตอน' : '💡 คำแนะนำทีละขั้นตอน: เปิดอยู่';
+      });
+    };
+
+    const hide = () => {
+      if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+      const el = document.getElementById('confirmStepCoachPopup');
+      if (el) el.classList.remove('is-open');
+    };
+
+    const show = (stepBadge, title, text, tone = 'info', autoHideMs = 12000, force = false) => {
+      if (muted && !force) return;
+      const key = `${stepBadge}|${title}|${text}`;
+      const el = ensureEl();
+      if (hideTimer) { clearTimeout(hideTimer); hideTimer = null; }
+      el.className = `confirm-coach-popup is-open${tone === 'ok' ? ' tone-ok' : (tone === 'warn' ? ' tone-warn' : '')}`;
+      el.innerHTML = `
+        <span class="confirm-coach-badge">${esc(stepBadge)}</span>
+        <div class="confirm-coach-body">
+          <div class="confirm-coach-title">${esc(title)}</div>
+          <div class="confirm-coach-text">${esc(text)}</div>
+        </div>
+        <div class="confirm-coach-actions">
+          <button type="button" class="confirm-coach-close" aria-label="ปิดคำแนะนำ" data-coach-close>✕</button>
+          <button type="button" class="confirm-coach-mute" data-coach-mute>ปิดแจ้งเตือน</button>
+        </div>
+      `;
+      el.querySelector('[data-coach-close]')?.addEventListener('click', hide);
+      el.querySelector('[data-coach-mute]')?.addEventListener('click', () => {
+        muted = true;
+        hide();
+        syncToggleButtons();
+        window.App.toast('ปิดป็อปอัพแนะนำขั้นตอนแล้ว (กดปุ่ม “เปิดคำแนะนำทีละขั้นตอน” ด้านบนเพื่อเปิดใหม่ได้ตลอด)', 'info');
+      });
+      if (lastKey !== key) lastKey = key;
+      if (autoHideMs > 0) {
+        hideTimer = setTimeout(() => hide(), autoHideMs);
+      }
+    };
+
+    const toggleMute = () => {
+      muted = !muted;
+      syncToggleButtons();
+      if (muted) {
+        hide();
+      } else {
+        show('ผู้ช่วยตอบรับ', 'เปิดระบบป็อปอัพแนะนำขั้นตอนแล้ว', 'เมื่อแตะช่องกรอกข้อมูลหรือติ๊กตัวเลือกใดๆ ระบบจะแสดงคำแนะนำขั้นตอนให้อัตโนมัติ', 'ok', 7000, true);
+      }
+    };
+
+    return { show, hide, toggleMute, syncToggleButtons, isMuted: () => muted };
+  })();
+
   function renderConfirm(root, appState, params = {}) {
     clearCountdown();
     const settings = appState.bootstrap?.settings || {};
@@ -4429,7 +4510,7 @@ window.PublicViews = (() => {
                   <div class="confirm-formal-body">
                     <strong class="confirm-formal-title">บริการอำนวยความสะดวกสั่งจองจัดทำโล่รางวัลเกียรติยศล่วงหน้า (รหัส ${esc(prefillCode)})</strong>
                     <ul class="confirm-formal-list">
-                      <li><strong>รูปแบบโล่รางวัลเกียรติยศที่เปิดสั่งจอง (2 รูปแบบ):</strong> <strong><span class="nowrap">โล่รางวัลเกียรติยศ (1,000 บาท)</span></strong> และ <strong><span class="nowrap">โล่รางวัลเกียรติยศ พร้อมกล่องกำมะหยี่หรู (1,200 บาท)</span></strong></li>
+                      <li><strong>รูปแบบโล่รางวัลเกียรติยศที่เปิดสั่งจอง (2 รูปแบบ):</strong> <strong><span class="nowrap">โล่รางวัลเกียรติยศ (1,000 บาท)</span></strong> และ <strong><span class="nowrap">โล่พร้อมกล่อง (1,200 บาท)</span></strong></li>
                       <li><strong>การรับประกันคืนเงิน 100%:</strong> เพื่อให้ผลิตทัน<span class="nowrap">งานวันครู ครั้งที่ 71</span> (<span class="nowrap">16 มกราคม 2570</span>) ทั้งนี้ หากไม่ผ่านการพิจารณาคัดเลือกจากคณะกรรมการ <span class="nowrap">สำนักงานศึกษาธิการจังหวัดอุบลราชธานี</span>จะดำเนินการคืนค่าใช้จ่ายเต็มจำนวน 100%</li>
                       <li><strong>กรณีที่ยังไม่สะดวกสั่งจองตอนนี้:</strong> สามารถรอแจ้งความประสงค์ภายหลังประกาศผลอย่างเป็นทางการ (<span class="nowrap">${esc(confirmAnnDateText)}</span>) ได้เช่นเดิม</li>
                     </ul>
@@ -4450,7 +4531,10 @@ window.PublicViews = (() => {
               ` : '')}
               <div class="panel-head">
                 <h2>${U.icon('shield', 20)} ${isEarlyOpen ? 'ยืนยันตัวตนเพื่อทำแบบตอบรับล่วงหน้า (กรอกแค่เลข 13 หลักก็เข้าได้ทันที)' : 'ยืนยันตัวตนผู้มีรายชื่อในประกาศผล'}</h2>
-                ${isAdminLoggedIn ? `<button type="button" class="btn btn-secondary btn-sm" id="btnOpenAdminConfirmPreview">${U.icon('eye', 15)} ทดลองใช้งาน (โหมดแอดมิน)</button>` : ''}
+                <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+                  <button type="button" class="confirm-coach-toggle-bar" data-coach-toggle>💡 คำแนะนำทีละขั้นตอน: เปิดอยู่</button>
+                  ${isAdminLoggedIn ? `<button type="button" class="btn btn-secondary btn-sm" id="btnOpenAdminConfirmPreview">${U.icon('eye', 15)} ทดลองใช้งาน (โหมดแอดมิน)</button>` : ''}
+                </div>
               </div>
               <form id="verifyWinnerForm" class="form-grid" style="align-items:start;">
                 <div class="field">
@@ -4488,6 +4572,24 @@ window.PublicViews = (() => {
     const cnfIdInput = root.querySelector('#cnfCitizenId');
     cnfIdInput?.addEventListener('input', () => {
       if (!/[a-zA-Z]/.test(cnfIdInput.value)) cnfIdInput.value = U.formatCitizenId(cnfIdInput.value);
+    });
+    ConfirmStepCoach.syncToggleButtons();
+    root.querySelector('[data-coach-toggle]')?.addEventListener('click', () => ConfirmStepCoach.toggleMute());
+    cnfIdInput?.addEventListener('focus', () => {
+      ConfirmStepCoach.show(
+        'ยืนยันตัวตน',
+        'กรอกเลขประจำตัวประชาชน 13 หลัก หรือ Work Permit',
+        'ระบบจะค้นหาชื่อและประเภทรางวัลให้อัตโนมัติ ไม่จำเป็นต้องกรอกรหัสใบสมัคร จากนั้นกดปุ่ม “ตรวจสอบสิทธิ์” สีม่วงด้านล่าง',
+        'info', 10000
+      );
+    });
+    root.querySelector('#cnfAppCode')?.addEventListener('focus', () => {
+      ConfirmStepCoach.show(
+        'ช่องเสริม',
+        'รหัสใบสมัครสามารถเว้นว่างไว้ได้',
+        'หากจำรหัสใบสมัครไม่ได้ไม่ต้องกรอก ระบบใช้เลข 13 หลักหรือ Work Permit ค้นหาข้อมูลให้ทันที',
+        'info', 8000
+      );
     });
 
     const verifyForm = root.querySelector('#verifyWinnerForm');
@@ -4768,7 +4870,7 @@ window.PublicViews = (() => {
               <div><strong>ข้อกำหนดเฉพาะรางวัลอุบลคุรุคุณากรเพชรเสมา:</strong> กรุณาเลือก <strong>“โล่รางวัลเกียรติยศ (${plaqueFeeVal.toLocaleString()} บาท)”</strong> หรือ <strong>“โล่รางวัลพร้อมกล่อง (${plaqueBoxFeeVal.toLocaleString()} บาท)”</strong> ด้วยเสมอ <em>(หากประสงค์รับเกียรติบัตร ต้องเลือกคู่กับโล่รางวัลหรือโล่พร้อมกล่องด้วย ไม่สามารถเลือกเฉพาะเกียรติบัตรเพียงอย่างเดียวได้)</em></div>
             </div>
           ` : ''}
-          <p style="margin:0 0 12px; font-size:0.86rem; color:var(--ink-muted);">${isPS && certEnabled ? 'สำหรับรางวัลอุบลคุรุคุณากรเพชรเสมา กรุณาเลือกโล่รางวัล (1,000 บาท) หรือโล่พร้อมกล่อง (1,200 บาท) และสามารถติ๊กเลือกเกียรติบัตร (100 บาท) เพิ่มเติมคู่กันได้' : (certEnabled ? 'กรุณาติ๊กเลือกอย่างน้อย 1 รายการ ระบบจะคำนวณยอดชำระทั้งหมดให้อัตโนมัติ' : 'กรุณาเลือกรูปแบบโล่รางวัลเกียรติยศ (1,000 บาท) หรือ โล่รางวัลเกียรติยศ พร้อมกล่องกำมะหยี่หรู (1,200 บาท) ระบบจะคำนวณยอดชำระทั้งหมดให้อัตโนมัติ')}</p>
+          <p style="margin:0 0 12px; font-size:0.86rem; color:var(--ink-muted);">${isPS && certEnabled ? 'สำหรับรางวัลอุบลคุรุคุณากรเพชรเสมา กรุณาเลือกโล่รางวัล (1,000 บาท) หรือโล่พร้อมกล่อง (1,200 บาท) และสามารถติ๊กเลือกเกียรติบัตร (100 บาท) เพิ่มเติมคู่กันได้' : (certEnabled ? 'กรุณาติ๊กเลือกอย่างน้อย 1 รายการ ระบบจะคำนวณยอดชำระทั้งหมดให้อัตโนมัติ' : 'กรุณาเลือกรูปแบบโล่รางวัลเกียรติยศ (1,000 บาท) หรือ โล่พร้อมกล่อง (1,200 บาท) ระบบจะคำนวณยอดชำระทั้งหมดให้อัตโนมัติ')}</p>
           <div style="display:flex; flex-direction:column; gap:10px; margin-bottom:20px;">
             ${certEnabled ? `
               <label class="check-box-row" style="background:#FFFFFF;">
@@ -4782,12 +4884,19 @@ window.PublicViews = (() => {
             </label>
             <label class="check-box-row" style="background:#FFF8E7; border-color:var(--gold-500);">
               <input type="checkbox" id="chkWantPlaqueBox" ${prevWantPlaqueBox ? 'checked' : ''}>
-              <span><strong>โล่รางวัลเกียรติยศ พร้อมกล่องกำมะหยี่หรู</strong> — ค่าจัดทำ <strong class="tabular" style="color:var(--purple-900);">${plaqueBoxFeeVal.toLocaleString()} บาท</strong></span>
+              <span><strong>โล่พร้อมกล่อง</strong> — ค่าจัดทำ <strong class="tabular" style="color:var(--purple-900);">${plaqueBoxFeeVal.toLocaleString()} บาท</strong></span>
             </label>
           </div>
 
           <!-- ส่วนสรุปยอดเงินอัตโนมัติ + QR Code พร้อมเพย์ + อัปโหลดสลิปหลายใบ (สูงสุด 5 ใบ) -->
-          <h3 style="margin:18px 0 12px; color:var(--purple-950);">4. สรุปค่าใช้จ่าย ชำระเงินผ่าน QR Code พร้อมเพย์ และแนบสลิปการโอนเงิน (รองรับสูงสุด 5 ใบ)</h3>
+          <h3 style="margin:18px 0 10px; color:var(--purple-950);">4. สรุปค่าใช้จ่าย ชำระเงินผ่าน QR Code พร้อมเพย์ และแนบสลิปการโอนเงิน</h3>
+          <div class="notice ok" style="margin-bottom:14px;">
+            ${U.icon('checkCircle', 19)}
+            <div>
+              <strong>โอนรวมยอดเดียวครั้งเดียวได้เลย — ไม่ต้องโอนแยก 2 รอบ!</strong><br>
+              ดูตัวเลขในช่อง <strong>“รวมยอดที่ต้องชำระทั้งสิ้น”</strong> ด้านล่าง แล้วสแกน QR พร้อมเพย์โอนยอดนั้นครั้งเดียว แนบสลิปแค่ 1 ใบจบ <em>(เช่น เกียรติบัตร 100 + โล่พร้อมกล่อง 1,200 = โอนครั้งเดียว 1,300 บาท • ปุ่มเพิ่มสลิปใช้เฉพาะกรณีโอนแยกหลายรอบหรือโอนเพิ่มภายหลังเท่านั้น)</em>
+            </div>
+          </div>
           <div class="payment-calc-grid">
             <div class="payment-qr-card">
               <div style="font-size:0.84rem; font-weight:700; color:var(--purple-950); margin-bottom:8px;">สแกน QR Code พร้อมเพย์เพื่อชำระเงิน</div>
@@ -5004,8 +5113,9 @@ window.PublicViews = (() => {
             </select>
           </div>
           <div class="field">
-            <label for="${rid}_amount">ยอดเงินในสลิป (บาท) <span class="req">*</span></label>
-            <input type="text" id="${rid}_amount" data-sl-amount data-sl-auto="${isAutoSync ? '1' : '0'}" inputmode="decimal" value="${defaultAmount !== '' ? esc(String(defaultAmount)) : ''}" placeholder="เช่น 1200 หรือ 100" required>
+            <label for="${rid}_amount">ยอดเงินตามหน้าสลิปใบนี้ (บาท) <span class="req">*</span></label>
+            <input type="text" id="${rid}_amount" data-sl-amount data-sl-auto="${isAutoSync ? '1' : '0'}" inputmode="decimal" value="${defaultAmount !== '' ? esc(String(defaultAmount)) : ''}" placeholder="เช่น 1300 หรือ 1200" required>
+            <span class="field-hint">กรอกเลขให้ตรงตามหน้าสลิปใบนี้เป๊ะๆ (หากโอนแยก 2 สลิป ให้กรอกแยกทีละใบ)</span>
           </div>
           <div class="field">
             <label for="${rid}_date">วันที่โอนเงิน <span class="req">*</span></label>
@@ -5030,8 +5140,54 @@ window.PublicViews = (() => {
         calcAndRenderFees();
       });
       div.querySelector('[data-sl-amount]')?.addEventListener('input', (ev) => {
-        if (ev.target) ev.target.dataset.slAuto = '0';
+        if (ev.target) {
+          ev.target.dataset.slAuto = '0';
+          ev.target.classList.remove('slip-amount-check-pulse');
+        }
         calcAndRenderFees();
+      });
+      div.querySelector('[data-sl-payer]')?.addEventListener('focus', () => {
+        ConfirmStepCoach.show(
+          'ขั้นที่ 4 • สลิป',
+          'ระบุชื่อ–สกุลเจ้าของบัญชีที่โอนเงินจริง',
+          'พิมพ์ชื่อ–สกุลตามหน้าสลิป (หากให้ผู้อื่นโอนแทน ให้กรอกชื่อเจ้าของบัญชีผู้โอนจริง เพื่อให้เจ้าหน้าที่ตรวจยอดได้ทันที)',
+          'info', 10000
+        );
+      });
+      div.querySelector('[data-sl-bank]')?.addEventListener('focus', () => {
+        ConfirmStepCoach.show(
+          'ขั้นที่ 4 • สลิป',
+          'เลือกธนาคารต้นทางที่ใช้โอนเงิน',
+          'เลือกชื่อธนาคารของบัญชีผู้โอนตามที่ปรากฏบนภาพสลิป',
+          'info', 8000
+        );
+      });
+      div.querySelector('[data-sl-amount]')?.addEventListener('focus', () => {
+        const multiSlip = getTotalSlipCount() > 1;
+        ConfirmStepCoach.show(
+          'ขั้นที่ 4 • ยอดเงิน',
+          'กรอกยอดเงินให้ตรงกับเลขบนหน้าสลิปใบนี้เป๊ะๆ',
+          multiSlip
+            ? 'ท่านแนบมากกว่า 1 สลิป โปรดตรวจสอบให้แน่ใจว่ากรอกยอดแยกตามหน้าสลิปแต่ละใบ (เช่น ใบที่ 1 = 1200 และใบที่ 2 = 100) ห้ามกรอกยอดรวมซ้ำ'
+            : 'โอนรวมยอดเดียว 1 สลิป กรอกยอดตามหน้าสลิปได้เลย (หากโอนแยก 2 สลิป เช่น 1,200 + 100 ให้กรอกยอดแยกตามหน้าสลิปแต่ละใบ)',
+          multiSlip ? 'warn' : 'info', 11000
+        );
+      });
+      div.querySelector('[data-sl-date]')?.addEventListener('focus', () => {
+        ConfirmStepCoach.show('ขั้นที่ 4 • สลิป', 'ระบุวันที่โอนเงินตามหน้าสลิป', 'เลือกวันที่ที่ทำรายการโอนเงินให้ตรงกับหลักฐานสลิป', 'info', 8000);
+      });
+      div.querySelector('[data-sl-time]')?.addEventListener('focus', () => {
+        ConfirmStepCoach.show('ขั้นที่ 4 • สลิป', 'ระบุเวลาที่โอนเงิน (ชั่วโมง:นาที)', 'กรอกเวลาตามหน้าสลิป เช่น 09:45 หรือ 14:30 เพื่อให้ตรวจสอบ Statement ได้รวดเร็ว', 'info', 9000);
+      });
+      div.querySelector('[data-sl-file]')?.addEventListener('click', () => {
+        ConfirmStepCoach.show(
+          'ขั้นที่ 4 • แนบไฟล์',
+          'เลือกภาพสลิปที่เห็นยอดเงินและวัน–เวลาชัดเจน',
+          existingSlips.length
+            ? 'สลิปใบเดิมยังอยู่ในระบบครบถ้วน กรุณาแนบเฉพาะสลิปใบใหม่ที่โอนเพิ่มเท่านั้น (ห้ามแนบสลิปเดิมซ้ำ)'
+            : 'สามารถแนบไฟล์ภาพ (.jpg / .png) หรือ PDF ของสลิปการโอนเงินได้ทันที',
+          'ok', 10000
+        );
       });
       div.querySelector('[data-sl-file]')?.addEventListener('change', (ev) => {
         const f = ev.target.files?.[0];
@@ -5069,7 +5225,7 @@ window.PublicViews = (() => {
       const lines = [];
       if (wantCert) lines.push(`<div class="fee-line"><span>เกียรติบัตร</span><strong class="tabular">${cFee.toLocaleString()} บาท</strong></div>`);
       if (wantPlaque) lines.push(`<div class="fee-line"><span>โล่รางวัลเกียรติยศ</span><strong class="tabular">${pFee.toLocaleString()} บาท</strong></div>`);
-      if (wantPlaqueBox) lines.push(`<div class="fee-line"><span>โล่รางวัลเกียรติยศ พร้อมกล่องกำมะหยี่หรู</span><strong class="tabular">${pbFee.toLocaleString()} บาท</strong></div>`);
+      if (wantPlaqueBox) lines.push(`<div class="fee-line"><span>โล่พร้อมกล่อง</span><strong class="tabular">${pbFee.toLocaleString()} บาท</strong></div>`);
       if (isPostal) lines.push(`<div class="fee-line"><span>ค่าจัดส่งทางไปรษณีย์</span><strong class="tabular">${sFee.toLocaleString()} บาท</strong></div>`);
       if (!lines.length) lines.push(`<div class="fee-line" style="color:var(--err-ink);"><span>${certEnabled ? 'กรุณาติ๊กเลือกอย่างน้อย 1 รายการ (เกียรติบัตร / โล่รางวัล / โล่รางวัลพร้อมกล่อง)' : 'กรุณาเลือกรูปแบบโล่รางวัลเกียรติยศอย่างน้อย 1 รายการ (1,000 บาท หรือ 1,200 บาท)'}</span><strong>-</strong></div>`);
       if (listEl) listEl.innerHTML = lines.join('');
@@ -5128,15 +5284,154 @@ window.PublicViews = (() => {
 
     btnAddNewSlipRow?.addEventListener('click', () => {
       const stNow = calcAndRenderFees();
+      const cardsBefore = getNewSlipCards();
+      let firstAutoFlagged = false;
+      if (cardsBefore.length === 1) {
+        const firstAmtEl = cardsBefore[0].querySelector('[data-sl-amount]');
+        if (firstAmtEl && (firstAmtEl.dataset.slAuto === '1' || Number(String(firstAmtEl.value || '').replace(/,/g, '')) === stNow.total)) {
+          firstAmtEl.dataset.slAuto = '0';
+          firstAmtEl.classList.add('slip-amount-check-pulse');
+          firstAutoFlagged = true;
+        }
+      }
       const rem = stNow.total - stNow.combinedSlipSum;
       addNewSlipRow(rem > 0 ? rem : '');
       calcAndRenderFees();
+      ConfirmStepCoach.show(
+        'แนบสลิปเพิ่ม',
+        firstAutoFlagged ? 'โปรดตรวจแก้ยอดเงินของ “สลิปใบที่ 1” ด้วย!' : 'เพิ่มช่องแนบสลิปใบใหม่แล้ว',
+        firstAutoFlagged
+          ? 'เมื่อโอนแยกหลายสลิป (เช่น 1,200 + 100) โปรดแก้ตัวเลขในช่องกรอบสีส้มของสลิปใบที่ 1 ให้ตรงตามหน้าสลิปใบที่ 1 และกรอกยอดใบที่ 2 ตามหน้าสลิปใบที่ 2 (ห้ามแนบสลิปเดิมซ้ำ)'
+          : 'สลิปใบเดิมยังอยู่ครบในระบบ กรุณากรอกข้อมูลและแนบเฉพาะสลิปใบใหม่ที่โอนเพิ่มเติมเท่านั้น (ห้ามแนบสลิปเดิมซ้ำ)',
+        'warn', 14000
+      );
     });
 
-    host.querySelectorAll('input[name="attendanceType"]').forEach(r => r.addEventListener('change', calcAndRenderFees));
+    // เปิดคำแนะนำเริ่มต้นทันทีเมื่อโหลดแบบตอบรับสำเร็จ
+    ConfirmStepCoach.show(
+      'พร้อมตอบรับแล้ว',
+      existing ? 'พบประวัติการตอบรับเดิม — สลิปเดิมอยู่ครบไม่ถูกลบ' : 'ทำตามขั้นตอน 1 → 4 ได้ทันที',
+      existing
+        ? 'หากต้องการตรวจชื่อ/โหลดการ์ด VIP สามารถดูด้านบนได้ทันที • หากเปลี่ยนใจเพิ่มกล่อง (+200 บ.) ให้ติ๊กเปลี่ยนรายการแล้วแนบเฉพาะสลิปใบใหม่'
+        : 'เริ่มจากขั้นที่ 1 ตรวจคำนำหน้า ชื่อ–นามสกุล และกดปุ่ม “ดูตัวอย่างโล่ชื่อของท่านเอง” จากนั้นเลือกรายการ โอนยอดรวม 1 สลิป แล้วกดยืนยัน',
+      'ok', 12000
+    );
+
+    // ผูกป็อปอัพแนะนำขั้นตอนกับทุกช่องกรอกและทุกตัวเลือกในแบบฟอร์ม
+    host.querySelector('#wFullName')?.addEventListener('focus', () => {
+      ConfirmStepCoach.show(
+        'ขั้นที่ 1 • ตรวจชื่อ',
+        'ตรวจสอบคำนำหน้าและชื่อ–นามสกุลให้ถูกต้องทุกตัวอักษร',
+        'ชื่อนี้จะใช้สลักบนโล่และเกียรติบัตรจริง แนะนำกดปุ่ม “ดูตัวอย่างโล่ชื่อของท่านเอง” ด้านบน • หากสะกดผิดกดปุ่ม “แจ้งขอแก้ไข” ในกรอบสีม่วงด้านบนได้ทันที',
+        'info', 11000
+      );
+    });
+    host.querySelector('#wPosition')?.addEventListener('focus', () => {
+      ConfirmStepCoach.show('ขั้นที่ 1 • ตำแหน่ง', 'ตรวจสอบตำแหน่งให้เป็นปัจจุบัน', 'เช่น ครูชำนาญการพิเศษ / ผู้อำนวยการโรงเรียน / นักวิชาการศึกษา เพื่อความถูกต้องในทะเบียนผู้รับรางวัล', 'info', 8000);
+    });
+    host.querySelector('#wOrg')?.addEventListener('focus', () => {
+      ConfirmStepCoach.show('ขั้นที่ 1 • สถานศึกษา', 'ตรวจสอบชื่อสถานศึกษา / หน่วยงาน', 'ระบุชื่อโรงเรียนหรือหน่วยงานสังกัดให้ครบถ้วนชัดเจน', 'info', 8000);
+    });
+    host.querySelector('#wPhone')?.addEventListener('focus', () => {
+      ConfirmStepCoach.show('ขั้นที่ 1 • เบอร์โทร', 'กรอกเบอร์โทรศัพท์ที่ติดต่อได้สะดวก', 'ใช้สำหรับเจ้าหน้าที่ติดต่อประสานงานกรณีข้อมูลหรือหลักฐานการโอนเงินคลาดเคลื่อน', 'info', 8000);
+    });
+    host.querySelector('#proxyName')?.addEventListener('focus', () => {
+      ConfirmStepCoach.show('ขั้นที่ 2 • ผู้รับแทน', 'ระบุชื่อ–สกุลผู้ที่เสนอชื่อที่จะมารับแทน', 'กรอกคำนำหน้า ชื่อ และนามสกุลของผู้เสนอชื่อที่จะเดินทางมารับรางวัลแทนในวันงาน', 'info', 9000);
+    });
+    host.querySelector('#shippingAddress')?.addEventListener('focus', () => {
+      ConfirmStepCoach.show('ขั้นที่ 2 • ไปรษณีย์', 'กรอกที่อยู่จัดส่งให้ครบพร้อมรหัสไปรษณีย์', 'ระบุชื่อผู้รับ บ้านเลขที่ หมู่ ตำบล อำเภอ จังหวัด และรหัสไปรษณีย์ 5 หลัก เพื่อป้องกันพัสดุตีกลับ', 'info', 10000);
+    });
+    host.querySelector('#shippingPhone')?.addEventListener('focus', () => {
+      ConfirmStepCoach.show('ขั้นที่ 2 • ไปรษณีย์', 'เบอร์โทรศัพท์สำหรับเจ้าหน้าที่ไปรษณีย์ติดต่อ', 'กรอกเบอร์โทรที่สามารถรับสายได้ในวันนำส่งพัสดุ', 'info', 8000);
+    });
+    host.querySelector('#payerType')?.addEventListener('focus', () => {
+      ConfirmStepCoach.show('ขั้นที่ 4 • ผู้ชำระเงิน', 'เลือกผู้รับผิดชอบค่าใช้จ่าย', 'เลือก “ผู้ได้รับรางวัล” หรือ “หน่วยงานต้นสังกัด / สถานศึกษา” ตามความเป็นจริง', 'info', 8000);
+    });
+    host.querySelector('#wNote')?.addEventListener('focus', () => {
+      ConfirmStepCoach.show('หมายเหตุ', 'ช่องหมายเหตุเพิ่มเติม (ไม่บังคับกรอก)', 'ใช้แจ้งข้อมูลเพิ่มเติมสำหรับเจ้าหน้าที่ เช่น แจ้งกรณีโอนรวมหรือข้อมูลเฉพาะราย', 'info', 8000);
+    });
+    host.querySelector('#chkConfirmNameLiability')?.addEventListener('change', (ev) => {
+      if (ev.target.checked) {
+        ConfirmStepCoach.show(
+          'ขั้นสุดท้าย',
+          'ตรวจสอบครบถ้วนแล้ว — กดปุ่มยืนยันสีทองด้านล่างได้เลย',
+          'เมื่อกดยืนยันสำเร็จ ระบบจะออก “การ์ดใบจอง VIP” ให้บันทึกรูปเก็บไว้เป็นหลักฐานทันที',
+          'ok', 9000
+        );
+      }
+    });
+
+    host.querySelectorAll('input[name="attendanceType"]').forEach(r => r.addEventListener('change', () => {
+      calcAndRenderFees();
+      const val = String(r.value || '');
+      if (val.includes('ไปรษณีย์')) {
+        ConfirmStepCoach.show(
+          'ขั้นที่ 2 • ไปรษณีย์',
+          'เลือกจัดส่งทางไปรษณีย์ (+100 บาท)',
+          'ระบบบวกค่าจัดส่ง 100 บาทเข้ายอดรวมให้อัตโนมัติ กรุณากรอกที่อยู่พร้อมรหัสไปรษณีย์และเบอร์โทรในช่องสีฟ้าด้านล่างให้ครบถ้วน',
+          'info', 10000
+        );
+      } else if (val.includes('ผู้ที่เสนอชื่อ')) {
+        ConfirmStepCoach.show(
+          'ขั้นที่ 2 • รับแทน',
+          'เลือกให้ผู้ที่เสนอชื่อเข้ารับรางวัลแทน',
+          'กรุณาระบุชื่อ–สกุล และเบอร์โทรศัพท์ของผู้เสนอชื่อในช่องด้านล่างให้ครบถ้วน',
+          'info', 9000
+        );
+      } else {
+        ConfirmStepCoach.show(
+          'ขั้นที่ 2 • งานวันครูฯ',
+          'เลือกเข้ารับรางวัลด้วยตนเองในงานวันครู ครั้งที่ 71',
+          'วันเสาร์ที่ 16 มกราคม 2570 ณ โรงแรมสุนีย์แกรนด์ จ.อุบลราชธานี • ขั้นถัดไปเลือกรายการรางวัลในข้อ 3 ได้เลย',
+          'ok', 9000
+        );
+      }
+    }));
     const chkCertEl = host.querySelector('#chkWantCert');
     const chkPlaqueEl = host.querySelector('#chkWantPlaque');
     const chkPlaqueBoxEl = host.querySelector('#chkWantPlaqueBox');
+
+    // ป็อปอัพเตือนทันทีเมื่อผู้สมัครเผลอติ๊กทั้ง “โล่ 1,000 บ.” และ “โล่พร้อมกล่อง 1,200 บ.” พร้อมกัน (กันยอดกระโดด 2,200–2,300 บ. โดยเข้าใจผิด!)
+    const warnIfDoublePlaqueTicked = () => {
+      if (!chkPlaqueEl?.checked || !chkPlaqueBoxEl?.checked) return;
+      window.App.openModal(`
+        <div class="modal-header" style="background:linear-gradient(135deg,#92400E,#B45309); color:#FFFFFF;">
+          <h3 style="color:#FFFFFF; display:flex; align-items:center; gap:8px;">${U.icon('alertCircle', 20)} ตรวจสอบรายการโล่รางวัล (ท่านติ๊กเลือกโล่ทั้ง 2 แบบพร้อมกัน)</h3>
+          <button type="button" class="modal-close" style="color:#FFFFFF;" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
+        </div>
+        <div class="modal-body" style="line-height:1.68; font-size:0.94rem;">
+          <div class="notice gold" style="margin-bottom:12px;">
+            ${U.icon('award', 19)}
+            <div>
+              <strong>โปรดสังเกต:</strong> รายการ <strong>“โล่พร้อมกล่อง (1,200 บาท)”</strong> <u>รวมตัวโล่รางวัลและกล่องแล้ว</u> ไม่จำเป็นต้องติ๊กช่อง “โล่รางวัล (1,000 บาท)” เพิ่มอีก
+            </div>
+          </div>
+          <p style="margin:0 0 8px;">หากท่านติ๊กทั้ง 2 ช่องพร้อมกัน ระบบจะคิดค่าโล่เป็น <strong>${(plaqueFeeVal + plaqueBoxFeeVal).toLocaleString()} บาท (สั่งทำโล่จำนวน 2 ชิ้น)</strong></p>
+          <p style="margin:0; color:var(--ink-secondary);">กรุณาเลือกความประสงค์ที่ถูกต้องด้านล่าง:</p>
+        </div>
+        <div class="modal-footer" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnKeepBothPlaques">ยืนยันต้องการสั่งโล่ 2 ชิ้นจริง (${(plaqueFeeVal + plaqueBoxFeeVal).toLocaleString()} บ.)</button>
+          <button type="button" class="btn btn-gold" id="btnSwitchToBoxOnly">${U.icon('checkCircle', 16)} เลือกเฉพาะ “โล่พร้อมกล่อง (${plaqueBoxFeeVal.toLocaleString()} บาท)” (แนะนำ)</button>
+        </div>
+      `);
+      document.getElementById('btnSwitchToBoxOnly')?.addEventListener('click', () => {
+        if (chkPlaqueEl) chkPlaqueEl.checked = false;
+        if (chkPlaqueBoxEl) chkPlaqueBoxEl.checked = true;
+        window.App.closeModal();
+        const stAfter = calcAndRenderFees();
+        ConfirmStepCoach.show(
+          'ขั้นที่ 3 • ปรับรายการแล้ว',
+          `เลือกโล่พร้อมกล่อง (${plaqueBoxFeeVal.toLocaleString()} บาท) เรียบร้อย`,
+          existingSlipsSum > 0 && stAfter.total > existingSlipsSum
+            ? `สลิปเดิม ${existingSlipsSum.toLocaleString()} บาท ยังอยู่ครบในระบบ โอนเพิ่มเฉพาะส่วนต่าง ${(stAfter.total - existingSlipsSum).toLocaleString()} บาท แล้วแนบเฉพาะสลิปใบใหม่`
+            : `รวมยอดที่ต้องชำระทั้งสิ้น ${stAfter.total.toLocaleString()} บาท — โอนครั้งเดียว 1 สลิปได้เลย`,
+          'ok', 11000
+        );
+      });
+      document.getElementById('btnKeepBothPlaques')?.addEventListener('click', () => {
+        window.App.closeModal();
+      });
+    };
 
     // ล็อกกฎรางวัลอุบลคุรุคุณากรเพชรเสมา (PS): ถ้าติ๊กเกียรติบัตร ต้องมีโล่ หรือโล่พร้อมกล่อง คู่ด้วยเสมอ!
     const enforcePsPlaqueLock = (changedId) => {
@@ -5150,12 +5445,53 @@ window.PublicViews = (() => {
       } else if ((changedId === 'plaque' || changedId === 'plaqueBox') && cOn && !pOn && !pbOn) {
         if (changedId === 'plaque' && chkPlaqueEl) chkPlaqueEl.checked = true;
         if (changedId === 'plaqueBox' && chkPlaqueBoxEl) chkPlaqueBoxEl.checked = true;
-        window.App.toast('สำหรับรางวัลอุบลคุรุคุณากรเพชรเสมา หากรับเกียรติบัตรต้องเลือกโล่รางวัลหรือโล่พร้อมกล่องอย่างน้อย 1 รายการด้วยครับ', 'warn');
+        window.App.toast('สำหรับรางวัลอุบลคุรุคุณากรเพชรเสมา หากรับเกียรติบัตรต้องเลือกโล่รางวัลหรือโล่พร้อมกล่องอย่างน้อย 1 รายการด้วย', 'warn');
       }
     };
-    chkCertEl?.addEventListener('change', () => { enforcePsPlaqueLock('cert'); calcAndRenderFees(); });
-    chkPlaqueEl?.addEventListener('change', () => { enforcePsPlaqueLock('plaque'); calcAndRenderFees(); });
-    chkPlaqueBoxEl?.addEventListener('change', () => { enforcePsPlaqueLock('plaqueBox'); calcAndRenderFees(); });
+    chkCertEl?.addEventListener('change', () => {
+      enforcePsPlaqueLock('cert');
+      const st = calcAndRenderFees();
+      if (chkCertEl.checked) {
+        ConfirmStepCoach.show(
+          'ขั้นที่ 3 • เกียรติบัตร',
+          `เลือกเกียรติบัตร (+${certFeeVal.toLocaleString()} บาท) — ยอดรวมตอนนี้ ${st.total.toLocaleString()} บาท`,
+          existingSlipsSum > 0 && st.total > existingSlipsSum
+            ? `สลิปเดิม ${existingSlipsSum.toLocaleString()} บาท อยู่ครบในระบบ โอนเพิ่มเฉพาะส่วนต่าง ${(st.total - existingSlipsSum).toLocaleString()} บาท แล้วกด “+ แนบสลิปเพิ่มเติม”`
+            : 'สามารถโอนรวมยอดเดียวพร้อมโล่รางวัลใน 1 สลิปได้เลย ไม่ต้องโอนแยก 2 รอบ',
+          'ok', 10000
+        );
+      }
+    });
+    chkPlaqueEl?.addEventListener('change', () => {
+      enforcePsPlaqueLock('plaque');
+      const st = calcAndRenderFees();
+      if (chkPlaqueEl.checked && chkPlaqueBoxEl?.checked) {
+        warnIfDoublePlaqueTicked();
+      } else if (chkPlaqueEl.checked) {
+        ConfirmStepCoach.show(
+          'ขั้นที่ 3 • เฉพาะโล่',
+          `เลือกเฉพาะโล่รางวัล (${plaqueFeeVal.toLocaleString()} บาท • ไม่มีกล่อง)`,
+          `ยอดรวมตอนนี้ ${st.total.toLocaleString()} บาท • หากต้องการแบบมีกล่อง ให้ติ๊กช่องนี้ออกแล้วเลือกเฉพาะ “โล่พร้อมกล่อง 1,200 บาท” แทน`,
+          'info', 10000
+        );
+      }
+    });
+    chkPlaqueBoxEl?.addEventListener('change', () => {
+      enforcePsPlaqueLock('plaqueBox');
+      const st = calcAndRenderFees();
+      if (chkPlaqueEl?.checked && chkPlaqueBoxEl.checked) {
+        warnIfDoublePlaqueTicked();
+      } else if (chkPlaqueBoxEl.checked) {
+        ConfirmStepCoach.show(
+          'ขั้นที่ 3 • โล่พร้อมกล่อง',
+          `เลือกโล่พร้อมกล่อง (${plaqueBoxFeeVal.toLocaleString()} บาท — รวมตัวโล่แล้ว!)`,
+          existingSlipsSum > 0 && st.total > existingSlipsSum
+            ? `สลิปเดิม ${existingSlipsSum.toLocaleString()} บาท ยังอยู่ครบในระบบ โอนเพิ่มเฉพาะส่วนต่าง ${(st.total - existingSlipsSum).toLocaleString()} บาท แล้วแนบเฉพาะสลิปใบใหม่ (ห้ามแนบสลิปเดิมซ้ำ)`
+            : `ยอดรวมตอนนี้ ${st.total.toLocaleString()} บาท — สแกน QR โอนยอดเดียวครั้งเดียว แนบ 1 สลิปได้เลย`,
+          'ok', 11000
+        );
+      }
+    });
 
     const openMyPlaquePreview = () => {
       const liveName = (host.querySelector('#wFullName')?.value || winner.fullName || '').trim();
@@ -5165,7 +5501,7 @@ window.PublicViews = (() => {
         () => {
           if (chkPlaqueBoxEl) chkPlaqueBoxEl.checked = true;
           calcAndRenderFees();
-          window.App.toast('เลือกโล่รางวัลพร้อมกล่องกำมะหยี่ (1,200 บาท) ให้เรียบร้อยแล้ว', 'ok');
+          window.App.toast('เลือกโล่พร้อมกล่อง (1,200 บาท) ให้เรียบร้อยแล้ว', 'ok');
         }
       );
     };
@@ -5229,14 +5565,33 @@ window.PublicViews = (() => {
         const shortfall = Math.round((state.total - state.combinedSlipSum) * 100) / 100;
         const okShort = window.confirm(
           `แจ้งเตือนยอดเงินในช่องสลิปไม่ตรงกับยอดจอง:\n` +
-          `• ยอดจองรวมของคุณ: ${state.total.toLocaleString()} บาท\n` +
+          `• ยอดจองรวมของท่าน: ${state.total.toLocaleString()} บาท\n` +
           `• ยอดเงินที่กรอกในช่องสลิป: ${state.combinedSlipSum.toLocaleString()} บาท (น้อยกว่า ${shortfall.toLocaleString()} บาท)\n\n` +
-          `หากในสลิปจริงคุณโอนครบ ${state.total.toLocaleString()} บาทแล้ว กรุณากด "ยกเลิก" เพื่อแก้ตัวเลขในช่อง "ยอดเงินในสลิป (บาท)" ให้ตรงกับสลิปจริงก่อนกดยืนยัน\n` +
+          `หากในสลิปจริงท่านโอนครบ ${state.total.toLocaleString()} บาทแล้ว กรุณากด "ยกเลิก" เพื่อแก้ตัวเลขในช่อง "ยอดเงินตามหน้าสลิปใบนี้ (บาท)" ให้ตรงกับสลิปจริงก่อนกดยืนยัน\n` +
           `(กด "ตกลง" เฉพาะกรณีโอนแบ่งจ่ายบางส่วนจริงเท่านั้น)`
         );
         if (!okShort) {
           host.querySelector('[data-sl-amount]')?.focus();
           host.querySelector('[data-sl-amount]')?.select?.();
+          return;
+        }
+      }
+      if (!isPreview && state.total > 0 && state.combinedSlipSum > state.total) {
+        const overpay = Math.round((state.combinedSlipSum - state.total) * 100) / 100;
+        const okOver = window.confirm(
+          `แจ้งเตือนยอดเงินในช่องสลิปเกินยอดจอง:\n` +
+          `• ยอดจองรวมของท่าน: ${state.total.toLocaleString()} บาท\n` +
+          `• ยอดรวมในช่องสลิปทั้งหมด: ${state.combinedSlipSum.toLocaleString()} บาท (เกินอยู่ +${overpay.toLocaleString()} บาท)\n\n` +
+          `กรณีโอนแยก 2 สลิป (เช่น 1,200 + 100) โปรดตรวจดูว่าช่องยอดเงินของสลิปใบที่ 1 กรอกตรงตามหน้าสลิปใบที่ 1 แล้วหรือไม่ (ห้ามกรอกยอดรวมซ้ำ)\n` +
+          `กด "ยกเลิก" เพื่อกลับไปแก้ตัวเลขให้ตรงกับหน้าสลิปจริงก่อนยืนยัน`
+        );
+        if (!okOver) {
+          const firstAmt = host.querySelector('[data-sl-amount]');
+          if (firstAmt) {
+            firstAmt.classList.add('slip-amount-check-pulse');
+            firstAmt.focus();
+            firstAmt.select?.();
+          }
           return;
         }
       }
@@ -5879,7 +6234,7 @@ window.PublicViews = (() => {
                 <span class="vip-ticket-item-state tabular">${wantPlaque ? `✓ จองแล้ว (${Number(plaqueFee).toLocaleString()} บ.)` : '— ไม่รับ'}</span>
               </div>
               <div class="vip-ticket-item ${wantPlaqueBox ? 'is-selected' : 'is-off'}">
-                <span class="vip-ticket-item-name">โล่ + กล่องกำมะหยี่</span>
+                <span class="vip-ticket-item-name">โล่พร้อมกล่อง</span>
                 <span class="vip-ticket-item-state tabular">${wantPlaqueBox ? `✓ จองแล้ว (${Number(plaqueBoxFee).toLocaleString()} บ.)` : '— ไม่รับ'}</span>
               </div>
             </div>
@@ -6142,7 +6497,7 @@ window.PublicViews = (() => {
     const items = [
       { name: 'เกียรติบัตร', on: t.wantCert, fee: t.certFee },
       { name: 'โล่รางวัลเกียรติยศ', on: t.wantPlaque, fee: t.plaqueFee },
-      { name: 'โล่ + กล่องกำมะหยี่', on: t.wantPlaqueBox, fee: t.plaqueBoxFee }
+      { name: 'โล่พร้อมกล่อง', on: t.wantPlaqueBox, fee: t.plaqueBoxFee }
     ];
     const tileW = Math.floor((STUB_X - 84 - 24) / 3);
     items.forEach((it, idx) => {

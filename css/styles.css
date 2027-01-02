@@ -8967,3 +8967,141 @@ button.bento-ag-row:disabled .bento-ag-drill-tag { color: #CBD5E1; font-weight: 
     right: -13px;
   }
 }
+
+/* ============================================================================
+   Interactive Guided Step Coach Popup (หน้าตอบรับการเข้ารับรางวัล #confirm)
+   แสดงลอยด้านบนใต้ Header เพื่อไม่บังคีย์บอร์ดมือถือและไม่ทับปุ่มแชต LINE ล่างขวา
+   ============================================================================ */
+.confirm-coach-popup {
+  position: fixed;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%) translateY(-10px);
+  width: min(700px, calc(100vw - 20px));
+  z-index: 1060;
+  background: linear-gradient(135deg, #250A54 0%, #3F1586 100%);
+  color: #FFFFFF;
+  border: 2px solid #FACC15;
+  border-radius: 16px;
+  padding: 11px 14px;
+  box-shadow: 0 14px 36px rgba(27, 7, 61, 0.36);
+  display: flex;
+  align-items: flex-start;
+  gap: 11px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease, transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.confirm-coach-popup.is-open {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+  pointer-events: auto;
+}
+.confirm-coach-popup.tone-ok {
+  background: linear-gradient(135deg, #0E4429 0%, #157347 100%);
+  border-color: #86EFAC;
+}
+.confirm-coach-popup.tone-warn {
+  background: linear-gradient(135deg, #7C2D12 0%, #B45309 100%);
+  border-color: #FDE047;
+}
+.confirm-coach-badge {
+  flex-shrink: 0;
+  background: linear-gradient(135deg, #FEF08A, #EAB308);
+  color: #24094E;
+  font-size: 0.74rem;
+  font-weight: 800;
+  padding: 4px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+  margin-top: 2px;
+}
+.confirm-coach-body {
+  flex: 1;
+  min-width: 0;
+}
+.confirm-coach-title {
+  font-size: 0.92rem;
+  font-weight: 700;
+  color: #FEF08A;
+  line-height: 1.32;
+  margin-bottom: 2px;
+}
+.confirm-coach-popup.tone-ok .confirm-coach-title { color: #DCFCE7; }
+.confirm-coach-text {
+  font-size: 0.83rem;
+  line-height: 1.45;
+  color: #F5EEFF;
+}
+.confirm-coach-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+  flex-shrink: 0;
+}
+.confirm-coach-close {
+  background: rgba(255, 255, 255, 0.16);
+  color: #FFFFFF;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 8px;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+.confirm-coach-close:hover { background: rgba(255, 255, 255, 0.28); }
+.confirm-coach-mute {
+  background: transparent;
+  color: rgba(255, 255, 255, 0.78);
+  border: none;
+  font-family: inherit;
+  font-size: 0.71rem;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 2px 0;
+  white-space: nowrap;
+}
+.confirm-coach-mute:hover { color: #FEF08A; }
+
+.confirm-coach-toggle-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: #F5F0FF;
+  border: 1px solid #D5C5EE;
+  color: var(--purple-900);
+  font-size: 0.8rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+}
+.confirm-coach-toggle-bar.is-muted {
+  background: #F3F4F6;
+  border-color: #D1D5DB;
+  color: #6B7280;
+}
+.slip-amount-check-pulse {
+  border-color: #D97706 !important;
+  box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.28) !important;
+  background: #FFFBEB !important;
+}
+
+@media (max-width: 640px) {
+  .confirm-coach-popup {
+    top: 66px;
+    width: calc(100vw - 14px);
+    padding: 9px 11px;
+    gap: 8px;
+    border-radius: 13px;
+  }
+  .confirm-coach-title { font-size: 0.86rem; }
+  .confirm-coach-text { font-size: 0.79rem; line-height: 1.4; }
+  .confirm-coach-badge { font-size: 0.7rem; padding: 3px 8px; }
+}
