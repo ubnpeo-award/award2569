@@ -1625,7 +1625,7 @@ window.PortalViews = (() => {
   // ==========================================================================
   // การ์ดดีเทลสรุปข้อมูลและคะแนนรายบุคคลฉบับเต็ม (Glassmorphism Profile Card Detail + คะแนนเรียงข้อคนละบรรทัด + พิมพ์ A4)
   // ==========================================================================
-  function openScoreDetailCardModal(app, root, allowAdminOverride = false) {
+  function openScoreDetailCardModal(app, root, allowAdminOverride = false, onBackCallback = null) {
     const award = D.getAwardByCode(app.awardCode);
     const checklistBadges = formatStaffChecklistBadges(app);
     const conf = app.confirmation || null;
@@ -1636,7 +1636,10 @@ window.PortalViews = (() => {
 
     const html = `
       <div class="modal-header">
-        <h3>การ์ดสรุปผลการพิจารณาฯ: ${esc(app.appCode)} — ${esc(app.fullName)}</h3>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+          ${typeof onBackCallback === 'function' ? `<button type="button" class="btn btn-secondary btn-sm" id="btnCardBackToQueue">← กลับหน้าคิวคำขอแก้ไข</button>` : ''}
+          <h3 style="margin:0;">การ์ดสรุปผลการพิจารณาฯ: ${esc(app.appCode)} — ${esc(app.fullName)}</h3>
+        </div>
         <button type="button" class="modal-close" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
       </div>
       <div class="modal-body gp-modal-body">
@@ -1683,6 +1686,7 @@ window.PortalViews = (() => {
         </div>
       </div>
       <div class="modal-footer">
+        ${typeof onBackCallback === 'function' ? `<button type="button" class="btn btn-primary" id="btnCardBackToQueueFooter">← กลับหน้าคิวคำขอแก้ไข</button>` : ''}
         ${(['admin', 'staff', 'staff_committee'].includes(portalState.data?.user?.role) && (portalState.data?.user?.role === 'admin' || !isStaffQualifiedLocked(portalState.data?.settings) || !isQualifiedLockedApp(app))) ? `<button type="button" class="btn btn-secondary" id="btnEditApplicantFromCard">${U.icon('edit', 16)} แก้ไขข้อมูลผู้สมัคร</button>` : ''}
         <button type="button" class="btn btn-gold" id="btnPrintScoreCard">${U.icon('printer', 16)} พิมพ์การ์ดฉบับแอดมิน (แสดงชื่อกรรมการ)</button>
         <button type="button" class="btn btn-primary" id="btnPrintScoreCardAnon">${U.icon('printer', 16)} พิมพ์การ์ดฉบับผู้สมัคร (กรรมการคนที่ 1, 2...)</button>
@@ -1692,6 +1696,10 @@ window.PortalViews = (() => {
 
     window.App.openModal(html);
 
+    if (typeof onBackCallback === 'function') {
+      document.querySelector('#btnCardBackToQueue')?.addEventListener('click', () => onBackCallback());
+      document.querySelector('#btnCardBackToQueueFooter')?.addEventListener('click', () => onBackCallback());
+    }
     document.querySelector('#btnEditApplicantFromCard')?.addEventListener('click', () => openEditApplicantModal(app, root));
     document.querySelector('#btnPrintScoreCard')?.addEventListener('click', () => printScoreDetailCard(app, false));
     document.querySelector('#btnPrintScoreCardAnon')?.addEventListener('click', () => printScoreDetailCard(app, true));
@@ -2037,7 +2045,14 @@ window.PortalViews = (() => {
       .filter(a => a.status !== 'ยกเลิก')
       .map(a => ({ app: a, nc: parsePortalNameCorrection(a) }))
       .filter(x => x.nc && x.nc.requestedFullName)
-      .sort((a, b) => (a.nc.status === 'pending' ? -1 : 1) - (b.nc.status === 'pending' ? -1 : 1));
+      .sort((a, b) => {
+        const pa = a.nc.status === 'pending' ? 0 : 1;
+        const pb = b.nc.status === 'pending' ? 0 : 1;
+        if (pa !== pb) return pa - pb;
+        const ta = Date.parse(String(a.nc.resolvedAt || a.nc.requestedAt || '').replace(' ', 'T')) || 0;
+        const tb = Date.parse(String(b.nc.resolvedAt || b.nc.requestedAt || '').replace(' ', 'T')) || 0;
+        return tb - ta;
+      });
     const pendingCnt = queue.filter(x => x.nc.status === 'pending').length;
 
     const html = `
@@ -2048,7 +2063,7 @@ window.PortalViews = (() => {
       <div class="modal-body">
         <div class="notice info" style="margin-bottom:14px;">
           ${U.icon('shield', 18)}
-          <div>เมื่อผู้ดูแลระบบกด <strong>“อนุมัติและอัปเดตทันที”</strong> ระบบจะเปลี่ยนคำนำหน้า ชื่อ และนามสกุลในตาราง <strong>Applications</strong> พร้อมซิงก์ชื่อสลักในตาราง <strong>Confirmations</strong> (ถ้ามีการตอบรับแล้ว) ให้อัตโนมัติในคลิกเดียว</div>
+          <div>เมื่อผู้ดูแลระบบกด <strong>“อนุมัติและอัปเดตทันที”</strong> ระบบจะเปลี่ยนคำนำหน้า ชื่อ นามสกุล และประเภท/กลุ่มสาระในตาราง <strong>Applications</strong> พร้อมซิงก์ชื่อสลักในตาราง <strong>Confirmations</strong> อัตโนมัติ • หากอนุมัติไปแล้วแต่ตรวจสอบหลักฐานภายหลังพบว่าไม่ตรง สามารถกดปุ่ม <strong>“เปลี่ยนเป็นไม่อนุมัติ (คืนค่าเดิม)”</strong> เพื่อย้อนคืนค่าเดิมและแจ้งเหตุผลผู้สมัครได้ทันที</div>
         </div>
         ${queue.length ? `
           <div class="table-wrap" style="max-height:55vh; overflow:auto;">
@@ -2062,7 +2077,15 @@ window.PortalViews = (() => {
                   const isApp = item.nc.status === 'approved';
                   return `
                     <tr>
-                      <td><span class="code-chip">${esc(item.app.appCode)}</span><div style="font-size:0.78rem; color:var(--ink-muted); margin-top:3px;">${esc(item.app.awardName)}</div></td>
+                      <td>
+                        <span class="code-chip">${esc(item.app.appCode)}</span>
+                        <div style="font-size:0.78rem; color:var(--ink-muted); margin-top:3px;">${esc(item.app.awardName)}</div>
+                        <div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:6px;">
+                          <button type="button" class="btn btn-secondary btn-sm" style="font-size:0.73rem; padding:3px 8px;" data-nc-open-card="${esc(item.app.appCode)}">${U.icon('eye', 12)} ดูการ์ดข้อมูลเดิม</button>
+                          ${item.app.infographicUrl ? `<a href="${esc(item.app.infographicUrl)}" target="_blank" rel="noopener" class="badge badge-purple" style="text-decoration:none; font-size:0.72rem;">Infographic ↗</a>` : ''}
+                          ${item.app.evidenceUrl ? `<a href="${esc(item.app.evidenceUrl)}" target="_blank" rel="noopener" class="badge badge-gold" style="text-decoration:none; font-size:0.72rem;">PDF หลักฐาน ↗</a>` : ''}
+                        </div>
+                      </td>
                       <td>
                         <div style="font-size:0.84rem; color:var(--ink-muted); text-decoration:line-through;">${esc(item.nc.oldFullName || item.app.fullName)}</div>
                         <div style="font-size:0.96rem; font-weight:800; color:var(--purple-950); margin-top:2px;">→ ${esc(item.nc.requestedFullName)}</div>
@@ -2076,6 +2099,7 @@ window.PortalViews = (() => {
                       <td style="font-size:0.82rem;">
                         <div>${esc(item.nc.reason || '-')}</div>
                         <div style="color:var(--ink-muted); margin-top:3px;">แจ้งเมื่อ: ${U.formatThaiDateTime(item.nc.requestedAt)}</div>
+                        ${item.nc.adminNote ? `<div style="margin-top:4px; color:#991B1B; font-weight:600;">เหตุผลแอดมิน: ${esc(item.nc.adminNote)}</div>` : ''}
                       </td>
                       <td>
                         ${isPend ? `
@@ -2086,6 +2110,11 @@ window.PortalViews = (() => {
                         ` : `
                           <span class="badge ${isApp ? 'badge-green' : 'badge-red'}">${isApp ? 'อนุมัติและอัปเดตแล้ว' : 'ไม่อนุมัติ'}</span>
                           <div style="font-size:0.76rem; color:var(--ink-muted); margin-top:3px;">${esc(item.nc.resolvedBy || '')} • ${U.formatThaiDateTime(item.nc.resolvedAt)}</div>
+                          <div style="margin-top:6px;">
+                            ${isApp
+                              ? `<button type="button" class="btn btn-danger btn-sm" style="font-size:0.73rem; padding:4px 8px;" data-resolve-fix="reject|${esc(item.app.appCode)}|revert">↩ เปลี่ยนเป็นไม่อนุมัติ (คืนค่าเดิม)</button>`
+                              : `<button type="button" class="btn btn-secondary btn-sm" style="font-size:0.73rem; padding:4px 8px;" data-resolve-fix="approve|${esc(item.app.appCode)}">เปลี่ยนเป็นอนุมัติ</button>`}
+                          </div>
                         `}
                       </td>
                     </tr>
@@ -2104,24 +2133,46 @@ window.PortalViews = (() => {
     const panel = document.getElementById('modalPanel');
     if (panel) panel.style.maxWidth = '960px';
 
+    document.querySelectorAll('[data-nc-open-card]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const code = btn.getAttribute('data-nc-open-card');
+        const foundApp = (portalState.data?.applications || []).find(a => String(a.appCode || '').toUpperCase() === String(code || '').toUpperCase());
+        if (foundApp) {
+          openScoreDetailCardModal(foundApp, root, true, () => openNameCorrectionQueueModal(root));
+        }
+      });
+    });
+
     document.querySelectorAll('[data-resolve-fix]').forEach(btn => {
       btn.addEventListener('click', async () => {
-        const [decision, appCode] = btn.getAttribute('data-resolve-fix').split('|');
+        const parts = btn.getAttribute('data-resolve-fix').split('|');
+        const decision = parts[0];
+        const appCode = parts[1];
+        const isRevert = parts[2] === 'revert';
         let adminNote = '';
         if (decision === 'reject') {
-          adminNote = window.prompt(`ระบุเหตุผลที่ไม่อนุมัติคำขอแก้ไขชื่อของ ${appCode} (ถ้ามี):`, '') || '';
+          const promptMsg = isRevert
+            ? `ยืนยันเปลี่ยนคำขอของ ${appCode} จาก “อนุมัติ” เป็น “ไม่อนุมัติ” และคืนค่าชื่อ/กลุ่มสาระเดิมกลับคืน?\n\nกรุณาระบุเหตุผลที่จะแสดงให้ผู้สมัครทราบ:`
+            : `ระบุเหตุผลที่ไม่อนุมัติคำขอแก้ไขข้อมูลของ ${appCode}:`;
+          const ans = window.prompt(promptMsg, isRevert ? 'เอกสารหลักฐานที่ยื่นสมัครไม่ตรงกับกลุ่มสาระ/ข้อมูลที่ขอแก้ไข' : '');
+          if (ans === null) return; // กด Cancel ไม่ต้องบันทึก
+          adminNote = String(ans || '').trim();
         }
+        const oldHtml = btn.innerHTML;
         btn.disabled = true;
         btn.textContent = 'กำลังบันทึก...';
         const r = await window.ApiClient.call('adminResolveNameCorrection', { appCode, decision, adminNote });
         if (!r || !r.ok) {
           window.App.toast(r?.error || 'ดำเนินการไม่สำเร็จ', 'err');
           btn.disabled = false;
+          btn.innerHTML = oldHtml;
           return;
         }
         window.App.toast(decision === 'approve'
-          ? `อนุมัติและอัปเดตชื่อเป็น “${r.fullName}” เรียบร้อยแล้ว${r.confirmationSynced ? ' (ซิงก์ตารางตอบรับแล้ว)' : ''}`
-          : `บันทึกไม่อนุมัติคำขอของ ${appCode} แล้ว`, 'ok');
+          ? `อนุมัติและอัปเดตข้อมูลเป็น “${r.fullName}” เรียบร้อยแล้ว${r.confirmationSynced ? ' (ซิงก์ตารางตอบรับแล้ว)' : ''}`
+          : (r.revertedToOld
+              ? `เปลี่ยนเป็น “ไม่อนุมัติ” และคืนค่าเดิมของ ${appCode} เรียบร้อยแล้ว`
+              : `บันทึกไม่อนุมัติคำขอของ ${appCode} แล้ว`), 'ok');
         window.App.closeModal();
         renderPortal(root, { forceNetwork: true });
       });

@@ -68,15 +68,19 @@ window.ApiClient = (() => {
 
     const slowActions = [
       'createApplication', 'finalizeApplication', 'uploadDocument', 'uploadSupplementDocument',
-      'finalizeSupplementUpload', 'uploadConfirmationSlip', 'bulkSaveEvaluations',
+      'finalizeSupplementUpload', 'submitConfirmation', 'uploadConfirmationSlip', 'bulkSaveEvaluations',
       'adminUpdateSettings', 'adminTestBrevoEmail', 'adminTestEmailRelays', 'adminSendEarlyConfirmBatch',
-      'adminSendResultEmailBatch', 'adminSendSlipMismatchEmail', 'adminTestLineOaBot', 'adminTestTelegram', 'adminRecalculateAllEvaluations', 'submitObjection'
+      'adminSendResultEmailBatch', 'adminSendSlipMismatchEmail', 'adminSendPsIncompleteConfirmEmail',
+      'adminResolveNameCorrection', 'adminUpdateConfirmation', 'adminUploadConfirmationSlip',
+      'adminUpdateConfirmationSlipAmount', 'adminRemoveConfirmationSlip', 'adminDeleteConfirmation',
+      'adminEditApplication', 'adminAddBackofficeApplicant', 'adminBulkPublishPassed',
+      'adminTestLineOaBot', 'adminTestTelegram', 'adminRecalculateAllEvaluations', 'submitObjection'
     ];
     const noRetryActions = [
       'adminTestBrevoEmail', 'adminTestEmailRelays', 'adminSendEarlyConfirmBatch',
       'adminSendResultEmailBatch', 'adminUpdateConfirmation', 'adminUploadConfirmationSlip',
       'adminUpdateConfirmationSlipAmount', 'adminRemoveConfirmationSlip', 'adminSendPsIncompleteConfirmEmail',
-      'adminSendSlipMismatchEmail', 'adminDeleteConfirmation', 'adminAddBackofficeApplicant', 'submitObjection'
+      'adminSendSlipMismatchEmail', 'adminResolveNameCorrection', 'adminDeleteConfirmation', 'adminAddBackofficeApplicant', 'submitObjection'
     ];
     const maxRetries = noRetryActions.includes(action) ? 0 : (action === 'createApplication' ? 1 : retries);
     let lastErr = null;
@@ -117,9 +121,12 @@ window.ApiClient = (() => {
         }
       }
     }
+    const isTimeoutAbort = lastErr && (lastErr.name === 'AbortError' || /aborted/i.test(String(lastErr.message || '')));
     return {
       ok: false,
-      error: `ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ Google Apps Script ได้ (${lastErr ? lastErr.message : 'Network Error'}) กรุณาตรวจสอบอินเทอร์เน็ตหรือลิงก์ Web App`
+      error: isTimeoutAbort
+        ? 'การเชื่อมต่อใช้เวลานานเกินกำหนด (ขณะนี้มีผู้ใช้งานระบบพร้อมกันจำนวนมาก) กรุณากด “รีเฟรชข้อมูล” เพื่อตรวจสอบว่าบันทึกสำเร็จแล้วหรือไม่ก่อนลองใหม่อีกครั้ง'
+        : `ไม่สามารถเชื่อมต่อเซิร์ฟเวอร์ Google Apps Script ได้ (${lastErr ? lastErr.message : 'Network Error'}) กรุณาตรวจสอบอินเทอร์เน็ตหรือลิงก์ Web App`
     };
   }
 
@@ -2149,6 +2156,7 @@ window.ApiClient = (() => {
       try { req = app.nameCorrectionJson ? JSON.parse(app.nameCorrectionJson) : null; } catch (e) {}
       if (!req) return { ok: false, error: 'ไม่พบคำขอแก้ไขชื่อ' };
       const now = nowStr();
+      const wasApproved = String(req.status || '').toLowerCase() === 'approved';
       const resolved = Object.assign({}, req, {
         status: decision === 'approve' ? 'approved' : 'rejected',
         resolvedBy: user.fullName,
@@ -2157,6 +2165,7 @@ window.ApiClient = (() => {
       });
       app.nameCorrectionJson = JSON.stringify(resolved);
       let confirmationSynced = false;
+      let revertedToOld = false;
       if (decision === 'approve') {
         app.prefix = req.requestedPrefix;
         app.firstName = req.requestedFirstName;
@@ -2166,11 +2175,21 @@ window.ApiClient = (() => {
         if (req.requestedSubCategory !== undefined && req.requestedSubCategory !== '') app.subCategory = req.requestedSubCategory;
         const conf = db.confirmations.find(c => c.appCode === code);
         if (conf) { conf.confirmedFullName = req.requestedFullName; conf.updatedAt = now; confirmationSynced = true; }
+      } else if (decision === 'reject' && wasApproved) {
+        if (req.oldPrefix) app.prefix = req.oldPrefix;
+        if (req.oldFirstName) app.firstName = req.oldFirstName;
+        if (req.oldLastName) app.lastName = req.oldLastName;
+        if (req.oldFullName) app.fullName = req.oldFullName;
+        if (req.oldPersonnelType) app.personnelType = req.oldPersonnelType;
+        if (req.oldSubCategory !== undefined) app.subCategory = req.oldSubCategory;
+        revertedToOld = true;
+        const conf = db.confirmations.find(c => c.appCode === code);
+        if (conf && req.oldFullName) { conf.confirmedFullName = req.oldFullName; conf.updatedAt = now; confirmationSynced = true; }
       }
       app.updatedAt = now;
-      addLog(db, user.username, 'admin', decision === 'approve' ? 'APPROVE_NAME_CORRECTION' : 'REJECT_NAME_CORRECTION', code, `${req.oldFullName} -> ${req.requestedFullName}`);
+      addLog(db, user.username, 'admin', decision === 'approve' ? 'APPROVE_NAME_CORRECTION' : (revertedToOld ? 'REVERT_REJECT_NAME_CORRECTION' : 'REJECT_NAME_CORRECTION'), code, `${req.oldFullName} -> ${req.requestedFullName}`);
       saveDb(db);
-      return { ok: true, appCode: code, decision, fullName: app.fullName, confirmationSynced, nameCorrection: resolved };
+      return { ok: true, appCode: code, decision, revertedToOld, fullName: app.fullName, confirmationSynced, nameCorrection: resolved };
     }
 
     if (action === 'adminAddBackofficeApplicant') {

@@ -1163,6 +1163,7 @@ window.PublicViews = (() => {
     const nc = info.nameCorrection || null;
     const isPending = nc && nc.status === 'pending';
     const isApproved = nc && nc.status === 'approved';
+    const isRejected = nc && nc.status === 'rejected';
     const curPrefix = info.prefix || '';
     const isKnownPrefix = !curPrefix || D.PREFIXES.includes(curPrefix);
     const curPrefixSel = isKnownPrefix ? curPrefix : 'อื่นๆ';
@@ -1215,7 +1216,16 @@ window.PublicViews = (() => {
             ${U.icon('checkCircle', 17)}
             <div><strong>ผู้ดูแลระบบอนุมัติปรับแก้ข้อมูลเรียบร้อยแล้ว</strong> เมื่อ ${U.formatThaiDateTime(nc.resolvedAt)}</div>
           </div>
-        ` : '')}
+        ` : (isRejected ? `
+          <div class="notice err" style="margin:8px 0 0;">
+            ${U.icon('alertCircle', 17)}
+            <div>
+              <strong>คำขอแก้ไขข้อมูลไม่ได้รับการอนุมัติ</strong> (เมื่อ ${U.formatThaiDateTime(nc.resolvedAt)})
+              ${nc.adminNote ? `<br><strong>เหตุผล:</strong> ${esc(nc.adminNote)}` : ''}
+              <div style="font-size:0.82rem; margin-top:2px;">ข้อมูลยังคงเดิมตามเอกสารหลักฐานที่ยื่นสมัคร</div>
+            </div>
+          </div>
+        ` : ''))}
 
         <form id="${idPrefix}_fixForm" class="name-fix-inline-form hidden" novalidate>
           <div style="font-weight:700; color:var(--purple-950); margin-bottom:10px;">${U.icon('lock', 15)} แจ้งขอแก้ไขคำนำหน้า ชื่อ–สกุล และประเภทตามประกาศ (ระบบล็อก — ต้องยืนยันตัวตนก่อนแก้ไข)</div>
