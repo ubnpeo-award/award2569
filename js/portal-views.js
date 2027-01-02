@@ -2099,7 +2099,8 @@ window.PortalViews = (() => {
                       <td style="font-size:0.82rem;">
                         <div>${esc(item.nc.reason || '-')}</div>
                         <div style="color:var(--ink-muted); margin-top:3px;">แจ้งเมื่อ: ${U.formatThaiDateTime(item.nc.requestedAt)}</div>
-                        ${item.nc.adminNote ? `<div style="margin-top:4px; color:#991B1B; font-weight:600;">เหตุผลแอดมิน: ${esc(item.nc.adminNote)}</div>` : ''}
+                        ${item.nc.adminNote ? `<div style="margin-top:4px; color:#991B1B; font-weight:600; background:#FEF2F2; border:1px solid #FECACA; border-radius:6px; padding:4px 8px;">เหตุผลแอดมิน: ${esc(item.nc.adminNote)}</div>` : ''}
+                        ${item.nc.emailNotifiedAt ? `<div style="margin-top:4px; color:#15803D; font-size:0.75rem; font-weight:600;">✓ ส่งอีเมลแจ้งผู้สมัครแล้ว (${U.formatThaiDateTime(item.nc.emailNotifiedAt)})</div>` : ''}
                       </td>
                       <td>
                         ${isPend ? `
@@ -2110,10 +2111,16 @@ window.PortalViews = (() => {
                         ` : `
                           <span class="badge ${isApp ? 'badge-green' : 'badge-red'}">${isApp ? 'อนุมัติและอัปเดตแล้ว' : 'ไม่อนุมัติ'}</span>
                           <div style="font-size:0.76rem; color:var(--ink-muted); margin-top:3px;">${esc(item.nc.resolvedBy || '')} • ${U.formatThaiDateTime(item.nc.resolvedAt)}</div>
-                          <div style="margin-top:6px;">
+                          <div style="display:flex; flex-direction:column; gap:5px; margin-top:6px;">
                             ${isApp
-                              ? `<button type="button" class="btn btn-danger btn-sm" style="font-size:0.73rem; padding:4px 8px;" data-resolve-fix="reject|${esc(item.app.appCode)}|revert">↩ เปลี่ยนเป็นไม่อนุมัติ (คืนค่าเดิม)</button>`
-                              : `<button type="button" class="btn btn-secondary btn-sm" style="font-size:0.73rem; padding:4px 8px;" data-resolve-fix="approve|${esc(item.app.appCode)}">เปลี่ยนเป็นอนุมัติ</button>`}
+                              ? `
+                                <button type="button" class="btn btn-danger btn-sm" style="font-size:0.73rem; padding:4px 8px;" data-resolve-fix="reject|${esc(item.app.appCode)}|revert">↩ เปลี่ยนเป็นไม่อนุมัติ (คืนค่าเดิม)</button>
+                                <button type="button" class="btn btn-secondary btn-sm" style="font-size:0.73rem; padding:4px 8px;" data-nc-send-email="${esc(item.app.appCode)}">${U.icon('send', 12)} ส่งอีเมลแจ้งผลอนุมัติ</button>
+                              `
+                              : `
+                                <button type="button" class="btn btn-danger btn-sm" style="font-size:0.73rem; padding:4px 8px;" data-nc-edit-reject="${esc(item.app.appCode)}">${U.icon('send', 12)} ใส่/แก้เหตุผล &amp; ส่งอีเมลแจ้ง</button>
+                                <button type="button" class="btn btn-secondary btn-sm" style="font-size:0.73rem; padding:4px 8px;" data-resolve-fix="approve|${esc(item.app.appCode)}">เปลี่ยนเป็นอนุมัติ</button>
+                              `}
                           </div>
                         `}
                       </td>
@@ -2131,7 +2138,74 @@ window.PortalViews = (() => {
     `;
     window.App.openModal(html);
     const panel = document.getElementById('modalPanel');
-    if (panel) panel.style.maxWidth = '960px';
+    if (panel) panel.style.maxWidth = '980px';
+
+    const openRejectReasonModal = (appObj, ncObj, isRevertMode = false) => {
+      const appCode = appObj.appCode;
+      const defaultReason = ncObj.adminNote || 'เนื่องจากเอกสารที่แนบสมัครเป็นกลุ่มสาระการเรียนรู้เดิม ไม่ตรงกับรายการที่ขอแก้ไข';
+      const emailInfo = appObj.email ? `อีเมลปลายทาง: <strong>${esc(appObj.email)}</strong>` : '<span style="color:#B91C1C;">ไม่พบอีเมลของผู้สมัครในระบบ</span>';
+      window.App.openModal(`
+        <div class="modal-header" style="background:linear-gradient(135deg,#991B1B,#B91C1C); color:#FFFFFF;">
+          <h3 style="color:#FFFFFF; margin:0;">${U.icon('alertCircle', 18)} ${isRevertMode ? 'เปลี่ยนเป็นไม่อนุมัติ (คืนค่าเดิม)' : 'ระบุเหตุผลที่ไม่อนุมัติ &amp; ส่งอีเมลแจ้งผู้สมัคร'} — ${esc(appCode)}</h3>
+          <button type="button" class="modal-close" style="color:#FFFFFF;" onclick="window.App.closeModal()">${U.icon('x', 18)}</button>
+        </div>
+        <div class="modal-body" style="display:flex; flex-direction:column; gap:12px;">
+          <div style="font-size:0.9rem; line-height:1.6; background:#FAF8FE; border:1px solid #DDD2F0; border-radius:10px; padding:10px 14px;">
+            <div><strong>ผู้สมัคร:</strong> ${esc(ncObj.oldFullName || appObj.fullName)} (${esc(appObj.awardName)})</div>
+            <div><strong>รายการที่ขอแก้:</strong> ${esc(ncObj.oldPersonnelType || '-')} ${ncObj.oldSubCategory ? `(${esc(ncObj.oldSubCategory)})` : ''} → <strong style="color:#1D4ED8;">${esc(ncObj.requestedPersonnelType || '-')} ${ncObj.requestedSubCategory ? `(${esc(ncObj.requestedSubCategory)})` : ''}</strong></div>
+            <div style="margin-top:4px; font-size:0.84rem; color:var(--ink-secondary);">${emailInfo}</div>
+          </div>
+          <div class="field" style="margin:0;">
+            <label for="ncRejectReasonInput">เหตุผลที่ไม่อนุมัติ (จะแสดงให้ผู้สมัครเห็นบนหน้าเว็บและส่งในอีเมล) <span class="req">*</span></label>
+            <textarea id="ncRejectReasonInput" rows="3" placeholder="เช่น เนื่องจากเอกสารที่แนบสมัครเป็นกลุ่มสาระการเรียนรู้ศิลปะ">${esc(defaultReason)}</textarea>
+          </div>
+        </div>
+        <div class="modal-footer" style="justify-content:space-between; flex-wrap:wrap; gap:8px;">
+          <button type="button" class="btn btn-secondary btn-sm" id="btnNcRejectBack">← กลับหน้าคิว</button>
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnNcRejectSaveOnly">บันทึกเฉพาะเหตุผล (ไม่ส่งอีเมล)</button>
+            <button type="button" class="btn btn-danger" id="btnNcRejectSaveAndEmail">${U.icon('send', 15)} บันทึกเหตุผล &amp; ส่งอีเมลแจ้งผู้สมัครทันที</button>
+          </div>
+        </div>
+      `);
+      const inp = document.getElementById('ncRejectReasonInput');
+      inp?.focus();
+      inp?.select?.();
+      document.getElementById('btnNcRejectBack')?.addEventListener('click', () => openNameCorrectionQueueModal(root));
+
+      const submitRejectAction = async (sendEmail, triggerBtn) => {
+        const reasonText = String(inp?.value || '').trim();
+        if (!reasonText) {
+          window.App.toast('กรุณาระบุเหตุผลที่ไม่อนุมัติก่อนบันทึก', 'err');
+          inp?.focus();
+          return;
+        }
+        const oldHtml = triggerBtn.innerHTML;
+        triggerBtn.disabled = true;
+        triggerBtn.textContent = sendEmail ? 'กำลังบันทึกและส่งอีเมล...' : 'กำลังบันทึก...';
+        const r = await window.ApiClient.call('adminResolveNameCorrection', {
+          appCode,
+          decision: 'reject',
+          adminNote: reasonText,
+          sendEmail
+        });
+        if (!r || !r.ok) {
+          window.App.toast(r?.error || 'ดำเนินการไม่สำเร็จ', 'err');
+          triggerBtn.disabled = false;
+          triggerBtn.innerHTML = oldHtml;
+          return;
+        }
+        const mailMsg = sendEmail
+          ? (r.emailSent ? ` และส่งอีเมลแจ้ง ${r.emailTo} เรียบร้อยแล้ว` : ` (บันทึกแล้ว แต่ส่งอีเมลไม่สำเร็จ: ${r.emailError || 'ไม่ทราบสาเหตุ'})`)
+          : '';
+        window.App.toast(`${r.revertedToOld ? 'เปลี่ยนเป็นไม่อนุมัติพร้อมคืนค่าเดิม' : 'บันทึกเหตุผลไม่อนุมัติ'}ของ ${appCode} แล้ว${mailMsg}`, r.emailError ? 'warn' : 'ok');
+        window.App.closeModal();
+        renderPortal(root, { forceNetwork: true });
+      };
+
+      document.getElementById('btnNcRejectSaveOnly')?.addEventListener('click', (e) => submitRejectAction(false, e.currentTarget));
+      document.getElementById('btnNcRejectSaveAndEmail')?.addEventListener('click', (e) => submitRejectAction(true, e.currentTarget));
+    };
 
     document.querySelectorAll('[data-nc-open-card]').forEach(btn => {
       btn.addEventListener('click', () => {
@@ -2143,36 +2217,61 @@ window.PortalViews = (() => {
       });
     });
 
+    document.querySelectorAll('[data-nc-edit-reject]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const code = btn.getAttribute('data-nc-edit-reject');
+        const hit = queue.find(x => String(x.app.appCode || '').toUpperCase() === String(code || '').toUpperCase());
+        if (hit) openRejectReasonModal(hit.app, hit.nc, false);
+      });
+    });
+
+    document.querySelectorAll('[data-nc-send-email]').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const code = btn.getAttribute('data-nc-send-email');
+        const hit = queue.find(x => String(x.app.appCode || '').toUpperCase() === String(code || '').toUpperCase());
+        if (!hit) return;
+        const emailShow = hit.app.email ? `\nอีเมลปลายทาง: ${hit.app.email}` : '';
+        if (!confirm(`ยืนยันส่งอีเมลแจ้งผลอนุมัติการแก้ไขข้อมูลให้ ${hit.app.fullName} (${code}) ใช่หรือไม่?${emailShow}`)) return;
+        const oldHtml = btn.innerHTML;
+        btn.disabled = true;
+        btn.textContent = 'กำลังส่งอีเมล...';
+        const r = await window.ApiClient.call('adminResolveNameCorrection', { appCode: code, decision: 'notify', sendEmail: true });
+        if (!r || !r.ok || !r.emailSent) {
+          window.App.toast(r?.emailError || r?.error || 'ส่งอีเมลไม่สำเร็จ', 'err');
+          btn.disabled = false;
+          btn.innerHTML = oldHtml;
+          return;
+        }
+        window.App.toast(`ส่งอีเมลแจ้งผลให้ ${r.emailTo} เรียบร้อยแล้ว`, 'ok');
+        window.App.closeModal();
+        renderPortal(root, { forceNetwork: true });
+      });
+    });
+
     document.querySelectorAll('[data-resolve-fix]').forEach(btn => {
       btn.addEventListener('click', async () => {
         const parts = btn.getAttribute('data-resolve-fix').split('|');
         const decision = parts[0];
         const appCode = parts[1];
         const isRevert = parts[2] === 'revert';
-        let adminNote = '';
         if (decision === 'reject') {
-          const promptMsg = isRevert
-            ? `ยืนยันเปลี่ยนคำขอของ ${appCode} จาก “อนุมัติ” เป็น “ไม่อนุมัติ” และคืนค่าชื่อ/กลุ่มสาระเดิมกลับคืน?\n\nกรุณาระบุเหตุผลที่จะแสดงให้ผู้สมัครทราบ:`
-            : `ระบุเหตุผลที่ไม่อนุมัติคำขอแก้ไขข้อมูลของ ${appCode}:`;
-          const ans = window.prompt(promptMsg, isRevert ? 'เอกสารหลักฐานที่ยื่นสมัครไม่ตรงกับกลุ่มสาระ/ข้อมูลที่ขอแก้ไข' : '');
-          if (ans === null) return; // กด Cancel ไม่ต้องบันทึก
-          adminNote = String(ans || '').trim();
+          const hit = queue.find(x => String(x.app.appCode || '').toUpperCase() === String(appCode || '').toUpperCase());
+          if (hit) {
+            openRejectReasonModal(hit.app, hit.nc, isRevert);
+            return;
+          }
         }
         const oldHtml = btn.innerHTML;
         btn.disabled = true;
         btn.textContent = 'กำลังบันทึก...';
-        const r = await window.ApiClient.call('adminResolveNameCorrection', { appCode, decision, adminNote });
+        const r = await window.ApiClient.call('adminResolveNameCorrection', { appCode, decision, adminNote: '' });
         if (!r || !r.ok) {
           window.App.toast(r?.error || 'ดำเนินการไม่สำเร็จ', 'err');
           btn.disabled = false;
           btn.innerHTML = oldHtml;
           return;
         }
-        window.App.toast(decision === 'approve'
-          ? `อนุมัติและอัปเดตข้อมูลเป็น “${r.fullName}” เรียบร้อยแล้ว${r.confirmationSynced ? ' (ซิงก์ตารางตอบรับแล้ว)' : ''}`
-          : (r.revertedToOld
-              ? `เปลี่ยนเป็น “ไม่อนุมัติ” และคืนค่าเดิมของ ${appCode} เรียบร้อยแล้ว`
-              : `บันทึกไม่อนุมัติคำขอของ ${appCode} แล้ว`), 'ok');
+        window.App.toast(`อนุมัติและอัปเดตข้อมูลเป็น “${r.fullName}” เรียบร้อยแล้ว${r.confirmationSynced ? ' (ซิงก์ตารางตอบรับแล้ว)' : ''}`, 'ok');
         window.App.closeModal();
         renderPortal(root, { forceNetwork: true });
       });

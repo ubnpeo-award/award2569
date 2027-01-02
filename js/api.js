@@ -2156,13 +2156,23 @@ window.ApiClient = (() => {
       try { req = app.nameCorrectionJson ? JSON.parse(app.nameCorrectionJson) : null; } catch (e) {}
       if (!req) return { ok: false, error: 'ไม่พบคำขอแก้ไขชื่อ' };
       const now = nowStr();
-      const wasApproved = String(req.status || '').toLowerCase() === 'approved';
+      const prevStatus = String(req.status || 'pending').toLowerCase();
+      const wasApproved = prevStatus === 'approved';
+      const effectiveStatus = decision === 'notify'
+        ? (prevStatus === 'approved' ? 'approved' : 'rejected')
+        : (decision === 'approve' ? 'approved' : 'rejected');
+      const wantSendEmail = data.sendEmail === true || decision === 'notify';
+      const finalAdminNote = (decision === 'notify' && !data.adminNote) ? String(req.adminNote || '').trim() : String(data.adminNote || '').trim();
       const resolved = Object.assign({}, req, {
-        status: decision === 'approve' ? 'approved' : 'rejected',
+        status: effectiveStatus,
         resolvedBy: user.fullName,
         resolvedAt: now,
-        adminNote: String(data.adminNote || '').trim()
+        adminNote: finalAdminNote
       });
+      if (wantSendEmail) {
+        resolved.emailNotifiedAt = now;
+        resolved.emailNotifiedTo = app.email || 'demo@ubnpeo.go.th';
+      }
       app.nameCorrectionJson = JSON.stringify(resolved);
       let confirmationSynced = false;
       let revertedToOld = false;
@@ -2189,7 +2199,7 @@ window.ApiClient = (() => {
       app.updatedAt = now;
       addLog(db, user.username, 'admin', decision === 'approve' ? 'APPROVE_NAME_CORRECTION' : (revertedToOld ? 'REVERT_REJECT_NAME_CORRECTION' : 'REJECT_NAME_CORRECTION'), code, `${req.oldFullName} -> ${req.requestedFullName}`);
       saveDb(db);
-      return { ok: true, appCode: code, decision, revertedToOld, fullName: app.fullName, confirmationSynced, nameCorrection: resolved };
+      return { ok: true, appCode: code, decision: effectiveStatus, revertedToOld, fullName: app.fullName, confirmationSynced, emailSent: wantSendEmail, emailTo: resolved.emailNotifiedTo || '', nameCorrection: resolved };
     }
 
     if (action === 'adminAddBackofficeApplicant') {
